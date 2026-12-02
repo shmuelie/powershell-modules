@@ -6,6 +6,10 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- `Directory` DSC resource to ensure a directory is present or absent without
+  Windows PowerShell 5.1 / WinRM `PSDesiredStateConfiguration/File`. (Fixes #381.)
+
 ## [0.1.2] - 2026-09-22
 
 ### Fixed
