@@ -30,6 +30,7 @@ Install-PSResource Shmuelie.Dsc
 | `ScheduledTask` | `Name` | Register and verify a Windows scheduled task via XML or action/principal properties. |
 | `LocalGroupMember` | `GroupName` | Ensure local Windows group membership additively via `LocalAccounts`. |
 | `ChocoInstaller` | `InstallDir` | Install Chocolatey on Windows without legacy `cChoco`. |
+| `RegistryJsonString` | `KeyPath`, `ValueName` | Serialize a JSON file as a compressed Windows registry `String` value. |
 
 ## Usage
 
@@ -109,6 +110,13 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
   type: Shmuelie.Dsc/ChocoInstaller
   properties:
     InstallDir: C:\ProgramData\chocolatey
+
+- name: Write compressed JSON to a registry value (Windows)
+  type: Shmuelie.Dsc/RegistryJsonString
+  properties:
+    KeyPath: HKCU:\Software\Policies\Microsoft\Windows\Explorer
+    ValueName: StartLayout
+    JsonFile: C:\dotfiles\start-layout.json
 ```
 
 ## Notes

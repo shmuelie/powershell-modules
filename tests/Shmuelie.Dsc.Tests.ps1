@@ -31,7 +31,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -1743,6 +1743,103 @@ Describe 'ChocoInstaller' -Tag 'DscChocoInstaller' {
             Should -Invoke Set-DscEnvironmentVariable -Times 0 -Exactly -ParameterFilter {
                 $Target -eq ([System.EnvironmentVariableTarget]::Machine)
             }
+        }
+    }
+}
+
+Describe 'RegistryJsonString' -Tag 'DscRegistryJsonString' {
+    BeforeEach {
+        $script:regFixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = [System.IO.Directory]::CreateDirectory($script:regFixture)
+        Mock -ModuleName Shmuelie.Dsc Assert-DscWindowsPlatform { }
+        Mock -ModuleName Shmuelie.Dsc Set-DscRegistryStringValue { throw 'Unexpected real registry write.' }
+    }
+
+    It 'preserves single-element top-level and nested JSON arrays when compressing' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:regFixture } {
+            param($Root)
+            $jsonPath = Join-Path $Root 'single-array.json'
+            $pretty = @'
+{
+  "pinnedList": [
+    {
+      "desktopAppId": "App1"
+    }
+  ],
+  "nested": {
+    "single": [
+      "only"
+    ]
+  }
+}
+'@
+            [System.IO.File]::WriteAllText($jsonPath, $pretty)
+
+            Mock Get-DscRegistryStringValue { $null }
+            $resource = [RegistryJsonString]@{
+                KeyPath   = 'HKCU:\Software\Example'
+                ValueName = 'Config'
+                JsonFile  = $jsonPath
+            }
+            $resource.Test() | Should -BeFalse
+            $resource.Get().InSync | Should -BeFalse
+
+            $captured = $null
+            Mock Set-DscRegistryStringValue {
+                $script:capturedRegValue = $Value
+            } -ParameterFilter { $KeyPath -eq 'HKCU:\Software\Example' -and $ValueName -eq 'Config' }
+
+            $resource.Set()
+            $script:capturedRegValue | Should -Be '{"pinnedList":[{"desktopAppId":"App1"}],"nested":{"single":["only"]}}'
+
+            Mock Get-DscRegistryStringValue { '{"pinnedList":[{"desktopAppId":"App1"}],"nested":{"single":["only"]}}' }
+            $resource.Test() | Should -BeTrue
+            $resource.Get().InSync | Should -BeTrue
+        }
+    }
+
+    It 'preserves a top-level single-element JSON array and detects drift' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:regFixture } {
+            param($Root)
+            $jsonPath = Join-Path $Root 'top-array.json'
+            [System.IO.File]::WriteAllText($jsonPath, "[`n  { `"name`": `"Bing`" }`n]")
+
+            Mock Get-DscRegistryStringValue { '[{"name":"Google"}]' }
+            $resource = [RegistryJsonString]@{
+                KeyPath   = 'HKCU:\Software\Example'
+                ValueName = 'SearchEngines'
+                JsonFile  = $jsonPath
+            }
+            $resource.Test() | Should -BeFalse
+
+            Mock Set-DscRegistryStringValue {
+                $script:topArrayWritten = $Value
+            }
+            $resource.Set()
+            $script:topArrayWritten | Should -Be '[{"name":"Bing"}]'
+        }
+    }
+
+    It 'fails Test() cleanly and throws in Set() when JsonFile is missing' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:regFixture } {
+            param($Root)
+            $resource = [RegistryJsonString]@{
+                KeyPath   = 'HKCU:\Software\Example'
+                ValueName = 'Config'
+                JsonFile  = (Join-Path $Root 'missing.json')
+            }
+            $resource.Test() | Should -BeFalse
+            { $resource.Set() } | Should -Throw '*does not exist*'
+        }
+    }
+
+    It 'rejects empty KeyPath or ValueName' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:regFixture } {
+            param($Root)
+            $jsonPath = Join-Path $Root 'ok.json'
+            [System.IO.File]::WriteAllText($jsonPath, '{}')
+            { ([RegistryJsonString]@{ KeyPath = ''; ValueName = 'V'; JsonFile = $jsonPath }).Test() } | Should -Throw '*KeyPath*'
+            { ([RegistryJsonString]@{ KeyPath = 'HKCU:\Software\Example'; ValueName = ''; JsonFile = $jsonPath }).Set() } | Should -Throw '*ValueName*'
         }
     }
 }
