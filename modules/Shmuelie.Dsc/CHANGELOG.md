@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
 ### Added
 - `RegistryJsonString` DSC resource to serialize JSON files as compressed
   Windows registry String values while preserving single-element arrays. (Fixes #393.)

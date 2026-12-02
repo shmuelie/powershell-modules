@@ -26,7 +26,7 @@ Install-PSResource Shmuelie.DevTunnel
 | [Shmuelie.DotNet](docs/modules.md#shmuelie-dotnet) | User-local .NET SDK installation and tool management |
 | [Shmuelie.Utilities](docs/modules.md#shmuelie-utilities) | Python, VS Code, terminal helpers, and legacy .NET tool entry points |
 | [Shmuelie.Windows](docs/modules.md#shmuelie-windows) | Windows-only installed-apps, Terminal, WPR, and service helpers |
-| [Shmuelie.Dsc](docs/modules.md#shmuelie-dsc) | DSC v3 resources for setup: modules, symlinks, Copilot plugins/marketplaces, uv tools |
+| [Shmuelie.Dsc](docs/modules.md#shmuelie-dsc) | DSC v3 resources for setup: modules, files/directories, symlinks, Copilot, NuGet, Python, and Windows setup |
 | [Shmuelie.VisualStudio](docs/modules.md#shmuelie-visualstudio) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells |
 | [Shmuelie.PackageManagement](docs/modules.md#shmuelie-packagemanagement) | Package update orchestration; see the module README for provider availability |
 | [Shmuelie.DevTunnel](docs/modules.md#shmuelie-devtunnel) | Microsoft devtunnel CLI accounts, tunnels, ports, access, hosting, and diagnostics |
