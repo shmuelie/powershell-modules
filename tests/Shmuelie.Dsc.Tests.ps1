@@ -23,7 +23,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -1081,6 +1081,96 @@ exit EXPECTED_EXIT
             } finally {
                 Remove-Alias -Name $Command -Scope Script -Force -ErrorAction Stop
             }
+        }
+    }
+}
+
+Describe 'Directory' -Tag 'DscDirectory' {
+    BeforeEach {
+        $script:dirFixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = [System.IO.Directory]::CreateDirectory($script:dirFixture)
+        $script:siblingDir = Join-Path $script:dirFixture 'unrelated-sibling'
+        $null = [System.IO.Directory]::CreateDirectory($script:siblingDir)
+        $script:siblingFile = Join-Path $script:siblingDir 'keep.txt'
+        Set-Content -LiteralPath $script:siblingFile -Value 'keep'
+    }
+
+    It 'reports absent directory for Ensure=$true and Ensure=$false' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:dirFixture } {
+            param($Root)
+            $target = Join-Path $Root 'missing'
+            $present = [Directory]@{ Path = $target; Ensure = $true }
+            $present.Test() | Should -BeFalse
+            $state = $present.Get()
+            $state.Exists | Should -BeFalse
+            $state.Ensure | Should -BeTrue
+
+            $absent = [Directory]@{ Path = $target; Ensure = $false }
+            $absent.Test() | Should -BeTrue
+            $absent.Get().Exists | Should -BeFalse
+        }
+    }
+
+    It 'creates missing parent directories when Ensure=$true without mutating siblings' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:dirFixture; SiblingFile = $script:siblingFile } {
+            param($Root, $SiblingFile)
+            $target = Join-Path $Root 'parent' 'child-[ab]'
+            $resource = [Directory]@{ Path = $target }
+            $resource.Test() | Should -BeFalse
+            $resource.Set()
+            Test-Path -LiteralPath $target -PathType Container | Should -BeTrue
+            $resource.Test() | Should -BeTrue
+            $resource.Get().Exists | Should -BeTrue
+            Test-Path -LiteralPath $SiblingFile -PathType Leaf | Should -BeTrue
+        }
+    }
+
+    It 'removes directory recursively when Ensure=$false without mutating siblings' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:dirFixture; SiblingFile = $script:siblingFile } {
+            param($Root, $SiblingFile)
+            $target = Join-Path $Root 'to-remove-[ab]'
+            $nested = Join-Path $target 'sub'
+            $null = [System.IO.Directory]::CreateDirectory($nested)
+            Set-Content -LiteralPath (Join-Path $nested 'data.txt') -Value 'data'
+
+            $resource = [Directory]@{ Path = $target; Ensure = $false }
+            $resource.Test() | Should -BeFalse
+            $resource.Get().Exists | Should -BeTrue
+            $resource.Set()
+
+            Test-Path -LiteralPath $target | Should -BeFalse
+            $resource.Test() | Should -BeTrue
+            $resource.Get().Exists | Should -BeFalse
+            Test-Path -LiteralPath $SiblingFile -PathType Leaf | Should -BeTrue
+        }
+    }
+
+    It 'throws when a non-directory file occupies Path for Ensure=<Ensure>' -ForEach @(
+        @{ Ensure = $true; ExpectedError = '*file already exists*' }
+        @{ Ensure = $false; ExpectedError = '*not a directory*' }
+    ) {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:dirFixture; DesiredEnsure = $Ensure; ExpectedError = $ExpectedError } {
+            param($Root, $DesiredEnsure, $ExpectedError)
+            $file = Join-Path $Root 'blocking-file.txt'
+            Set-Content -LiteralPath $file -Value 'content'
+            $resource = [Directory]@{ Path = $file; Ensure = $DesiredEnsure }
+            $resource.Test() | Should -BeFalse
+            { $resource.Set() } | Should -Throw $ExpectedError
+            Test-Path -LiteralPath $file -PathType Leaf | Should -BeTrue
+        }
+    }
+
+    It 'rejects empty or non-filesystem paths' -ForEach @(
+        @{ Path = '' }
+        @{ Path = '   ' }
+        @{ Path = 'Env:\TEMP' }
+    ) {
+        InModuleScope Shmuelie.Dsc -Parameters @{ InvalidPath = $Path } {
+            param($InvalidPath)
+            $resource = [Directory]@{ Path = $InvalidPath }
+            { $resource.Test() } | Should -Throw
+            { $resource.Get() } | Should -Throw
+            { $resource.Set() } | Should -Throw
         }
     }
 }

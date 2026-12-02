@@ -23,6 +23,7 @@ Install-PSResource Shmuelie.Dsc
 | `CopilotPlugin` | `Source` | Install a GitHub Copilot CLI plugin (`owner/repo`, `plugin@marketplace`, or URL). |
 | `CopilotMarketplace` | `Name` | Register a GitHub Copilot CLI plugin marketplace from `Repository` (`owner/repo`, URL, or local path), using its manifest name as the identity. |
 | `UvTool` | `Name` | Install a Python tool via `uv tool install`. |
+| `Directory` | `Path` | Ensure a directory exists (`Ensure: true`) or is absent (`Ensure: false`). |
 
 ## Usage
 
@@ -56,6 +57,12 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
   type: Shmuelie.Dsc/UvTool
   properties:
     Name: fast-agent-mcp
+
+- name: Ensure a directory exists
+  type: Shmuelie.Dsc/Directory
+  properties:
+    Path: C:\repos
+    Ensure: true
 ```
 
 ## Notes
