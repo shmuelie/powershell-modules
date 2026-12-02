@@ -7,6 +7,8 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `LocalGroupMember` DSC resource to ensure additive local Windows group
+  membership with qualified and leaf name matching. (Fixes #387.)
 - `ScheduledTask` DSC resource to register and verify Windows scheduled tasks
   from XML or action/trigger/principal properties. (Fixes #383.)
 - `PythonRuntime` DSC resource to install and verify managed Python runtimes

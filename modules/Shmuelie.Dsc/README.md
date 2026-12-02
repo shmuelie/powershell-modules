@@ -28,6 +28,7 @@ Install-PSResource Shmuelie.Dsc
 | `NuGetSource` | `Name` | Add, enable, or disable a NuGet package source via `dotnet nuget`, with optional `UrlPattern` matching. |
 | `PythonRuntime` | `Version` | Install and verify a managed Python runtime (`major.minor`) via `pymanager`. |
 | `ScheduledTask` | `Name` | Register and verify a Windows scheduled task via XML or action/principal properties. |
+| `LocalGroupMember` | `GroupName` | Ensure local Windows group membership additively via `LocalAccounts`. |
 
 ## Usage
 
@@ -95,6 +96,13 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
     GroupId: S-1-5-32-545
     RunLevel: Highest
     TriggerAtLogOn: true
+
+- name: Ensure local group membership (Windows)
+  type: Shmuelie.Dsc/LocalGroupMember
+  properties:
+    GroupName: Hyper-V Administrators
+    Members:
+      - alice
 ```
 
 ## Notes

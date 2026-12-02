@@ -31,7 +31,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -1615,6 +1615,62 @@ Describe 'ScheduledTask' -Tag 'DscScheduledTask' {
             $resource = [ScheduledTask]$Props
             { $resource.Test() } | Should -Throw $Error
             { $resource.Set() } | Should -Throw $Error
+        }
+    }
+}
+
+Describe 'LocalGroupMember' -Tag 'DscLocalGroupMember' {
+    BeforeEach {
+        Mock -ModuleName Shmuelie.Dsc Assert-DscWindowsPlatform { }
+        Mock -ModuleName Shmuelie.Dsc Add-DscLocalGroupMember { throw 'Unexpected Add-LocalGroupMember call.' }
+    }
+
+    It 'matches both qualified DOMAIN\user and unqualified leaf names case-insensitively' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Get-DscLocalGroupMember { @('CONTOSO\Alice', 'BUILTIN\Administrator', 'localbob') } -ParameterFilter {
+                $GroupName -eq 'Hyper-V Administrators'
+            }
+
+            $leafMatch = [LocalGroupMember]@{ GroupName = 'Hyper-V Administrators'; Members = @('alice', 'LocalBob') }
+            $leafMatch.Test() | Should -BeTrue
+            $state = $leafMatch.Get()
+            $state.CurrentMembers | Should -Be @('CONTOSO\Alice', 'BUILTIN\Administrator', 'localbob')
+
+            # Exact qualified match succeeds; wrong domain prefix fails
+            ([LocalGroupMember]@{ GroupName = 'Hyper-V Administrators'; Members = @('contoso\alice') }).Test() | Should -BeTrue
+            ([LocalGroupMember]@{ GroupName = 'Hyper-V Administrators'; Members = @('OTHER\alice') }).Test() | Should -BeFalse
+        }
+    }
+
+    It 'adds only missing members without removing existing members' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Get-DscLocalGroupMember { @('CONTOSO\Alice', 'EXISTING\Other') } -ParameterFilter {
+                $GroupName -eq 'Developers'
+            }
+            Mock Add-DscLocalGroupMember { } -ParameterFilter {
+                $GroupName -eq 'Developers' -and ($Members -join ',') -eq 'bob,DOMAIN\carol'
+            }
+
+            $resource = [LocalGroupMember]@{ GroupName = 'Developers'; Members = @('alice', 'bob', 'DOMAIN\carol') }
+            $resource.Test() | Should -BeFalse
+            $resource.Set()
+            Should -Invoke Add-DscLocalGroupMember -Times 1 -Exactly
+        }
+    }
+
+    It 'does not invoke Add-DscLocalGroupMember when all members are already present' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Get-DscLocalGroupMember { @('MACHINE\alice') }
+            ([LocalGroupMember]@{ GroupName = 'Developers'; Members = @('alice') }).Set()
+            Should -Invoke Add-DscLocalGroupMember -Times 0 -Exactly
+        }
+    }
+
+    It 'rejects empty GroupName or empty Members' {
+        InModuleScope Shmuelie.Dsc {
+            { ([LocalGroupMember]@{ GroupName = ''; Members = @('alice') }).Test() } | Should -Throw '*GroupName*'
+            { ([LocalGroupMember]@{ GroupName = 'Developers'; Members = @() }).Test() } | Should -Throw '*Members*'
+            { ([LocalGroupMember]@{ GroupName = 'Developers'; Members = @('   ') }).Set() } | Should -Throw '*Members*'
         }
     }
 }
