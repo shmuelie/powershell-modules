@@ -31,7 +31,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -1671,6 +1671,78 @@ Describe 'LocalGroupMember' -Tag 'DscLocalGroupMember' {
             { ([LocalGroupMember]@{ GroupName = ''; Members = @('alice') }).Test() } | Should -Throw '*GroupName*'
             { ([LocalGroupMember]@{ GroupName = 'Developers'; Members = @() }).Test() } | Should -Throw '*Members*'
             { ([LocalGroupMember]@{ GroupName = 'Developers'; Members = @('   ') }).Set() } | Should -Throw '*Members*'
+        }
+    }
+}
+
+Describe 'ChocoInstaller' -Tag 'DscChocoInstaller' {
+    BeforeEach {
+        $script:chocoFixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = [System.IO.Directory]::CreateDirectory($script:chocoFixture)
+        Mock -ModuleName Shmuelie.Dsc Assert-DscWindowsPlatform { }
+        Mock -ModuleName Shmuelie.Dsc Invoke-DscChocolateyInstaller { throw 'Unexpected real Chocolatey install.' }
+        Mock -ModuleName Shmuelie.Dsc Set-DscEnvironmentVariable { }
+    }
+
+    It 'reports absent when choco.exe is missing and present when choco.exe exists' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:chocoFixture } {
+            param($Root)
+            $installDir = Join-Path $Root 'choco'
+            $resource = [ChocoInstaller]@{ InstallDir = $installDir }
+            $resource.Test() | Should -BeFalse
+            $resource.Get().Installed | Should -BeFalse
+
+            $binDir = Join-Path $installDir 'bin'
+            $null = [System.IO.Directory]::CreateDirectory($binDir)
+            [System.IO.File]::WriteAllText((Join-Path $binDir 'choco.exe'), 'stub')
+
+            $resource.Test() | Should -BeTrue
+            $resource.Get().Installed | Should -BeTrue
+            $resource.Set()
+            Should -Invoke Invoke-DscChocolateyInstaller -Times 0 -Exactly
+        }
+    }
+
+    It 'sets Process and Machine ChocolateyInstall for non-default InstallDir and verifies choco.exe afterward' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:chocoFixture } {
+            param($Root)
+            $customDir = Join-Path $Root 'custom-choco'
+            Mock Invoke-DscChocolateyInstaller {
+                $binDir = Join-Path $InstallDir 'bin'
+                $null = [System.IO.Directory]::CreateDirectory($binDir)
+                [System.IO.File]::WriteAllText((Join-Path $binDir 'choco.exe'), 'stub')
+            } -ParameterFilter { $InstallDir -eq $customDir }
+
+            $resource = [ChocoInstaller]@{ InstallDir = $customDir }
+            $resource.Set()
+
+            Should -Invoke Set-DscEnvironmentVariable -Times 1 -Exactly -ParameterFilter {
+                $Name -eq 'ChocolateyInstall' -and $Value -eq $customDir -and $Target -eq ([System.EnvironmentVariableTarget]::Process)
+            }
+            Should -Invoke Set-DscEnvironmentVariable -Times 1 -Exactly -ParameterFilter {
+                $Name -eq 'ChocolateyInstall' -and $Value -eq $customDir -and $Target -eq ([System.EnvironmentVariableTarget]::Machine)
+            }
+            Should -Invoke Invoke-DscChocolateyInstaller -Times 1 -Exactly
+            $resource.Test() | Should -BeTrue
+        }
+    }
+
+    It 'sets only Process ChocolateyInstall for default InstallDir and throws if choco.exe is still absent' {
+        InModuleScope Shmuelie.Dsc {
+            $defaultDir = 'C:\ProgramData\chocolatey'
+            Mock Test-Path { $false } -ParameterFilter { $LiteralPath -eq (Join-Path $defaultDir 'bin' 'choco.exe') }
+            Mock Invoke-DscChocolateyInstaller { } -ParameterFilter { $InstallDir -eq $defaultDir }
+
+            $resource = [ChocoInstaller]::new()
+            $resource.InstallDir | Should -Be $defaultDir
+            { $resource.Set() } | Should -Throw '*was not found*'
+
+            Should -Invoke Set-DscEnvironmentVariable -Times 1 -Exactly -ParameterFilter {
+                $Name -eq 'ChocolateyInstall' -and $Value -eq $defaultDir -and $Target -eq ([System.EnvironmentVariableTarget]::Process)
+            }
+            Should -Invoke Set-DscEnvironmentVariable -Times 0 -Exactly -ParameterFilter {
+                $Target -eq ([System.EnvironmentVariableTarget]::Machine)
+            }
         }
     }
 }

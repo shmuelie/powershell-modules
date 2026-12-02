@@ -7,6 +7,8 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `ChocoInstaller` DSC resource to install Chocolatey in PowerShell 7+ without
+  legacy `cChoco/cChocoInstaller`. (Fixes #388.)
 - `LocalGroupMember` DSC resource to ensure additive local Windows group
   membership with qualified and leaf name matching. (Fixes #387.)
 - `ScheduledTask` DSC resource to register and verify Windows scheduled tasks

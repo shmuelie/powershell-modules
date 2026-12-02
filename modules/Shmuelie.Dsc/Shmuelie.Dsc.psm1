@@ -503,6 +503,47 @@ function Test-DscGroupMemberMatch {
     return $false
 }
 
+function Set-DscEnvironmentVariable {
+        [CmdletBinding()]
+        param(
+            [Parameter(Mandatory)]
+            [string]$Name,
+
+            [Parameter(Mandatory)]
+            [string]$Value,
+
+            [Parameter(Mandatory)]
+            [System.EnvironmentVariableTarget]$Target
+        )
+
+        [System.Environment]::SetEnvironmentVariable($Name, $Value, $Target)
+}
+
+function Invoke-DscChocolateyInstaller {
+        [CmdletBinding()]
+        param(
+            [Parameter(Mandatory)]
+            [string]$InstallDir
+        )
+
+        Assert-DscWindowsPlatform -ResourceName 'ChocoInstaller'
+        $previousTls = [System.Net.ServicePointManager]::SecurityProtocol
+        $scriptPath = Join-Path ([System.IO.Path]::GetTempPath()) "choco-install-$([guid]::NewGuid().ToString('N')).ps1"
+        try {
+            [System.Net.ServicePointManager]::SecurityProtocol = $previousTls -bor [System.Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -Uri 'https://community.chocolatey.org/install.ps1' -OutFile $scriptPath -UseBasicParsing -ErrorAction Stop
+            if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf -ErrorAction Stop) -or (Get-Item -LiteralPath $scriptPath -ErrorAction Stop).Length -eq 0) {
+                throw 'Downloaded Chocolatey installer script is empty.'
+            }
+            & $scriptPath
+        } finally {
+            [System.Net.ServicePointManager]::SecurityProtocol = $previousTls
+            if (Test-Path -LiteralPath $scriptPath -ErrorAction SilentlyContinue) {
+                Remove-Item -LiteralPath $scriptPath -Force -ErrorAction SilentlyContinue
+            }
+        }
+}
+
 function New-DscSymbolicLink {
     # Wraps New-Item's symbolic-link creation. The -Target parameter is a dynamic
     # provider parameter, so isolating it here keeps the SymbolicLink resource
@@ -1776,6 +1817,70 @@ class LocalGroupMember {
         }
         if ($missing.Count -gt 0) {
             Add-DscLocalGroupMember -GroupName $this.GroupName -Members $missing.ToArray()
+        }
+    }
+}
+
+<#
+.SYNOPSIS
+    Installs Chocolatey in PowerShell 7+ without legacy cChoco/cChocoInstaller.
+
+.DESCRIPTION
+    Class-based DSC v3 resource that verifies Chocolatey is installed at
+    InstallDir (checking <InstallDir>\bin\choco.exe) and installs it via the
+    official Chocolatey install script when absent.
+
+    Sets ChocolateyInstall in the current process and persists it at Machine
+    scope when InstallDir differs from C:\ProgramData\chocolatey.
+
+.PROPERTY InstallDir
+    Target Chocolatey installation directory. Defaults to
+    C:\ProgramData\chocolatey. This is the key property.
+
+.PROPERTY Installed
+    Read-only. Reports whether choco.exe exists under InstallDir\bin.
+
+.EXAMPLE
+    - name: Install Chocolatey
+      type: Shmuelie.Dsc/ChocoInstaller
+      properties:
+        InstallDir: C:\ProgramData\chocolatey
+#>
+[DscResource()]
+class ChocoInstaller {
+    [DscProperty(Key)]
+    [string] $InstallDir = 'C:\ProgramData\chocolatey'
+
+    [DscProperty(NotConfigurable)]
+    [bool] $Installed
+
+    [ChocoInstaller] Get() {
+        return [ChocoInstaller]@{
+            InstallDir = $this.InstallDir
+            Installed  = $this.Test()
+        }
+    }
+
+    [bool] Test() {
+        Assert-DscWindowsPlatform -ResourceName 'ChocoInstaller'
+        $resolved = Resolve-DscFileSystemPath -Path $this.InstallDir -Name 'InstallDir'
+        return [bool](Test-Path -LiteralPath (Join-Path $resolved 'bin' 'choco.exe') -PathType Leaf -ErrorAction Stop)
+    }
+
+    [void] Set() {
+        Assert-DscWindowsPlatform -ResourceName 'ChocoInstaller'
+        $resolved = [System.IO.Path]::TrimEndingDirectorySeparator((Resolve-DscFileSystemPath -Path $this.InstallDir -Name 'InstallDir'))
+        $chocoExe = Join-Path $resolved 'bin' 'choco.exe'
+        if (Test-Path -LiteralPath $chocoExe -PathType Leaf -ErrorAction Stop) {
+            return
+        }
+        Set-DscEnvironmentVariable -Name 'ChocolateyInstall' -Value $resolved -Target ([System.EnvironmentVariableTarget]::Process)
+        if (-not [string]::Equals($resolved, 'C:\ProgramData\chocolatey', [System.StringComparison]::OrdinalIgnoreCase)) {
+            Set-DscEnvironmentVariable -Name 'ChocolateyInstall' -Value $resolved -Target ([System.EnvironmentVariableTarget]::Machine)
+        }
+        Invoke-DscChocolateyInstaller -InstallDir $resolved
+        if (-not (Test-Path -LiteralPath $chocoExe -PathType Leaf -ErrorAction Stop)) {
+            throw "Chocolatey installation completed, but '$chocoExe' was not found."
         }
     }
 }
