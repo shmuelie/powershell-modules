@@ -31,7 +31,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -1482,6 +1482,139 @@ Describe 'PythonRuntime' -Tag 'DscPythonRuntime' {
             { $resource.Test() } | Should -Throw '*major.minor*'
             { $resource.Get() } | Should -Throw '*major.minor*'
             { $resource.Set() } | Should -Throw '*major.minor*'
+        }
+    }
+}
+
+Describe 'ScheduledTask' -Tag 'DscScheduledTask' {
+    BeforeEach {
+        Mock -ModuleName Shmuelie.Dsc Assert-DscWindowsPlatform { }
+        Mock -ModuleName Shmuelie.Dsc Set-DscScheduledTask { throw 'Unexpected Register-ScheduledTask call.' }
+    }
+
+    It 'detects an absent task and registers from property mode' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Get-DscScheduledTask { $null } -ParameterFilter { $Name -eq 'TestTask' }
+            Mock Set-DscScheduledTask { } -ParameterFilter {
+                $Name -eq 'TestTask' -and
+                $Execute -eq 'C:\Tools\tool.exe' -and
+                $Arguments -eq '--run' -and
+                $GroupId -eq 'S-1-5-32-545' -and
+                $RunLevel -eq 'Highest' -and
+                $TriggerAtLogOn -and
+                $AllowStartIfOnBatteries -and
+                $ExecutionTimeLimitHours -eq 2
+            }
+
+            $resource = [ScheduledTask]@{
+                Name                    = 'TestTask'
+                Execute                 = 'C:\Tools\tool.exe'
+                Arguments               = '--run'
+                GroupId                 = 'S-1-5-32-545'
+                RunLevel                = 'Highest'
+                TriggerAtLogOn          = $true
+                AllowStartIfOnBatteries = $true
+                ExecutionTimeLimitHours = 2
+            }
+            $resource.Test() | Should -BeFalse
+            $resource.Get().Registered | Should -BeFalse
+            $resource.Set()
+            Should -Invoke Set-DscScheduledTask -Times 1 -Exactly
+        }
+    }
+
+    It 'verifies matching action, arguments, principal, trigger, and settings' {
+        InModuleScope Shmuelie.Dsc {
+            $trigger = [pscustomobject]@{ CimClass = [pscustomobject]@{ CimClassName = 'MSFT_TaskLogonTrigger' } }
+            $mockTask = [pscustomobject]@{
+                Actions   = @([pscustomobject]@{ Execute = 'C:\Tools\tool.exe'; Arguments = '--run' })
+                Principal = [pscustomobject]@{ GroupId = 'S-1-5-32-545'; UserId = ''; RunLevel = 'Highest' }
+                Triggers  = @($trigger)
+                Settings  = [pscustomobject]@{ AllowStartIfOnBatteries = $true; ExecutionTimeLimit = 'PT1H' }
+            }
+            Mock Get-DscScheduledTask { $mockTask } -ParameterFilter { $Name -eq 'TestTask' }
+
+            ([ScheduledTask]@{
+                Name                    = 'TestTask'
+                Execute                 = 'C:\Tools\tool.exe'
+                Arguments               = '--run'
+                GroupId                 = 'S-1-5-32-545'
+                RunLevel                = 'Highest'
+                TriggerAtLogOn          = $true
+                AllowStartIfOnBatteries = $true
+                ExecutionTimeLimitHours = 1
+            }).Test() | Should -BeTrue
+
+            # Mismatched arguments should fail Test()
+            ([ScheduledTask]@{
+                Name      = 'TestTask'
+                Execute   = 'C:\Tools\tool.exe'
+                Arguments = '--other'
+            }).Test() | Should -BeFalse
+
+            # Mismatched RunLevel should fail Test()
+            ([ScheduledTask]@{
+                Name      = 'TestTask'
+                Execute   = 'C:\Tools\tool.exe'
+                Arguments = '--run'
+                RunLevel  = 'LeastPrivilege'
+            }).Test() | Should -BeFalse
+        }
+    }
+
+    It 'supports XmlPath mode and throws when XmlPath is missing on Set()' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $TestDrive } {
+            param($Root)
+            $xmlFile = Join-Path $Root 'task.xml'
+            $xmlBody = @'
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Principals>
+    <Principal id="Author">
+      <GroupId>S-1-5-32-545</GroupId>
+      <RunLevel>HighestAvailable</RunLevel>
+    </Principal>
+  </Principals>
+  <Actions>
+    <Exec>
+      <Command>C:\Tools\bg.exe</Command>
+      <Arguments>/silent</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+'@
+            [System.IO.File]::WriteAllText($xmlFile, $xmlBody)
+            Mock Get-DscScheduledTask {
+                [pscustomobject]@{
+                    Actions   = @([pscustomobject]@{ Execute = 'C:\Tools\bg.exe'; Arguments = '/silent' })
+                    Principal = [pscustomobject]@{ GroupId = 'S-1-5-32-545'; UserId = ''; RunLevel = 'HighestAvailable' }
+                }
+            } -ParameterFilter { $Name -eq 'XmlTask' }
+            Mock Set-DscScheduledTask { } -ParameterFilter { $Name -eq 'XmlTask' -and $Xml -like '*C:\Tools\bg.exe*' }
+
+            $resource = [ScheduledTask]@{ Name = 'XmlTask'; XmlPath = $xmlFile }
+            $resource.Test() | Should -BeTrue
+            $resource.Set()
+            Should -Invoke Set-DscScheduledTask -Times 1 -Exactly
+
+            $missingXml = [ScheduledTask]@{ Name = 'XmlTask'; XmlPath = (Join-Path $Root 'missing.xml') }
+            $missingXml.Test() | Should -BeFalse
+            { $missingXml.Set() } | Should -Throw '*does not exist*'
+        }
+    }
+
+    It 'rejects invalid property combinations before calling Windows Task Scheduler' -ForEach @(
+        @{ Case = 'empty Name'; Props = @{ Name = ''; Execute = 'cmd.exe' }; Error = '*Name*' }
+        @{ Case = 'neither XmlPath nor Execute'; Props = @{ Name = 'T' }; Error = '*XmlPath or Execute*' }
+        @{ Case = 'both XmlPath and Execute'; Props = @{ Name = 'T'; XmlPath = 'a.xml'; Execute = 'cmd.exe' }; Error = '*not both*' }
+        @{ Case = 'both GroupId and UserId'; Props = @{ Name = 'T'; Execute = 'cmd.exe'; GroupId = 'G'; UserId = 'U' }; Error = '*not both*' }
+        @{ Case = 'invalid RunLevel'; Props = @{ Name = 'T'; Execute = 'cmd.exe'; RunLevel = 'Admin' }; Error = '*LeastPrivilege*' }
+        @{ Case = 'negative ExecutionTimeLimitHours'; Props = @{ Name = 'T'; Execute = 'cmd.exe'; ExecutionTimeLimitHours = -1 }; Error = '*negative*' }
+    ) {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Props = $Props; Error = $Error } {
+            param($Props, $Error)
+            $resource = [ScheduledTask]$Props
+            { $resource.Test() } | Should -Throw $Error
+            { $resource.Set() } | Should -Throw $Error
         }
     }
 }

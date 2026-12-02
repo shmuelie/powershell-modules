@@ -27,6 +27,7 @@ Install-PSResource Shmuelie.Dsc
 | `FileCopy` | `Destination` | Copy a file when missing or when its SHA-256 hash differs from `Source`, with optional backup. |
 | `NuGetSource` | `Name` | Add, enable, or disable a NuGet package source via `dotnet nuget`, with optional `UrlPattern` matching. |
 | `PythonRuntime` | `Version` | Install and verify a managed Python runtime (`major.minor`) via `pymanager`. |
+| `ScheduledTask` | `Name` | Register and verify a Windows scheduled task via XML or action/principal properties. |
 
 ## Usage
 
@@ -84,6 +85,16 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
   type: Shmuelie.Dsc/PythonRuntime
   properties:
     Version: '3.14'
+
+- name: Register a scheduled task (Windows)
+  type: Shmuelie.Dsc/ScheduledTask
+  properties:
+    Name: UserSetup
+    Execute: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    Arguments: -NoProfile -File C:\Setup\Run.ps1
+    GroupId: S-1-5-32-545
+    RunLevel: Highest
+    TriggerAtLogOn: true
 ```
 
 ## Notes
