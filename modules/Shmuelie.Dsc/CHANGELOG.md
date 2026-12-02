@@ -7,6 +7,8 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `PythonRuntime` DSC resource to install and verify managed Python runtimes
+  via Python Install Manager (`pymanager`). (Fixes #386.)
 - `NuGetSource` DSC resource to add, enable, or disable NuGet package sources
   via `dotnet nuget`, with `UrlPattern` matching and Windows process `PATH`
   refresh. (Fixes #385.)

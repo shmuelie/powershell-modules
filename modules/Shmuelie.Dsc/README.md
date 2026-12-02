@@ -26,6 +26,7 @@ Install-PSResource Shmuelie.Dsc
 | `Directory` | `Path` | Ensure a directory exists (`Ensure: true`) or is absent (`Ensure: false`). |
 | `FileCopy` | `Destination` | Copy a file when missing or when its SHA-256 hash differs from `Source`, with optional backup. |
 | `NuGetSource` | `Name` | Add, enable, or disable a NuGet package source via `dotnet nuget`, with optional `UrlPattern` matching. |
+| `PythonRuntime` | `Version` | Install and verify a managed Python runtime (`major.minor`) via `pymanager`. |
 
 ## Usage
 
@@ -78,6 +79,11 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
   properties:
     Name: nuget.org
     Enabled: false
+
+- name: Install Python 3.14 via pymanager
+  type: Shmuelie.Dsc/PythonRuntime
+  properties:
+    Version: '3.14'
 ```
 
 ## Notes
