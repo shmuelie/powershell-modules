@@ -23,7 +23,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -1171,6 +1171,92 @@ Describe 'Directory' -Tag 'DscDirectory' {
             { $resource.Test() } | Should -Throw
             { $resource.Get() } | Should -Throw
             { $resource.Set() } | Should -Throw
+        }
+    }
+}
+
+Describe 'FileCopy' -Tag 'DscFileCopy' {
+    BeforeEach {
+        $script:copyFixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = [System.IO.Directory]::CreateDirectory($script:copyFixture)
+        $script:sourceFile = Join-Path $script:copyFixture 'source-[ab].bin'
+        [System.IO.File]::WriteAllText($script:sourceFile, 'source-v1')
+    }
+
+    It 'copies to a missing destination, creates parents, and reports InSync=$true afterward' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:copyFixture; Src = $script:sourceFile } {
+            param($Root, $Src)
+            $dst = Join-Path $Root 'nested' 'sub' 'dest-[ab].bin'
+            $resource = [FileCopy]@{ Destination = $dst; Source = $Src }
+            $resource.Test() | Should -BeFalse
+            $resource.Get().InSync | Should -BeFalse
+
+            $resource.Set()
+
+            Test-Path -LiteralPath $dst -PathType Leaf | Should -BeTrue
+            [System.IO.File]::ReadAllText($dst) | Should -Be 'source-v1'
+            $resource.Test() | Should -BeTrue
+            $resource.Get().InSync | Should -BeTrue
+        }
+    }
+
+    It 'detects hash drift and overwrites without backup when BackupExisting=$false' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:copyFixture; Src = $script:sourceFile } {
+            param($Root, $Src)
+            $dst = Join-Path $Root 'dest.bin'
+            [System.IO.File]::WriteAllText($dst, 'stale-content')
+            $resource = [FileCopy]@{ Destination = $dst; Source = $Src; BackupExisting = $false }
+            $resource.Test() | Should -BeFalse
+
+            $resource.Set()
+
+            [System.IO.File]::ReadAllText($dst) | Should -Be 'source-v1'
+            @(Get-ChildItem -LiteralPath $Root -Filter 'dest.bin.bak.*').Count | Should -Be 0
+            $resource.Test() | Should -BeTrue
+        }
+    }
+
+    It 'moves differing destination to a timestamped backup when BackupExisting=$true and skips backup when in sync' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:copyFixture; Src = $script:sourceFile } {
+            param($Root, $Src)
+            $dst = Join-Path $Root 'dest.bin'
+            [System.IO.File]::WriteAllText($dst, 'old-destination')
+            $resource = [FileCopy]@{ Destination = $dst; Source = $Src; BackupExisting = $true }
+            $resource.Test() | Should -BeFalse
+
+            $resource.Set()
+
+            [System.IO.File]::ReadAllText($dst) | Should -Be 'source-v1'
+            $backups = @(Get-ChildItem -LiteralPath $Root -Filter 'dest.bin.bak.*')
+            $backups.Count | Should -Be 1
+            [System.IO.File]::ReadAllText($backups[0].FullName) | Should -Be 'old-destination'
+
+            # Idempotent Set() when already in sync should not create an extra backup
+            $resource.Set()
+            @(Get-ChildItem -LiteralPath $Root -Filter 'dest.bin.bak.*').Count | Should -Be 1
+        }
+    }
+
+    It 'fails Test() cleanly and throws in Set() when Source is missing' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:copyFixture } {
+            param($Root)
+            $missingSrc = Join-Path $Root 'missing.bin'
+            $dst = Join-Path $Root 'dest.bin'
+            $resource = [FileCopy]@{ Destination = $dst; Source = $missingSrc }
+            $resource.Test() | Should -BeFalse
+            $resource.Get().InSync | Should -BeFalse
+            { $resource.Set() } | Should -Throw '*does not exist*'
+        }
+    }
+
+    It 'throws in Set() when Destination is an existing directory' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:copyFixture; Src = $script:sourceFile } {
+            param($Root, $Src)
+            $dirDst = Join-Path $Root 'existing-dir'
+            $null = [System.IO.Directory]::CreateDirectory($dirDst)
+            $resource = [FileCopy]@{ Destination = $dirDst; Source = $Src }
+            $resource.Test() | Should -BeFalse
+            { $resource.Set() } | Should -Throw '*directory exists*'
         }
     }
 }
