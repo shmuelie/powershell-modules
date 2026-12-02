@@ -3,6 +3,34 @@
 # (FunctionsToExport is empty in the manifest). The CLI wrappers exist so the
 # resource classes can be unit-tested by mocking them.
 
+function Update-DscProcessPath {
+    [CmdletBinding()]
+    param()
+
+    if (-not $IsWindows) {
+        return
+    }
+
+    $segments = [System.Collections.Generic.List[string]]::new()
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($candidate in @(
+        [System.Environment]::GetEnvironmentVariable('Path', [System.EnvironmentVariableTarget]::Machine),
+        [System.Environment]::GetEnvironmentVariable('Path', [System.EnvironmentVariableTarget]::User),
+        $env:Path
+    )) {
+        if ([string]::IsNullOrWhiteSpace($candidate)) { continue }
+        foreach ($entry in ($candidate -split ';')) {
+            $trimmed = $entry.Trim()
+            if ($trimmed -and $seen.Add($trimmed)) {
+                $segments.Add($trimmed)
+            }
+        }
+    }
+    if ($segments.Count -gt 0) {
+        $env:Path = $segments -join ';'
+    }
+}
+
 function Resolve-DscFileSystemPath {
     [CmdletBinding()]
     [OutputType([string])]
@@ -121,7 +149,7 @@ function Assert-DscCliResult {
 function Invoke-DscCliCommand {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('copilot', 'uv')][string]$Command,
+        [Parameter(Mandatory)][ValidateSet('copilot', 'uv', 'dotnet', 'pymanager')][string]$Command,
         [Parameter(Mandatory)][string[]]$Arguments
     )
 
@@ -191,6 +219,72 @@ function Invoke-DscUv {
             $env:UV_NO_COLOR = $previousUvNoColor
         }
     }
+}
+
+function Invoke-DscDotNet {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string[]]$Arguments
+    )
+
+    Invoke-DscCliCommand -Command dotnet -Arguments $Arguments
+}
+
+function Find-DscNuGetSource {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name,
+
+        [string]$UrlPattern = ''
+    )
+
+    if ($UrlPattern) {
+        try {
+            $null = [regex]::new($UrlPattern)
+        } catch {
+            throw [System.ArgumentException]::new("Invalid UrlPattern regular expression '$UrlPattern': $($_.Exception.Message)", 'UrlPattern', $_.Exception)
+        }
+    }
+
+    Update-DscProcessPath
+    $result = Invoke-DscDotNet -Arguments @('nuget', 'list', 'source', '--format', 'Detailed')
+    Assert-DscCliResult -Result $result -Operation 'NuGet source discovery'
+
+    $sources = [System.Collections.Generic.List[pscustomobject]]::new()
+    $current = $null
+    foreach ($line in @($result.Output)) {
+        if ($line -match '^\s*\d+\.\s+(.+?)\s+\[(Enabled|Disabled)\]\s*$') {
+            if ($null -ne $current) {
+                $sources.Add($current)
+            }
+            $current = [pscustomobject]@{
+                Name    = $Matches[1].Trim()
+                Enabled = ($Matches[2] -eq 'Enabled')
+                Url     = ''
+            }
+        } elseif ($null -ne $current -and -not $current.Url -and $line -match '^\s+(\S.*)$') {
+            $current.Url = $Matches[1].Trim()
+        }
+    }
+    if ($null -ne $current) {
+        $sources.Add($current)
+    }
+
+    foreach ($entry in $sources) {
+        if ([string]::Equals($entry.Name, $Name, [System.StringComparison]::OrdinalIgnoreCase)) {
+            return $entry
+        }
+    }
+    if ($UrlPattern) {
+        foreach ($entry in $sources) {
+            if ($entry.Url -match $UrlPattern) {
+                return $entry
+            }
+        }
+    }
+    return $null
 }
 
 function New-DscSymbolicLink {
@@ -971,5 +1065,111 @@ class FileCopy {
             $null = [System.IO.Directory]::CreateDirectory($parent)
         }
         Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop
+    }
+}
+
+<#
+.SYNOPSIS
+    Adds, enables, or disables a NuGet package source via dotnet nuget.
+
+.DESCRIPTION
+    Class-based DSC v3 resource that manages NuGet package sources using
+    'dotnet nuget'. Refreshes process PATH on Windows before querying sources,
+    recognizes equivalent registered URLs under another name via UrlPattern, and
+    enables, disables, or adds sources as needed.
+
+    When Enabled is $false and no matching source is registered, Test() returns
+    $true without adding a disabled source.
+
+.PROPERTY Name
+    The NuGet source name. This is the key property.
+
+.PROPERTY Source
+    Optional. The NuGet source URL. Required when adding a missing source.
+
+.PROPERTY UrlPattern
+    Optional. Regular expression matched against registered source URLs to
+    recognize an equivalent source registered under another name.
+
+.PROPERTY Enabled
+    Indicates whether the NuGet source should be enabled ($true, default) or
+    disabled ($false).
+
+.EXAMPLE
+    - name: Ensure corporate NuGet feed is enabled
+      type: Shmuelie.Dsc/NuGetSource
+      properties:
+        Name: nuget.org
+        Enabled: false
+#>
+[DscResource()]
+class NuGetSource {
+    [DscProperty(Key)]
+    [string] $Name
+
+    [DscProperty()]
+    [string] $Source = ''
+
+    [DscProperty()]
+    [string] $UrlPattern = ''
+
+    [DscProperty()]
+    [bool] $Enabled = $true
+
+    [NuGetSource] Get() {
+        $match = Find-DscNuGetSource -Name $this.Name -UrlPattern $this.UrlPattern
+        if ($null -eq $match) {
+            return [NuGetSource]@{
+                Name       = $this.Name
+                Source     = ''
+                UrlPattern = $this.UrlPattern
+                Enabled    = $false
+            }
+        }
+        return [NuGetSource]@{
+            Name       = $match.Name
+            Source     = $match.Url
+            UrlPattern = $this.UrlPattern
+            Enabled    = $match.Enabled
+        }
+    }
+
+    [bool] Test() {
+        $match = Find-DscNuGetSource -Name $this.Name -UrlPattern $this.UrlPattern
+        if ($null -eq $match) {
+            return (-not $this.Enabled)
+        }
+        return ($match.Enabled -eq $this.Enabled)
+    }
+
+    [void] Set() {
+        $match = Find-DscNuGetSource -Name $this.Name -UrlPattern $this.UrlPattern
+        if ($this.Enabled) {
+            if ($null -ne $match) {
+                if (-not $match.Enabled) {
+                    Assert-DscSafeArgument -Value $match.Name -Name 'Name'
+                    $result = Invoke-DscDotNet -Arguments @('nuget', 'enable', 'source', $match.Name)
+                    if ($result.ExitCode -ne 0) {
+                        throw "Failed to enable NuGet source '$($match.Name)': $($result.Output -join '; ')"
+                    }
+                }
+                return
+            }
+            if ([string]::IsNullOrWhiteSpace($this.Source)) {
+                throw "Source URL is required to add missing NuGet source '$($this.Name)'."
+            }
+            Assert-DscSafeArgument -Value $this.Name -Name 'Name'
+            Assert-DscSafeArgument -Value $this.Source -Name 'Source'
+            $result = Invoke-DscDotNet -Arguments @('nuget', 'add', 'source', $this.Source, '--name', $this.Name)
+            if ($result.ExitCode -ne 0) {
+                throw "Failed to add NuGet source '$($this.Name)': $($result.Output -join '; ')"
+            }
+        } elseif ($null -ne $match -and $match.Enabled) {
+            Assert-DscSafeArgument -Value $match.Name -Name 'Name'
+            $result = Invoke-DscDotNet -Arguments @('nuget', 'disable', 'source', $match.Name)
+            if ($result.ExitCode -ne 0) {
+                throw "Failed to disable NuGet source '$($match.Name)': $($result.Output -join '; ')"
+            }
+        }
     }
 }

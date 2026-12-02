@@ -7,6 +7,9 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `NuGetSource` DSC resource to add, enable, or disable NuGet package sources
+  via `dotnet nuget`, with `UrlPattern` matching and Windows process `PATH`
+  refresh. (Fixes #385.)
 - `FileCopy` DSC resource to copy files with SHA-256 drift detection and
   optional timestamped backups of differing existing files. (Fixes #382.)
 - `Directory` DSC resource to ensure a directory is present or absent without

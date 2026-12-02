@@ -25,6 +25,7 @@ Install-PSResource Shmuelie.Dsc
 | `UvTool` | `Name` | Install a Python tool via `uv tool install`. |
 | `Directory` | `Path` | Ensure a directory exists (`Ensure: true`) or is absent (`Ensure: false`). |
 | `FileCopy` | `Destination` | Copy a file when missing or when its SHA-256 hash differs from `Source`, with optional backup. |
+| `NuGetSource` | `Name` | Add, enable, or disable a NuGet package source via `dotnet nuget`, with optional `UrlPattern` matching. |
 
 ## Usage
 
@@ -71,6 +72,12 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
     Destination: C:\Users\me\AppData\Local\Tool\config.dat
     Source: C:\dotfiles\config.dat
     BackupExisting: true
+
+- name: Disable nuget.org source
+  type: Shmuelie.Dsc/NuGetSource
+  properties:
+    Name: nuget.org
+    Enabled: false
 ```
 
 ## Notes
