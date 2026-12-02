@@ -24,6 +24,7 @@ Install-PSResource Shmuelie.Dsc
 | `CopilotMarketplace` | `Name` | Register a GitHub Copilot CLI plugin marketplace from `Repository` (`owner/repo`, URL, or local path), using its manifest name as the identity. |
 | `UvTool` | `Name` | Install a Python tool via `uv tool install`. |
 | `Directory` | `Path` | Ensure a directory exists (`Ensure: true`) or is absent (`Ensure: false`). |
+| `FileCopy` | `Destination` | Copy a file when missing or when its SHA-256 hash differs from `Source`, with optional backup. |
 
 ## Usage
 
@@ -63,6 +64,13 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
   properties:
     Path: C:\repos
     Ensure: true
+
+- name: Copy a file with SHA-256 drift detection
+  type: Shmuelie.Dsc/FileCopy
+  properties:
+    Destination: C:\Users\me\AppData\Local\Tool\config.dat
+    Source: C:\dotfiles\config.dat
+    BackupExisting: true
 ```
 
 ## Notes

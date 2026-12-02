@@ -7,6 +7,8 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `FileCopy` DSC resource to copy files with SHA-256 drift detection and
+  optional timestamped backups of differing existing files. (Fixes #382.)
 - `Directory` DSC resource to ensure a directory is present or absent without
   Windows PowerShell 5.1 / WinRM `PSDesiredStateConfiguration/File`. (Fixes #381.)
 
