@@ -13,6 +13,10 @@ BeforeAll {
             param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
             throw 'Real uv invocation is forbidden.'
         }
+        function script:dotnet {
+            param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
+            throw 'Real dotnet invocation is forbidden.'
+        }
     }
 }
 
@@ -23,7 +27,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -1257,6 +1261,129 @@ Describe 'FileCopy' -Tag 'DscFileCopy' {
             $resource = [FileCopy]@{ Destination = $dirDst; Source = $Src }
             $resource.Test() | Should -BeFalse
             { $resource.Set() } | Should -Throw '*directory exists*'
+        }
+    }
+}
+
+Describe 'NuGetSource' -Tag 'DscNuGetSource' {
+    BeforeEach {
+        Mock -ModuleName Shmuelie.Dsc Update-DscProcessPath { }
+    }
+
+    It 'parses detailed output and matches exact name or UrlPattern' {
+        InModuleScope Shmuelie.Dsc {
+            $detailed = @(
+                'Registered Sources:'
+                '  1.  nuget.org [Enabled]'
+                '      https://api.nuget.org/v3/index.json'
+                '  2.  azure-default [Disabled]'
+                '      https://pkgs.dev.azure.com/example/_packaging/feed/nuget/v3/index.json'
+            )
+            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = $detailed; ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget list source --format Detailed'
+            }
+
+            ([NuGetSource]@{ Name = 'nuget.org'; Enabled = $true }).Test() | Should -BeTrue
+            ([NuGetSource]@{ Name = 'nuget.org'; Enabled = $false }).Test() | Should -BeFalse
+
+            # UrlPattern recognizes equivalent feed registered under a different name
+            $byPattern = [NuGetSource]@{
+                Name       = 'CustomFeed'
+                Source     = 'https://pkgs.dev.azure.com/example/_packaging/feed/nuget/v3/index.json'
+                UrlPattern = 'pkgs\.dev\.azure\.com/example/_packaging/feed'
+                Enabled    = $true
+            }
+            $byPattern.Test() | Should -BeFalse
+            $state = $byPattern.Get()
+            $state.Name | Should -Be 'azure-default'
+            $state.Enabled | Should -BeFalse
+            Should -Invoke Update-DscProcessPath -Times 4 -Exactly
+        }
+    }
+
+    It 'treats absent source as compliant when Enabled=$false and noncompliant when Enabled=$true' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = @('No sources found.'); ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget list source --format Detailed'
+            }
+
+            ([NuGetSource]@{ Name = 'nuget.org'; Enabled = $false }).Test() | Should -BeTrue
+            ([NuGetSource]@{ Name = 'nuget.org'; Source = 'https://api.nuget.org/v3/index.json'; Enabled = $true }).Test() | Should -BeFalse
+            ([NuGetSource]@{ Name = 'nuget.org'; Enabled = $false }).Set()
+            Should -Invoke Invoke-DscDotNet -Times 3 -Exactly
+        }
+    }
+
+    It 'adds a missing source, enables a matched disabled source, and disables an enabled source' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = @('No sources found.'); ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget list source --format Detailed'
+            }
+            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = @('Package source with Name: MyFeed added successfully.'); ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget add source https://example.invalid/v3/index.json --name MyFeed'
+            }
+
+            ([NuGetSource]@{ Name = 'MyFeed'; Source = 'https://example.invalid/v3/index.json'; Enabled = $true }).Set()
+            Should -Invoke Invoke-DscDotNet -Times 1 -Exactly -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget add source https://example.invalid/v3/index.json --name MyFeed'
+            }
+
+            $listWithPattern = @(
+                'Registered Sources:'
+                '  1.  azure-default [Disabled]'
+                '      https://example.invalid/v3/index.json'
+            )
+            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = $listWithPattern; ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget list source --format Detailed'
+            }
+            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = @('Enabled'); ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget enable source azure-default'
+            }
+
+            ([NuGetSource]@{ Name = 'MyFeed'; Source = 'https://example.invalid/v3/index.json'; UrlPattern = 'example\.invalid/v3'; Enabled = $true }).Set()
+            Should -Invoke Invoke-DscDotNet -Times 1 -Exactly -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget enable source azure-default'
+            }
+
+            $listEnabled = @(
+                'Registered Sources:'
+                '  1.  nuget.org [Enabled]'
+                '      https://api.nuget.org/v3/index.json'
+            )
+            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = $listEnabled; ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget list source --format Detailed'
+            }
+            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = @('Disabled'); ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget disable source nuget.org'
+            }
+
+            ([NuGetSource]@{ Name = 'nuget.org'; Enabled = $false }).Set()
+            Should -Invoke Invoke-DscDotNet -Times 1 -Exactly -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget disable source nuget.org'
+            }
+        }
+    }
+
+    It 'throws when Source is omitted for a missing enabled source or when dotnet nuget fails' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = @('No sources found.'); ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget list source --format Detailed'
+            }
+            { ([NuGetSource]@{ Name = 'MissingFeed'; Enabled = $true }).Set() } | Should -Throw '*Source URL is required*'
+
+            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = @('error: failed'); ExitCode = 1 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget list source --format Detailed'
+            }
+            { ([NuGetSource]@{ Name = 'MissingFeed'; Enabled = $true }).Test() } | Should -Throw '*discovery failed (exit 1)*'
+
+            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = @('No sources found.'); ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget list source --format Detailed'
+            }
+            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = @('error: duplicate'); ExitCode = 1 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'nuget add source https://example.invalid/v3/index.json --name MissingFeed'
+            }
+            { ([NuGetSource]@{ Name = 'MissingFeed'; Source = 'https://example.invalid/v3/index.json'; Enabled = $true }).Set() } |
+                Should -Throw '*Failed to add NuGet source*'
         }
     }
 }
