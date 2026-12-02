@@ -544,6 +544,100 @@ function Invoke-DscChocolateyInstaller {
         }
 }
 
+function ConvertTo-DscCompressedJson {
+        [CmdletBinding()]
+        [OutputType([string])]
+        param(
+            [Parameter(Mandatory)]
+            [string]$Path
+        )
+
+        $resolved = Resolve-DscFileSystemPath -Path $Path -Name 'JsonFile'
+        if (-not (Test-Path -LiteralPath $resolved -PathType Leaf -ErrorAction Stop)) {
+            throw [System.IO.FileNotFoundException]::new("JSON source file '$Path' does not exist.", $resolved)
+        }
+
+        $raw = Get-Content -LiteralPath $resolved -Raw -ErrorAction Stop
+        if ([string]::IsNullOrWhiteSpace($raw)) {
+            throw [System.FormatException]::new("JSON source file '$Path' is empty.")
+        }
+
+        $node = [System.Text.Json.Nodes.JsonNode]::Parse($raw)
+        if ($null -eq $node) {
+            return 'null'
+        }
+        $options = [System.Text.Json.JsonSerializerOptions]@{
+            WriteIndented = $false
+            Encoder       = [System.Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
+        }
+        return $node.ToJsonString($options)
+}
+
+function Assert-DscRegistryArguments {
+        [CmdletBinding()]
+        param(
+            [Parameter(Mandatory)]
+            [AllowEmptyString()]
+            [string]$KeyPath,
+
+            [Parameter(Mandatory)]
+            [AllowEmptyString()]
+            [string]$ValueName
+        )
+
+        if ([string]::IsNullOrWhiteSpace($KeyPath)) {
+            throw [System.ArgumentException]::new('KeyPath must not be empty.', 'KeyPath')
+        }
+        if ([string]::IsNullOrWhiteSpace($ValueName)) {
+            throw [System.ArgumentException]::new('ValueName must not be empty.', 'ValueName')
+        }
+}
+
+function Get-DscRegistryStringValue {
+        [CmdletBinding()]
+        param(
+            [Parameter(Mandatory)]
+            [string]$KeyPath,
+
+            [Parameter(Mandatory)]
+            [string]$ValueName
+        )
+
+        Assert-DscWindowsPlatform -ResourceName 'RegistryJsonString'
+        if (-not (Test-Path -LiteralPath $KeyPath -ErrorAction Stop)) {
+            return $null
+        }
+        $item = Get-ItemProperty -LiteralPath $KeyPath -Name $ValueName -ErrorAction SilentlyContinue
+        if ($null -eq $item) {
+            return $null
+        }
+        $prop = $item.PSObject.Properties[$ValueName]
+        if ($null -eq $prop -or $prop.Value -isnot [string]) {
+            return $null
+        }
+        return [string]$prop.Value
+}
+
+function Set-DscRegistryStringValue {
+        [CmdletBinding()]
+        param(
+            [Parameter(Mandatory)]
+            [string]$KeyPath,
+
+            [Parameter(Mandatory)]
+            [string]$ValueName,
+
+            [Parameter(Mandatory)]
+            [string]$Value
+        )
+
+        Assert-DscWindowsPlatform -ResourceName 'RegistryJsonString'
+        if (-not (Test-Path -LiteralPath $KeyPath -ErrorAction Stop)) {
+            New-Item -Path $KeyPath -Force -ErrorAction Stop | Out-Null
+        }
+        Set-ItemProperty -LiteralPath $KeyPath -Name $ValueName -Value $Value -Type String -ErrorAction Stop
+}
+
 function New-DscSymbolicLink {
     # Wraps New-Item's symbolic-link creation. The -Target parameter is a dynamic
     # provider parameter, so isolating it here keeps the SymbolicLink resource
@@ -1882,5 +1976,82 @@ class ChocoInstaller {
         if (-not (Test-Path -LiteralPath $chocoExe -PathType Leaf -ErrorAction Stop)) {
             throw "Chocolatey installation completed, but '$chocoExe' was not found."
         }
+    }
+}
+
+<#
+.SYNOPSIS
+    Serializes a JSON file as a compressed String value in the Windows registry.
+
+.DESCRIPTION
+    Class-based DSC v3 resource that reads JsonFile, compresses it while
+    preserving single-element JSON arrays and full nesting depth, and writes it
+    as a String registry value at KeyPath\ValueName (creating missing keys).
+
+.PROPERTY KeyPath
+    PowerShell registry path (for example, HKCU:\Software\Example). Part of the
+    composite key.
+
+.PROPERTY ValueName
+    Registry value name under KeyPath. Part of the composite key.
+
+.PROPERTY JsonFile
+    Path to the source JSON file.
+
+.PROPERTY InSync
+    Read-only. Reports whether the registry value currently equals the
+    compressed JSON from JsonFile.
+
+.EXAMPLE
+    - name: Configure taskbar layout JSON
+      type: Shmuelie.Dsc/RegistryJsonString
+      properties:
+        KeyPath: HKCU:\Software\Policies\Microsoft\Windows\Explorer
+        ValueName: StartLayout
+        JsonFile: C:\dotfiles\start-layout.json
+#>
+[DscResource()]
+class RegistryJsonString {
+    [DscProperty(Key)]
+    [string] $KeyPath
+
+    [DscProperty(Key)]
+    [string] $ValueName
+
+    [DscProperty(Mandatory)]
+    [string] $JsonFile
+
+    [DscProperty(NotConfigurable)]
+    [bool] $InSync
+
+    [RegistryJsonString] Get() {
+        return [RegistryJsonString]@{
+            KeyPath   = $this.KeyPath
+            ValueName = $this.ValueName
+            JsonFile  = $this.JsonFile
+            InSync    = $this.Test()
+        }
+    }
+
+    [bool] Test() {
+        Assert-DscWindowsPlatform -ResourceName 'RegistryJsonString'
+        Assert-DscRegistryArguments -KeyPath $this.KeyPath -ValueName $this.ValueName
+        $resolvedFile = Resolve-DscFileSystemPath -Path $this.JsonFile -Name 'JsonFile'
+        if (-not (Test-Path -LiteralPath $resolvedFile -PathType Leaf -ErrorAction Stop)) {
+            return $false
+        }
+        $expected = ConvertTo-DscCompressedJson -Path $resolvedFile
+        $actual = Get-DscRegistryStringValue -KeyPath $this.KeyPath -ValueName $this.ValueName
+        if ($null -eq $actual) {
+            return $false
+        }
+        return [string]::Equals($actual, $expected, [System.StringComparison]::Ordinal)
+    }
+
+    [void] Set() {
+        Assert-DscWindowsPlatform -ResourceName 'RegistryJsonString'
+        Assert-DscRegistryArguments -KeyPath $this.KeyPath -ValueName $this.ValueName
+        $expected = ConvertTo-DscCompressedJson -Path $this.JsonFile
+        Set-DscRegistryStringValue -KeyPath $this.KeyPath -ValueName $this.ValueName -Value $expected
     }
 }
