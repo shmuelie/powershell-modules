@@ -206,18 +206,20 @@ unchanged private-capability restriction and #233 release hold.
 ## Shmuelie.Dsc
 
 Class-based [DSC v3](https://learn.microsoft.com/powershell/dsc/overview)
-resources for developer machine setup. **Version 0.1.2.**
+resources for developer machine setup. **Version 0.2.0.**
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Dsc/README.md)
 
 Highlights:
 
-- `SavePSResource` saves a PowerShell module to a local path; `SymbolicLink`
-  creates and verifies symbolic links.
-- `CopilotPlugin` and `CopilotMarketplace` install GitHub Copilot CLI plugins
-  and register marketplaces. `CopilotMarketplace.Repository` is the single
-  registration source; `Name` must match that source's marketplace manifest
-  name for `Test()` and `Get()` presence checks, not a custom alias.
-- `UvTool` installs a Python tool via `uv tool install`.
+- `Directory`, `FileCopy`, `SymbolicLink`, and `SavePSResource` manage folders,
+  SHA-256-verified file copies with optional backup, symbolic links, and saved
+  PowerShell modules.
+- `CopilotPlugin`, `CopilotMarketplace`, `UvTool`, `NuGetSource`, and
+  `PythonRuntime` manage Copilot plugins/marketplaces, uv Python tools, NuGet
+  package sources, and `pymanager`-managed Python runtimes.
+- `ScheduledTask`, `LocalGroupMember`, `ChocoInstaller`, and
+  `RegistryJsonString` handle Windows scheduled tasks, additive local group
+  membership, Chocolatey installation, and compressed JSON registry values.
 
 ## Shmuelie.VisualStudio
 

@@ -3,10 +3,10 @@
 Class-based [DSC v3](https://learn.microsoft.com/powershell/dsc/overview)
 resources for developer machine setup. Each resource is a PowerShell class
 implementing `Get()`, `Test()`, and `Set()`, exported via
-`DscResourcesToExport`. The Copilot and uv resources depend only on the public
-`copilot` and `uv` CLIs; the others use built-in PowerShell only.
+`DscResourcesToExport`. External-CLI resources wrap `copilot`, `uv`, `dotnet`,
+and `pymanager`; the others use built-in PowerShell and .NET APIs.
 
-**Version:** 0.1.2
+**Version:** 0.2.0
 
 ## Install
 
@@ -199,7 +199,10 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
 - `SavePSResource` requires `Microsoft.PowerShell.PSResourceGet` (`Save-PSResource`).
 - `CopilotPlugin` / `CopilotMarketplace` require the GitHub Copilot CLI (`copilot`) on `PATH`.
 - `UvTool` requires the `uv` CLI on `PATH`.
+- `NuGetSource` requires the .NET SDK CLI (`dotnet`) on `PATH`.
+- `PythonRuntime` requires Python Install Manager (`pymanager`) on `PATH`.
 - `SymbolicLink` on Windows requires Developer Mode or an elevated session.
+- `ScheduledTask`, `LocalGroupMember`, `ChocoInstaller`, and `RegistryJsonString` are Windows-only.
 
 ## Changelog
 
