@@ -17,6 +17,10 @@ BeforeAll {
             param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
             throw 'Real dotnet invocation is forbidden.'
         }
+        function script:pymanager {
+            param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
+            throw 'Real pymanager invocation is forbidden.'
+        }
     }
 }
 
@@ -27,7 +31,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -1384,6 +1388,100 @@ Describe 'NuGetSource' -Tag 'DscNuGetSource' {
             }
             { ([NuGetSource]@{ Name = 'MissingFeed'; Source = 'https://example.invalid/v3/index.json'; Enabled = $true }).Set() } |
                 Should -Throw '*Failed to add NuGet source*'
+        }
+    }
+}
+
+Describe 'PythonRuntime' -Tag 'DscPythonRuntime' {
+    BeforeEach {
+        Mock -ModuleName Shmuelie.Dsc Update-DscProcessPath { }
+    }
+
+    It 'reports absent when pymanager returns no matching managed PythonCore runtime' {
+        InModuleScope Shmuelie.Dsc {
+            $lines = @(
+                'Status line ignored'
+                '{"company":"OtherVendor","tag":"3.14","executable":"C:\\Python\\other.exe"}'
+                '{"company":"PythonCore","tag":"3.140.0","executable":"C:\\Python\\wrong.exe"}'
+            )
+            Mock Invoke-DscPyManager { [pscustomobject]@{ Output = $lines; ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'list --only-managed -f=jsonl 3.14'
+            }
+
+            $resource = [PythonRuntime]@{ Version = '3.14' }
+            $resource.Test() | Should -BeFalse
+            $state = $resource.Get()
+            $state.Version | Should -Be '3.14'
+            $state.Executable | Should -Be ''
+            Should -Invoke Update-DscProcessPath -Times 2 -Exactly
+        }
+    }
+
+    It 'reports present with resolved Executable when pymanager returns a matching runtime' {
+        InModuleScope Shmuelie.Dsc {
+            $lines = @(
+                '{"company":"PythonCore","tag":"3.14.1","executable":"C:\\Users\\me\\AppData\\Local\\Python\\pythoncore-3.14\\python.exe"}'
+            )
+            Mock Invoke-DscPyManager { [pscustomobject]@{ Output = $lines; ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'list --only-managed -f=jsonl 3.14'
+            }
+
+            $resource = [PythonRuntime]@{ Version = '3.14' }
+            $resource.Test() | Should -BeTrue
+            $state = $resource.Get()
+            $state.Executable | Should -Be 'C:\Users\me\AppData\Local\Python\pythoncore-3.14\python.exe'
+        }
+    }
+
+    It 'installs runtime via pymanager and verifies discovery afterward' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Invoke-DscPyManager { [pscustomobject]@{ Output = @('Installed 3.14'); ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'install -y 3.14'
+            }
+            Mock Invoke-DscPyManager {
+                [pscustomobject]@{
+                    Output   = @('{"company":"PythonCore","tag":"3.14-64","executable":"C:\\Python314\\python.exe"}')
+                    ExitCode = 0
+                }
+            } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'list --only-managed -f=jsonl 3.14'
+            }
+
+            ([PythonRuntime]@{ Version = '3.14' }).Set()
+            Should -Invoke Invoke-DscPyManager -Times 1 -Exactly -ParameterFilter { ($Arguments -join ' ') -eq 'install -y 3.14' }
+            Should -Invoke Invoke-DscPyManager -Times 1 -Exactly -ParameterFilter { ($Arguments -join ' ') -eq 'list --only-managed -f=jsonl 3.14' }
+        }
+    }
+
+    It 'throws when pymanager install fails or runtime remains absent afterward' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Invoke-DscPyManager { [pscustomobject]@{ Output = @('network error'); ExitCode = 1 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'install -y 3.14'
+            }
+            { ([PythonRuntime]@{ Version = '3.14' }).Set() } | Should -Throw '*Failed to install Python 3.14*'
+
+            Mock Invoke-DscPyManager { [pscustomobject]@{ Output = @('ok'); ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'install -y 3.14'
+            }
+            Mock Invoke-DscPyManager { [pscustomobject]@{ Output = @(); ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'list --only-managed -f=jsonl 3.14'
+            }
+            { ([PythonRuntime]@{ Version = '3.14' }).Set() } | Should -Throw '*no managed Python 3.14 runtime was found*'
+        }
+    }
+
+    It 'rejects invalid Version formats before invoking pymanager' -ForEach @(
+        @{ BadVersion = '' }
+        @{ BadVersion = '3' }
+        @{ BadVersion = '3.14.1' }
+        @{ BadVersion = '3.14 & calc' }
+    ) {
+        InModuleScope Shmuelie.Dsc -Parameters @{ BadVersion = $BadVersion } {
+            param($BadVersion)
+            $resource = [PythonRuntime]@{ Version = $BadVersion }
+            { $resource.Test() } | Should -Throw '*major.minor*'
+            { $resource.Get() } | Should -Throw '*major.minor*'
+            { $resource.Set() } | Should -Throw '*major.minor*'
         }
     }
 }
