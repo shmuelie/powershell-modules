@@ -146,12 +146,55 @@ function Assert-DscCliResult {
         $exception, $errorId, [System.Management.Automation.ErrorCategory]::InvalidResult, $Result))
 }
 
+function Resolve-DscCliCommand {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Command
+    )
+
+    Update-DscProcessPath
+    return (Get-Command -Name $Command -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
+
+function Test-DscCliNotFoundError {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.ErrorRecord]$ErrorRecord
+    )
+
+    if ($ErrorRecord.FullyQualifiedErrorId -like 'DscCliNotFound*') {
+        return $true
+    }
+    $exception = $ErrorRecord.Exception
+    while ($null -ne $exception) {
+        if ($exception -is [System.Management.Automation.CommandNotFoundException]) {
+            return $true
+        }
+        $exception = $exception.InnerException
+    }
+    return $false
+}
+
 function Invoke-DscCliCommand {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][ValidateSet('copilot', 'uv', 'dotnet', 'pymanager')][string]$Command,
         [Parameter(Mandatory)][string[]]$Arguments
     )
+
+    $resolved = Resolve-DscCliCommand -Command $Command
+    if ($null -eq $resolved) {
+        $exception = [System.Management.Automation.CommandNotFoundException]::new(
+            "Required CLI executable '$Command' was not found on PATH after refreshing Machine and User environment variables.")
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+            $exception,
+            'DscCliNotFound',
+            [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+            $Command))
+    }
 
     $previousExitCode = Get-Variable LASTEXITCODE -Scope Global -ErrorAction Ignore
     $previousValue = if ($previousExitCode) { $previousExitCode.Value } else { $null }
@@ -253,7 +296,6 @@ function Find-DscPythonRuntime {
         throw [System.ArgumentException]::new("Version must be a major.minor tag such as '3.14': '$Version'.", 'Version')
     }
 
-    Update-DscProcessPath
     $result = Invoke-DscPyManager -Arguments @('list', '--only-managed', '-f=jsonl', $Version)
     Assert-DscCliResult -Result $result -Operation 'Python runtime discovery'
 
@@ -292,7 +334,6 @@ function Find-DscNuGetSource {
         }
     }
 
-    Update-DscProcessPath
     $result = Invoke-DscDotNet -Arguments @('nuget', 'list', 'source', '--format', 'Detailed')
     Assert-DscCliResult -Result $result -Operation 'NuGet source discovery'
 
@@ -1092,7 +1133,14 @@ class CopilotPlugin {
     }
 
     [bool] Test() {
-        $result = Invoke-DscCopilot -Arguments @('plugin', 'list')
+        try {
+            $result = Invoke-DscCopilot -Arguments @('plugin', 'list')
+        } catch {
+            if (Test-DscCliNotFoundError -ErrorRecord $_) {
+                return $false
+            }
+            throw
+        }
         Assert-DscCliResult -Result $result -Operation 'Copilot plugin discovery'
         return Test-DscListContainsToken -Lines $result.Output -Token $this.ResolveName()
     }
@@ -1166,7 +1214,14 @@ class CopilotMarketplace {
     }
 
     [bool] Test() {
-        $result = Invoke-DscCopilot -Arguments @('plugin', 'marketplace', 'list')
+        try {
+            $result = Invoke-DscCopilot -Arguments @('plugin', 'marketplace', 'list')
+        } catch {
+            if (Test-DscCliNotFoundError -ErrorRecord $_) {
+                return $false
+            }
+            throw
+        }
         Assert-DscCliResult -Result $result -Operation 'Copilot marketplace discovery'
         return Test-DscListContainsToken -Lines $result.Output -Token $this.Name
     }
@@ -1223,7 +1278,14 @@ class UvTool {
     }
 
     [bool] Test() {
-        $result = Invoke-DscUv -Arguments @('tool', 'list')
+        try {
+            $result = Invoke-DscUv -Arguments @('tool', 'list')
+        } catch {
+            if (Test-DscCliNotFoundError -ErrorRecord $_) {
+                return $false
+            }
+            throw
+        }
         Assert-DscCliResult -Result $result -Operation 'uv tool discovery'
         return Test-DscListContainsToken -Lines $result.Output -Token $this.Name
     }
@@ -1468,7 +1530,14 @@ class NuGetSource {
     [bool] $Enabled = $true
 
     [NuGetSource] Get() {
-        $match = Find-DscNuGetSource -Name $this.Name -UrlPattern $this.UrlPattern
+        $match = $null
+        try {
+            $match = Find-DscNuGetSource -Name $this.Name -UrlPattern $this.UrlPattern
+        } catch {
+            if (-not (Test-DscCliNotFoundError -ErrorRecord $_)) {
+                throw
+            }
+        }
         if ($null -eq $match) {
             return [NuGetSource]@{
                 Name       = $this.Name
@@ -1486,7 +1555,14 @@ class NuGetSource {
     }
 
     [bool] Test() {
-        $match = Find-DscNuGetSource -Name $this.Name -UrlPattern $this.UrlPattern
+        try {
+            $match = Find-DscNuGetSource -Name $this.Name -UrlPattern $this.UrlPattern
+        } catch {
+            if (Test-DscCliNotFoundError -ErrorRecord $_) {
+                return $false
+            }
+            throw
+        }
         if ($null -eq $match) {
             return (-not $this.Enabled)
         }
@@ -1556,7 +1632,14 @@ class PythonRuntime {
     [string] $Executable
 
     [PythonRuntime] Get() {
-        $runtime = Find-DscPythonRuntime -Version $this.Version
+        $runtime = $null
+        try {
+            $runtime = Find-DscPythonRuntime -Version $this.Version
+        } catch {
+            if (-not (Test-DscCliNotFoundError -ErrorRecord $_)) {
+                throw
+            }
+        }
         $exe = if ($runtime) { [string]$runtime.executable } else { '' }
         return [PythonRuntime]@{
             Version    = $this.Version
@@ -1565,7 +1648,14 @@ class PythonRuntime {
     }
 
     [bool] Test() {
-        $runtime = Find-DscPythonRuntime -Version $this.Version
+        try {
+            $runtime = Find-DscPythonRuntime -Version $this.Version
+        } catch {
+            if (Test-DscCliNotFoundError -ErrorRecord $_) {
+                return $false
+            }
+            throw
+        }
         return ($null -ne $runtime)
     }
 
@@ -1573,7 +1663,6 @@ class PythonRuntime {
         if ($this.Version -notmatch '^\d+\.\d+$') {
             throw [System.ArgumentException]::new("Version must be a major.minor tag such as '3.14': '$($this.Version)'.", 'Version')
         }
-        Update-DscProcessPath
         $result = Invoke-DscPyManager -Arguments @('install', '-y', $this.Version)
         if ($result.ExitCode -ne 0) {
             throw "Failed to install Python $($this.Version): $($result.Output -join '; ')"

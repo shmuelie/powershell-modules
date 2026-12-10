@@ -133,6 +133,17 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
   not success.
   Native exit tracking is reset per invocation and the caller's previous value
   and color environment are restored. These checks do not install anything.
+- **CLI `PATH` refresh and missing executables.** All CLI-backed resources
+  (`CopilotPlugin`, `CopilotMarketplace`, `UvTool`, `NuGetSource`, and
+  `PythonRuntime`) refresh the process `PATH` from Machine and User environment
+  variables on Windows before resolving their backing executable, so tools
+  installed earlier in the same `dsc` run are discovered without restarting the
+  host. When the backing executable is absent, `Test()` returns `$false` and
+  `Get()` reports the absent state (`Installed = $false`, `Enabled = $false`,
+  or empty `Executable`), while `Set()` throws a terminating `DscCliNotFound`
+  error naming the missing executable. When the executable is present, non-zero
+  exit codes or unknown completion still raise terminating errors from `Test()`,
+  `Get()`, and `Set()`.
 - **`CopilotMarketplace` source and identity.** `Set()` passes `Repository`
   unchanged as the single source in `copilot plugin marketplace add <source>`.
   `Name` must match the actual name declared by that source's `marketplace.json`
