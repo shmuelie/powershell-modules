@@ -947,6 +947,156 @@ Describe 'DSC CLI discovery validation' -Tag 'DscDiscovery' {
     }
 }
 
+Describe 'DSC CLI PATH refresh and missing executable handling' -Tag 'DscDiscovery' {
+    BeforeEach {
+        $script:originalProcessPath = $env:Path
+    }
+
+    AfterEach {
+        $env:Path = $script:originalProcessPath
+    }
+
+    It 'Resolve-DscCliCommand refreshes PATH before resolving a newly installed executable' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $TestDrive } {
+                param($Root)
+                $binDir = Join-Path $Root ([guid]::NewGuid().ToString('N'))
+                $null = [System.IO.Directory]::CreateDirectory($binDir)
+                $toolName = "dsc-probe-$([guid]::NewGuid().ToString('N'))"
+                $toolFile = Join-Path $binDir "$toolName.ps1"
+                Set-Content -LiteralPath $toolFile -Value 'Write-Output "ok"'
+
+                $script:pathRefreshed = $false
+                Mock Update-DscProcessPath {
+                    if ($script:pathRefreshed) {
+                        $env:Path = "$binDir$([System.IO.Path]::PathSeparator)$env:Path"
+                    }
+                }
+
+                (Resolve-DscCliCommand -Command $toolName) | Should -BeNullOrEmpty
+
+                $script:pathRefreshed = $true
+                $resolved = Resolve-DscCliCommand -Command $toolName
+                $resolved | Should -Not -BeNullOrEmpty
+                $resolved.Source | Should -BeExactly $toolFile
+                Should -Invoke Update-DscProcessPath -Times 2 -Exactly
+        }
+    }
+
+    It '<Resource> returns absent from Test()/Get() and throws DscCliNotFound from Set() when <Command> is missing' -ForEach @(
+        @{ Resource = 'CopilotPlugin'; Command = 'copilot'; Props = @{ Source = 'owner/example' }; AbsentCheck = { param($s) $s.Installed -eq $false } }
+        @{ Resource = 'CopilotMarketplace'; Command = 'copilot'; Props = @{ Name = 'example'; Repository = 'owner/repo' }; AbsentCheck = { param($s) $s.Installed -eq $false } }
+        @{ Resource = 'UvTool'; Command = 'uv'; Props = @{ Name = 'example' }; AbsentCheck = { param($s) $s.Installed -eq $false } }
+        @{ Resource = 'NuGetSource (Enabled=$true)'; Type = 'NuGetSource'; Command = 'dotnet'; Props = @{ Name = 'MyFeed'; Source = 'https://example.invalid/v3/index.json'; Enabled = $true }; AbsentCheck = { param($s) $s.Enabled -eq $false -and $s.Source -eq '' } }
+        @{ Resource = 'NuGetSource (Enabled=$false)'; Type = 'NuGetSource'; Command = 'dotnet'; Props = @{ Name = 'MyFeed'; Enabled = $false }; AbsentCheck = { param($s) $s.Enabled -eq $false -and $s.Source -eq '' } }
+        @{ Resource = 'PythonRuntime'; Command = 'pymanager'; Props = @{ Version = '3.14' }; AbsentCheck = { param($s) $s.Executable -eq '' } }
+    ) {
+        $resourceType = if ($Type) { $Type } else { $Resource }
+        InModuleScope Shmuelie.Dsc -Parameters @{
+                ResourceType = $resourceType; ExpectedCommand = $Command; Props = $Props; AbsentCheck = $AbsentCheck
+        } {
+                param($ResourceType, $ExpectedCommand, $Props, $AbsentCheck)
+                Mock Update-DscProcessPath { }
+                Mock Resolve-DscCliCommand {
+                    Update-DscProcessPath
+                    return $null
+                } -ParameterFilter { $Command -eq $ExpectedCommand }
+
+                $instance = switch ($ResourceType) {
+                    'CopilotPlugin' { [CopilotPlugin]$Props }
+                    'CopilotMarketplace' { [CopilotMarketplace]$Props }
+                    'UvTool' { [UvTool]$Props }
+                    'NuGetSource' { [NuGetSource]$Props }
+                    'PythonRuntime' { [PythonRuntime]$Props }
+                }
+
+                $ErrorActionPreference = 'Continue'
+                $instance.Test() | Should -BeFalse
+                $state = $instance.Get()
+                (& $AbsentCheck $state) | Should -BeTrue
+
+                $failure = $null
+                try { $instance.Set() } catch { $failure = $_ }
+                $failure | Should -Not -BeNullOrEmpty
+                $failure.FullyQualifiedErrorId | Should -BeLike 'DscCliNotFound*'
+                $failure.Exception | Should -BeOfType ([System.Management.Automation.CommandNotFoundException])
+                $failure.Exception.Message | Should -BeLike "*$ExpectedCommand*"
+                Should -Invoke Resolve-DscCliCommand -Times 3 -Exactly
+                Should -Invoke Update-DscProcessPath -Times 3 -Exactly
+        }
+    }
+
+    It '<Resource> discovers <Command> after PATH refresh without restarting the process' -ForEach @(
+        @{ Resource = 'CopilotPlugin'; Command = 'copilot'; Props = @{ Source = 'owner/example' }; Output = @('example installed'); CliArgs = 'plugin list' }
+        @{ Resource = 'CopilotMarketplace'; Command = 'copilot'; Props = @{ Name = 'example'; Repository = 'owner/repo' }; Output = @('example  owner/repo'); CliArgs = 'plugin marketplace list' }
+        @{ Resource = 'UvTool'; Command = 'uv'; Props = @{ Name = 'example' }; Output = @('example v1.0.0'); CliArgs = 'tool list' }
+        @{ Resource = 'NuGetSource'; Command = 'dotnet'; Props = @{ Name = 'MyFeed'; Enabled = $true }; Output = @('Registered Sources:', '  1.  MyFeed [Enabled]', '      https://example.invalid/v3/index.json'); CliArgs = 'nuget list source --format Detailed' }
+        @{ Resource = 'PythonRuntime'; Command = 'pymanager'; Props = @{ Version = '3.14' }; Output = @('{"company":"PythonCore","tag":"3.14.1","executable":"C:\\Python314\\python.exe"}'); CliArgs = 'list --only-managed -f=jsonl 3.14' }
+    ) {
+        InModuleScope Shmuelie.Dsc -Parameters @{
+                Resource = $Resource; ExpectedCommand = $Command; Props = $Props; Output = $Output; CliArgs = $CliArgs
+        } {
+                param($Resource, $ExpectedCommand, $Props, $Output, $CliArgs)
+                $script:installedOnPath = $false
+                Mock Update-DscProcessPath { }
+                Mock Resolve-DscCliCommand {
+                    Update-DscProcessPath
+                    if ($script:installedOnPath) {
+                        return [pscustomobject]@{ Name = $ExpectedCommand }
+                    }
+                    return $null
+                } -ParameterFilter { $Command -eq $ExpectedCommand }
+                Mock $ExpectedCommand {
+                    $global:LASTEXITCODE = 0
+                    $Output
+                } -ParameterFilter { ($Arguments -join ' ') -eq $CliArgs }
+
+                $instance = switch ($Resource) {
+                    'CopilotPlugin' { [CopilotPlugin]$Props }
+                    'CopilotMarketplace' { [CopilotMarketplace]$Props }
+                    'UvTool' { [UvTool]$Props }
+                    'NuGetSource' { [NuGetSource]$Props }
+                    'PythonRuntime' { [PythonRuntime]$Props }
+                }
+
+                $instance.Test() | Should -BeFalse
+                $script:installedOnPath = $true
+                $instance.Test() | Should -BeTrue
+                Should -Invoke $ExpectedCommand -Times 1 -Exactly
+                Should -Invoke Update-DscProcessPath -Times 2 -Exactly
+        }
+    }
+
+    It '<Resource> still throws when <Command> is present on PATH and fails' -ForEach @(
+        @{ Resource = 'CopilotPlugin'; Command = 'copilot'; Props = @{ Source = 'owner/example' }; CliArgs = 'plugin list' }
+        @{ Resource = 'CopilotMarketplace'; Command = 'copilot'; Props = @{ Name = 'example'; Repository = 'owner/repo' }; CliArgs = 'plugin marketplace list' }
+        @{ Resource = 'UvTool'; Command = 'uv'; Props = @{ Name = 'example' }; CliArgs = 'tool list' }
+        @{ Resource = 'NuGetSource'; Command = 'dotnet'; Props = @{ Name = 'MyFeed'; Enabled = $true }; CliArgs = 'nuget list source --format Detailed' }
+        @{ Resource = 'PythonRuntime'; Command = 'pymanager'; Props = @{ Version = '3.14' }; CliArgs = 'list --only-managed -f=jsonl 3.14' }
+    ) {
+        InModuleScope Shmuelie.Dsc -Parameters @{
+                Resource = $Resource; Command = $Command; Props = $Props; CliArgs = $CliArgs
+        } {
+                param($Resource, $Command, $Props, $CliArgs)
+                Mock Update-DscProcessPath { }
+                Mock $Command {
+                    $global:LASTEXITCODE = 1
+                    'cli failure diagnostic'
+                } -ParameterFilter { ($Arguments -join ' ') -eq $CliArgs }
+
+                $instance = switch ($Resource) {
+                    'CopilotPlugin' { [CopilotPlugin]$Props }
+                    'CopilotMarketplace' { [CopilotMarketplace]$Props }
+                    'UvTool' { [UvTool]$Props }
+                    'NuGetSource' { [NuGetSource]$Props }
+                    'PythonRuntime' { [PythonRuntime]$Props }
+                }
+
+                { $instance.Test() } | Should -Throw '*discovery failed (exit 1)*cli failure diagnostic*'
+                { $instance.Get() } | Should -Throw '*discovery failed (exit 1)*cli failure diagnostic*'
+        }
+    }
+}
+
 Describe 'DSC CLI native completion capture' -Tag 'DscDiscovery' {
     BeforeEach {
         $script:originalExitVariable = Get-Variable LASTEXITCODE -Scope Global -ErrorAction Ignore
@@ -1283,7 +1433,10 @@ Describe 'NuGetSource' -Tag 'DscNuGetSource' {
                 '  2.  azure-default [Disabled]'
                 '      https://pkgs.dev.azure.com/example/_packaging/feed/nuget/v3/index.json'
             )
-            Mock Invoke-DscDotNet { [pscustomobject]@{ Output = $detailed; ExitCode = 0 } } -ParameterFilter {
+            Mock dotnet {
+                $global:LASTEXITCODE = 0
+                $detailed
+            } -ParameterFilter {
                 ($Arguments -join ' ') -eq 'nuget list source --format Detailed'
             }
 
@@ -1404,7 +1557,10 @@ Describe 'PythonRuntime' -Tag 'DscPythonRuntime' {
                 '{"company":"OtherVendor","tag":"3.14","executable":"C:\\Python\\other.exe"}'
                 '{"company":"PythonCore","tag":"3.140.0","executable":"C:\\Python\\wrong.exe"}'
             )
-            Mock Invoke-DscPyManager { [pscustomobject]@{ Output = $lines; ExitCode = 0 } } -ParameterFilter {
+            Mock pymanager {
+                $global:LASTEXITCODE = 0
+                $lines
+            } -ParameterFilter {
                 ($Arguments -join ' ') -eq 'list --only-managed -f=jsonl 3.14'
             }
 

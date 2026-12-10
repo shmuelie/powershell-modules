@@ -6,6 +6,15 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Fixed
+- Refresh process `PATH` in `Invoke-DscCliCommand` before resolving backing
+  executables for CLI-backed DSC resources (`CopilotPlugin`,
+  `CopilotMarketplace`, `UvTool`, `NuGetSource`, and `PythonRuntime`) so
+  executables installed earlier in a `dsc` run are discovered without restarting
+  the host, return `$false`/absent state from `Test()` and `Get()` when the
+  backing CLI is absent, and throw an actionable `DscCliNotFound` error from
+  `Set()`. (Fixes #403.)
+
 ## [0.2.0] - 2026-12-02
 
 ### Added
