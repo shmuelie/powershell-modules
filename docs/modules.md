@@ -206,7 +206,7 @@ unchanged private-capability restriction and #233 release hold.
 ## Shmuelie.Dsc
 
 Class-based [DSC v3](https://learn.microsoft.com/powershell/dsc/overview)
-resources for developer machine setup. **Version 0.2.0.**
+resources for developer machine setup. **Version 0.2.1.**
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Dsc/README.md)
 
 Highlights:
