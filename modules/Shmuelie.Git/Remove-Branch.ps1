@@ -121,6 +121,7 @@ function Remove-Branch {
         if ($PSCmdlet.ShouldProcess($target, $action)) {
             $result = Invoke-Git -Path $repositoryPath -AllowBare -Arguments $arguments
             if ($null -eq $result) { return }
+            Reset-WorktreePredictionCache
             if ($result.StandardOutput) { Write-Verbose $result.StandardOutput.TrimEnd() }
         }
     }

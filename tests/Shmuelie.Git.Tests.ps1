@@ -1103,8 +1103,24 @@ namespace WorktreePredictor {
     $externalSubscribers = @(Get-EventSubscriber -Force)
     $externalIds = @($externalSubscribers | Select-Object -ExpandProperty SubscriptionId)
     $externalJobIds = @($externalJobs | Select-Object -ExpandProperty Id)
-    $expectedOwnCount = if ($Mode -eq 'SourceWithoutPredictor') { 0 } else { 1 }
-    $divergentIdsObserved = $false
+    $externalLocationCalls = 0
+    $externalLocationHandler = [EventHandler[System.Management.Automation.LocationChangedEventArgs]] {
+        param($sender, $eventArgs)
+        $script:externalLocationCalls++
+    }
+    $postImportLocationCalls = 0
+    $postImportLocationHandler = [EventHandler[System.Management.Automation.LocationChangedEventArgs]] {
+        param($sender, $eventArgs)
+        $script:postImportLocationCalls++
+    }
+    if ($PriorState -eq 'Mixed') {
+        $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = [Delegate]::Combine(
+            $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction,
+            $externalLocationHandler
+        )
+    }
+    $expectedUpdates = if ($Mode -eq 'SourceWithoutPredictor') { 0 } else { 1 }
+    $subDir = (New-Item -ItemType Directory -Path (Join-Path $Root 'subdir') -ErrorAction Stop).FullName
 
     foreach ($cycle in 1..3) {
         foreach ($import in 1..2) {
@@ -1112,19 +1128,35 @@ namespace WorktreePredictor {
             Assert-ExternalState
             $ownedSubscribers = @(Get-EventSubscriber -Force | Where-Object SubscriptionId -NotIn $externalIds)
             $ownedJobs = @(Get-Job | Where-Object Id -NotIn $externalJobIds)
-            Assert-LifecycleState ($ownedSubscribers.Count -eq $expectedOwnCount) "Unexpected owned subscriber count after import: $($ownedSubscribers.Count)."
-            Assert-LifecycleState ($ownedJobs.Count -eq $expectedOwnCount) "Unexpected owned job count after import: $($ownedJobs.Count)."
-            if ($expectedOwnCount -eq 1) {
-                Assert-LifecycleState ([object]::ReferenceEquals($ownedSubscribers[0].Action, $ownedJobs[0])) 'Owned job/subscriber association differs.'
-                if ($ownedSubscribers[0].SubscriptionId -ne $ownedJobs[0].Id) { $divergentIdsObserved = $true }
-            }
+            Assert-LifecycleState ($ownedSubscribers.Count -eq 0) "Unexpected owned subscriber count after import: $($ownedSubscribers.Count)."
+            Assert-LifecycleState ($ownedJobs.Count -eq 0) "Unexpected owned job count after import: $($ownedJobs.Count)."
             if ($Mode -in @('Bundled', 'Preloaded')) {
                 Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'Worktree') 'Predictor must be registered while the module is loaded.'
             }
         }
-        if ($AlreadyRemoved -and $ownedSubscribers.Count -gt 0) {
-            Unregister-Event -SubscriptionId $ownedSubscribers[0].SubscriptionId
-            Remove-Job -Job $ownedJobs[0] -Force
+        if ($PriorState -eq 'Mixed' -and $cycle -eq 2) {
+            $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = [Delegate]::Combine(
+                $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction,
+                $postImportLocationHandler
+            )
+        }
+        $updatesBeforeMove = if ($expectedUpdates -gt 0) { [WorktreePredictor.WorktreeCommandPredictor]::Updates } else { 0 }
+        $externalBeforeMove = $script:externalLocationCalls
+        $postBeforeMove = $script:postImportLocationCalls
+        Push-Location -LiteralPath $subDir -ErrorAction Stop
+        Pop-Location -ErrorAction Stop
+        if ($expectedUpdates -gt 0) {
+            Assert-LifecycleState ([WorktreePredictor.WorktreeCommandPredictor]::Updates -ge ($updatesBeforeMove + 2)) 'LocationChangedAction did not update predictor on Push/Pop-Location.'
+        }
+        if ($PriorState -eq 'Mixed' -and (-not $AlreadyRemoved -or $cycle -eq 1)) {
+            Assert-LifecycleState ($script:externalLocationCalls -eq ($externalBeforeMove + 2)) 'Pre-existing LocationChangedAction delegate did not run.'
+            if ($cycle -ge 2) {
+                Assert-LifecycleState ($script:postImportLocationCalls -eq ($postBeforeMove + 2)) 'Post-import LocationChangedAction delegate did not run.'
+            }
+        }
+        if ($AlreadyRemoved -and $null -ne $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction) {
+            # Simulate external clearing/removal of LocationChangedAction before module removal.
+            $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = $null
         }
         Remove-Module $module -Force -ErrorAction Stop
         $module = $null
@@ -1139,22 +1171,44 @@ namespace WorktreePredictor {
             Assert-LifecycleState (-not (Get-Module WorktreePredictor)) 'Loader-owned binary module leaked.'
             Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -notcontains 'Worktree') 'Loader-owned predictor registration leaked.'
         }
+        if ($expectedUpdates -gt 0) {
+            $updatesAfterRemove = [WorktreePredictor.WorktreeCommandPredictor]::Updates
+            Push-Location -LiteralPath $subDir -ErrorAction Stop
+            Pop-Location -ErrorAction Stop
+            Assert-LifecycleState ([WorktreePredictor.WorktreeCommandPredictor]::Updates -eq $updatesAfterRemove) 'LocationChangedAction delegate leaked after module removal.'
+        }
+        if ($PriorState -eq 'Mixed' -and -not $AlreadyRemoved) {
+            $externalAfterRemove = $script:externalLocationCalls
+            $postAfterRemove = $script:postImportLocationCalls
+            Push-Location -LiteralPath $subDir -ErrorAction Stop
+            Pop-Location -ErrorAction Stop
+            Assert-LifecycleState ($script:externalLocationCalls -eq ($externalAfterRemove + 2)) 'Pre-existing LocationChangedAction delegate was lost on module removal.'
+            if ($cycle -ge 2) {
+                Assert-LifecycleState ($script:postImportLocationCalls -eq ($postAfterRemove + 2)) 'Post-import LocationChangedAction delegate was lost on module removal.'
+            }
+        }
     }
-    if ($expectedOwnCount -eq 1) {
-        Assert-LifecycleState $divergentIdsObserved 'Fixture did not exercise divergent counters.'
-        Assert-LifecycleState ([WorktreePredictor.WorktreeCommandPredictor]::Updates -ge 6) 'Predictor update wiring did not run on import.'
+    if ($expectedUpdates -gt 0) {
+        Assert-LifecycleState ([WorktreePredictor.WorktreeCommandPredictor]::Updates -ge 12) 'Predictor update wiring did not run on import and location changes.'
     }
     [pscustomobject]@{
         Mode = $Mode
         PriorState = $PriorState
         Cycles = 3
         ForceImports = 6
-        DivergentIdsObserved = $divergentIdsObserved
         ExternalSubscribersPreserved = $externalSubscribers.Count
         ExternalJobsPreserved = $externalJobs.Count
     } | ConvertTo-Json -Compress
 } finally {
     if ($module) { Remove-Module $module -Force -ErrorAction SilentlyContinue }
+    $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = [Delegate]::Remove(
+        $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction,
+        $externalLocationHandler
+    )
+    $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = [Delegate]::Remove(
+        $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction,
+        $postImportLocationHandler
+    )
     Get-EventSubscriber -Force | ForEach-Object { Unregister-Event -SubscriptionId $_.SubscriptionId -ErrorAction SilentlyContinue }
     Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
     if ($externalBinary) { Remove-Module $externalBinary -Force -ErrorAction SilentlyContinue }
@@ -1173,7 +1227,7 @@ namespace WorktreePredictor {
         }
     }
 
-    It 'preserves subscriber, job and binary ownership for <Mode> with <PriorState> state (AlreadyRemoved=<AlreadyRemoved>)' -ForEach @(
+    It 'preserves subscriber, job, LocationChangedAction and binary ownership for <Mode> with <PriorState> state (AlreadyRemoved=<AlreadyRemoved>)' -ForEach @(
         @{ Mode = 'SourceWithType'; PriorState = 'Actionless'; AlreadyRemoved = $false }
         @{ Mode = 'SourceWithType'; PriorState = 'Jobs'; AlreadyRemoved = $false }
         @{ Mode = 'SourceWithType'; PriorState = 'Mixed'; AlreadyRemoved = $false }
@@ -1196,9 +1250,103 @@ namespace WorktreePredictor {
         $result = ($output -join "`n") | ConvertFrom-Json
         $result.Cycles | Should -Be 3
         $result.ForceImports | Should -Be 6
-        if ($Mode -ne 'SourceWithoutPredictor') {
-            $result.DivergentIdsObserved | Should -BeTrue
+    }
+
+    It 'lazily refreshes expired predictor cache in GetSuggestion without PowerShell.OnIdle' {
+        $lazyRoot = Join-Path $lifecycleRoot ([guid]::NewGuid().ToString('N'))
+        $lazyScript = Join-Path $lifecycleRoot 'lazy-refresh.ps1'
+        Set-Content -LiteralPath $lazyScript -Encoding utf8 -Value @'
+param(
+    [Parameter(Mandatory)][string]$Source,
+    [Parameter(Mandatory)][string]$Root
+)
+$ErrorActionPreference = 'Stop'
+$originalLocation = Get-Location
+$module = $null
+try {
+    $null = New-Item -ItemType Directory -Path $Root -ErrorAction Stop
+    $repoPath = Join-Path $Root 'repo'
+    $null = New-Item -ItemType Directory -Path $repoPath -ErrorAction Stop
+    & git init -q -b main $repoPath
+    if ($LASTEXITCODE -ne 0) { throw 'git init failed' }
+    & git -C $repoPath config user.email 'test@example.com'
+    & git -C $repoPath config user.name 'Test'
+    [IO.File]::WriteAllText((Join-Path $repoPath 'README.md'), 'init')
+    & git -C $repoPath add README.md
+    & git -C $repoPath commit -q -m 'init'
+    if ($LASTEXITCODE -ne 0) { throw 'git commit failed' }
+
+    $staged = (New-Item -ItemType Directory -Path (Join-Path $Root 'Shmuelie.Git') -ErrorAction Stop).FullName
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $staged -ErrorAction Stop
+    Copy-Item -LiteralPath (Join-Path $Source 'Classes') -Destination $staged -Recurse -ErrorAction Stop
+    $bin = (New-Item -ItemType Directory -Path (Join-Path $staged 'bin') -ErrorAction Stop).FullName
+    $dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $buildOut = & $dotnet build (Join-Path $Source 'Predictor' 'WorktreePredictor.csproj') -c Release -o $bin --nologo -v q --disable-build-servers -p:UseSharedCompilation=false 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "Build failed: $($buildOut -join ' ')" }
+
+    Set-Location -LiteralPath $repoPath -ErrorAction Stop
+    $module = Import-Module (Join-Path $staged 'Shmuelie.Git.psd1') -Force -PassThru -ErrorAction Stop
+
+    $predictorType = [WorktreePredictor.WorktreeCommandPredictor]
+    $flags = [Reflection.BindingFlags]'Instance,NonPublic'
+    $instance = $predictorType.GetProperty('Instance', [Reflection.BindingFlags]'Static,NonPublic').GetValue($null)
+    $cacheTicksField = $predictorType.GetField('_cacheTimeTicks', $flags)
+    $refreshingField = $predictorType.GetField('_refreshing', $flags)
+
+    # Wait for initial import refresh to finish.
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    while ($cacheTicksField.GetValue($instance) -eq [datetime]::MinValue.Ticks -or $refreshingField.GetValue($instance) -ne 0) {
+        if ([DateTime]::UtcNow -gt $deadline) { throw 'Initial predictor refresh timed out.' }
+        Start-Sleep -Milliseconds 25
+    }
+
+    # Add a new branch directly via git, then backdate cache beyond 30s TTL.
+    & git -C $repoPath branch lazy-refresh-branch
+    if ($LASTEXITCODE -ne 0) { throw 'git branch failed' }
+    $cacheTicksField.SetValue($instance, [DateTime]::UtcNow.AddSeconds(-60).Ticks)
+
+    $tokens = $null
+    $errors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseInput('Add-Worktree ', [ref]$tokens, [ref]$errors)
+    $ctx = [System.Management.Automation.Subsystem.Prediction.PredictionContext]::new($ast, $tokens)
+    $client = [System.Management.Automation.Subsystem.Prediction.PredictionClient]::new('LazyTest', [System.Management.Automation.Subsystem.Prediction.PredictionClientKind]::Terminal)
+    $null = $instance.GetSuggestion($client, $ctx, [Threading.CancellationToken]::None)
+
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    $suggestions = @()
+    while ([DateTime]::UtcNow -lt $deadline) {
+        $pkg = $instance.GetSuggestion($client, $ctx, [Threading.CancellationToken]::None)
+        $suggestions = @($pkg.SuggestionEntries | ForEach-Object { $_.SuggestionText })
+        if ($suggestions -contains 'Add-Worktree lazy-refresh-branch') { break }
+        Start-Sleep -Milliseconds 25
+    }
+
+    if ($suggestions -notcontains 'Add-Worktree lazy-refresh-branch') {
+        throw "Lazy refresh did not surface new branch. Got: $($suggestions -join ', ')"
+    }
+
+    # Verify InvalidateCache resets cache timestamp for mutation commands.
+    $predictorType::InvalidateCache()
+    if ($cacheTicksField.GetValue($instance) -ne [datetime]::MinValue.Ticks) {
+        throw 'InvalidateCache did not reset _cacheTimeTicks.'
+    }
+
+    [pscustomobject]@{
+        SubscriberCount = @(Get-EventSubscriber -Force).Count
+        Suggestions = $suggestions
+    } | ConvertTo-Json -Compress
+} finally {
+    if ($module) { Remove-Module $module -Force -ErrorAction SilentlyContinue }
+    Set-Location -LiteralPath $originalLocation.ProviderPath -ErrorAction Stop
+}
+'@
+        $output = & $lifecyclePwsh -NoProfile -NonInteractive -File $lazyScript -Source $lifecycleSource -Root $lazyRoot 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Lazy refresh test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
         }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.SubscriberCount | Should -Be 0
+        $result.Suggestions | Should -Contain 'Add-Worktree lazy-refresh-branch'
     }
 }
 

@@ -6,6 +6,13 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Fixed
+- Replace `Shmuelie.Git`'s `PowerShell.OnIdle` engine event subscription with
+  `LocationChangedAction` delegation, lazy TTL cache refresh in
+  `WorktreeCommandPredictor.GetSuggestion`, and cache invalidation on worktree
+  and branch mutations (plus `Update-WorktreePrediction -Force`), avoiding the
+  PowerShell `RunspaceBase.Pulse()` ThreadPool race crash. (#406)
+
 ## [0.12.0] - 2026-10-26
 
 ### Added

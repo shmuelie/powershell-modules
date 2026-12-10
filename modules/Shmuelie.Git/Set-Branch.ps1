@@ -96,6 +96,7 @@ function Set-Branch {
         if ($PSCmdlet.ShouldProcess($repositoryPath, $action)) {
             $result = Invoke-Git -Path $repositoryPath -Arguments $arguments
             if ($null -ne $result) {
+                Reset-WorktreePredictionCache
                 Write-Verbose "Switched branch in '$repositoryPath'."
             }
         }
