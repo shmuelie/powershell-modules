@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-10
+
 ### Fixed
 - Replace `Shmuelie.Git`'s `PowerShell.OnIdle` engine event subscription with
   `LocationChangedAction` delegation, lazy TTL cache refresh in
