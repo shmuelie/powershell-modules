@@ -18,22 +18,28 @@ function Get-CopilotLifecycleContext {
     if (-not ('Shmuelie.Copilot.SessionIdentityJournal' -as [type])) {
         Add-Type -Path (Join-Path $PSScriptRoot 'Classes' 'SessionIdentityJournal.cs') -ErrorAction Stop
     }
+    $sessionId = Split-Path $SessionPath -Leaf
     $snapshot = Get-Item -LiteralPath $journal -ErrorAction Stop
     $length = $snapshot.Length
     $modified = $snapshot.LastWriteTimeUtc
     $latest = $null
     $records = [Shmuelie.Copilot.SessionIdentityJournal]::Read($journal)
     try {
-        while ($records.MoveNext()) {
+        while ($true) {
+            try {
+                if (-not $records.MoveNext()) { break }
+            } catch [IO.EndOfStreamException] {
+                return [pscustomobject]@{ PSTypeName = 'CopilotLifecycleUnavailable'; Reason = $_.Exception.Message }
+            }
             $record = $records.Current
             if ($record.Incomplete) {
-                throw [IO.EndOfStreamException]::new('Identity recovery journal has an incomplete trailing record.')
+                return [pscustomobject]@{ PSTypeName = 'CopilotLifecycleUnavailable'; Reason = 'Identity recovery journal has an incomplete trailing record.' }
             }
             $event = ConvertFrom-Json -InputObject $record.Json -AsHashtable -ErrorAction Stop
             if ($event.data -isnot [System.Collections.IDictionary]) {
                 throw [FormatException]::new('Lifecycle data must be an object.')
             }
-            if ($event.data.sessionId -and $event.data.sessionId -cne (Split-Path $SessionPath -Leaf)) {
+            if ($event.data.sessionId -and $event.data.sessionId -cne $sessionId) {
                 throw [FormatException]::new('Lifecycle sessionId does not match the session directory.')
             }
             # A later lifecycle boundary without context invalidates old evidence.
@@ -47,7 +53,7 @@ function Get-CopilotLifecycleContext {
     }
     $snapshot.Refresh()
     if (-not $snapshot.Exists -or $snapshot.Length -ne $length -or $snapshot.LastWriteTimeUtc -ne $modified) {
-        throw [IO.EndOfStreamException]::new('Identity recovery journal changed while being read.')
+        return [pscustomobject]@{ PSTypeName = 'CopilotLifecycleUnavailable'; Reason = 'Identity recovery journal changed while being read.' }
     }
     if ($latest) {
         foreach ($field in 'repository', 'branch', 'cwd', 'gitRoot', 'hostType', 'repositoryHost') {
@@ -95,7 +101,8 @@ function Resolve-CopilotSessionIdentity {
         [string]$Cwd,
         [string]$Repository,
         [string]$Branch,
-        $Scope
+        $Scope,
+        [System.Collections.IDictionary]$OriginCache
     )
 
     $recorded = [pscustomobject]@{ Cwd = $Cwd; Repository = $Repository; Branch = $Branch }
@@ -112,6 +119,10 @@ function Resolve-CopilotSessionIdentity {
 
     try {
         $context = Get-CopilotLifecycleContext -SessionPath $SessionPath
+        if ($null -ne $context -and $context.PSObject.TypeNames -contains 'CopilotLifecycleUnavailable') {
+            Write-Verbose "Identity recovery unavailable for Copilot session '$(Split-Path $SessionPath -Leaf)': $($context.Reason)"
+            return $recorded
+        }
         $effectiveRepository = $Repository
         $effectiveBranch = $Branch
         $effectiveCwd = $Cwd
@@ -187,7 +198,30 @@ function Resolve-CopilotSessionIdentity {
         # recorded paths can establish origin; never read today's branch.
         $stillLegacy = $adoScope -and ($effectiveRepository.Split('/').Count -eq 2 -or $effectiveRepository -like 'DefaultCollection/*')
         if (-not $effectiveRepository -or $stillLegacy) {
-            $origins = @($paths | ForEach-Object { Get-CopilotRecordedOriginIdentity -Path $_ } | Sort-Object -Unique)
+            $origins = @(foreach ($path in $paths) {
+                if ($null -ne $OriginCache) {
+                    $cacheKey = if ([IO.Path]::IsPathFullyQualified($path)) {
+                        [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($path))
+                    } else { $path }
+                    if ($OriginCache.ContainsKey($cacheKey)) {
+                        $cached = $OriginCache[$cacheKey]
+                        if ($cached.Exception) { throw $cached.Exception }
+                        $cached.Value
+                    } else {
+                        try {
+                            $resolvedOrigin = Get-CopilotRecordedOriginIdentity -Path $path
+                            $OriginCache[$cacheKey] = [pscustomobject]@{ Value = $resolvedOrigin; Exception = $null }
+                            $resolvedOrigin
+                        } catch {
+                            $OriginCache[$cacheKey] = [pscustomobject]@{ Value = $null; Exception = $_.Exception }
+                            throw
+                        }
+                    }
+                } else {
+                    Get-CopilotRecordedOriginIdentity -Path $path
+                }
+            })
+            $origins = @($origins | Sort-Object -Unique)
             if ($origins.Count -gt 1) { return $recorded }
             if ($origins.Count -eq 1) {
                 if (-not (Test-CopilotRepositoryCompatibility -Recorded $effectiveRepository -Canonical $origins[0])) { return $recorded }

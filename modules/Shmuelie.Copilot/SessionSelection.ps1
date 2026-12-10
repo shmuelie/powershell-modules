@@ -172,29 +172,33 @@ function Complete-CopilotResumeSession {
         $sessionStateDir = Join-Path (Get-CopilotHome) '.copilot' 'session-state'
         if (-not (Test-Path -LiteralPath $sessionStateDir)) { return }
         $scope = Get-CopilotSessionScope
-        Get-ChildItem -LiteralPath $sessionStateDir -Directory | Where-Object {
-            $_.Name.StartsWith($WordToComplete, [StringComparison]::OrdinalIgnoreCase)
-        } | ForEach-Object {
-            $wsFile = Join-Path $_.FullName 'workspace.yaml'
-            if (-not (Test-Path -LiteralPath $wsFile)) { return }
-            $content = Get-Content -LiteralPath $wsFile -Raw -ErrorAction Stop
-            $sessionCwd = Get-CopilotWorkspaceField -Content $content -Field 'cwd'
-            $sessionRepository = Get-CopilotWorkspaceField -Content $content -Field 'repository'
-            $sessionBranch = Get-CopilotWorkspaceField -Content $content -Field 'branch'
-            $identity = Resolve-CopilotSessionIdentity -SessionPath $_.FullName -Cwd $sessionCwd -Repository $sessionRepository -Branch $sessionBranch -Scope $scope
+        $originCache = [System.Collections.Generic.Dictionary[string, object]]::new($(if ($IsWindows) { [StringComparer]::OrdinalIgnoreCase } else { [StringComparer]::Ordinal }))
+        $completionFields = @('cwd', 'repository', 'branch', 'name', 'summary', 'updated_at')
+        $candidates = @(foreach ($dirPath in [System.IO.Directory]::EnumerateDirectories($sessionStateDir)) {
+            $dirName = [System.IO.Path]::GetFileName($dirPath)
+            if (-not $dirName.StartsWith($WordToComplete, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            $wsFile = [System.IO.Path]::Combine($dirPath, 'workspace.yaml')
+            if (-not [System.IO.File]::Exists($wsFile)) { continue }
+            $content = [System.IO.File]::ReadAllText($wsFile)
+            $workspace = Get-CopilotWorkspaceFields -Content $content -Fields $completionFields
+            $sessionCwd = $workspace['cwd']
+            $sessionRepository = $workspace['repository']
+            $sessionBranch = $workspace['branch']
+            $identity = Resolve-CopilotSessionIdentity -SessionPath $dirPath -Cwd $sessionCwd -Repository $sessionRepository -Branch $sessionBranch -Scope $scope -OriginCache $originCache
             if ($identity.RecoveryError) { $PSCmdlet.WriteError($identity.RecoveryError) }
             if (Test-CopilotSessionScope -Scope $scope -Cwd $identity.Cwd -Repository $identity.Repository -Branch $identity.Branch) {
-                $name = Get-CopilotWorkspaceField -Content $content -Field 'name'
+                $name = $workspace['name']
                 if ($name) { $name = ($name -split '\r?\n', 2)[0].Trim() }
-                $summary = Get-CopilotWorkspaceField -Content $content -Field 'summary'
-                $updatedAt = Get-CopilotWorkspaceField -Content $content -Field 'updated_at'
+                $summary = $workspace['summary']
+                $updatedAt = $workspace['updated_at']
                 [pscustomobject]@{
-                    Id        = $_.Name
+                    Id        = $dirName
                     Display   = $name ?? $summary ?? '(no summary)'
                     UpdatedAt = if ($updatedAt) { [DateTimeOffset]::Parse($updatedAt) } else { $null }
                 }
             }
-        } | Sort-Object UpdatedAt -Descending | ForEach-Object {
+        })
+        $candidates | Sort-Object UpdatedAt -Descending | ForEach-Object {
             [System.Management.Automation.CompletionResult]::new($_.Id, $_.Id, 'ParameterValue', $_.Display)
         }
     } finally {
@@ -218,6 +222,7 @@ function Get-CopilotResumeCandidate {
     }
 
     $scope = Get-CopilotSessionScope
+    $originCache = [System.Collections.Generic.Dictionary[string, object]]::new($(if ($IsWindows) { [StringComparer]::OrdinalIgnoreCase } else { [StringComparer]::Ordinal }))
     $sessions = @(Get-ChildItem $sessionStateDir -Directory |
         ForEach-Object {
             $sessionPath = Resolve-CopilotSessionPath -Id $_.Name -ErrorAction Stop
@@ -235,7 +240,7 @@ function Get-CopilotResumeCandidate {
                 $summary = $workspace['summary']
                 $sessionBranch = $workspace['branch']
                 $sessionRepository = $workspace['repository']
-                $identity = Resolve-CopilotSessionIdentity -SessionPath $sessionPath -Cwd $sessionCwd -Repository $sessionRepository -Branch $sessionBranch -Scope $scope
+                $identity = Resolve-CopilotSessionIdentity -SessionPath $sessionPath -Cwd $sessionCwd -Repository $sessionRepository -Branch $sessionBranch -Scope $scope -OriginCache $originCache
                 if ($identity.RecoveryError) { $PSCmdlet.WriteError($identity.RecoveryError) }
                 $sessionName = $workspace['name']
                 if ($sessionName) { $sessionName = ($sessionName -split '\r?\n', 2)[0].Trim() }

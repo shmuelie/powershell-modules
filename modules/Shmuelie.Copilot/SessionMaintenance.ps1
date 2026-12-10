@@ -218,7 +218,7 @@ function Merge-CopilotSession {
     process {
         if ($PSCmdlet.ParameterSetName -eq 'ById') {
             foreach ($sid in $Id) {
-                $s = Get-CopilotSession -Id $sid -ErrorAction Stop
+                $s = Get-CopilotSession -Id $sid -SkipEventCount -ErrorAction Stop
                 if ($null -eq $s) {
                     Write-Error "Session '$sid' not found." -ErrorAction Stop
                 }
@@ -306,6 +306,7 @@ function Merge-CopilotSession {
         $totalEvents = 0
         $isFirst = $true
         $sessionIdx = 0
+        $mergedEventLines = [System.Collections.Generic.List[string]]::new()
 
         foreach ($s in $orderedSessions) {
             $eventsFile = Join-Path $s.Path 'events.jsonl'
@@ -327,7 +328,7 @@ function Merge-CopilotSession {
                     if ($isFirst) {
                         $evt.data.sessionId = $newId
                         $evt.id = [guid]::NewGuid().ToString()
-                        $evt | ConvertTo-Json -Depth 10 -Compress | Add-Content -LiteralPath $newEventsFile -Encoding UTF8
+                        $mergedEventLines.Add(($evt | ConvertTo-Json -Depth 10 -Compress))
                         $totalEvents++
                         $isFirst = $false
                     }
@@ -341,9 +342,12 @@ function Merge-CopilotSession {
                     continue
                 }
 
-                $line | Add-Content -LiteralPath $newEventsFile -Encoding UTF8
+                $mergedEventLines.Add($line)
                 $totalEvents++
             }
+        }
+        if ($mergedEventLines.Count -gt 0) {
+            Add-Content -LiteralPath $newEventsFile -Value $mergedEventLines.ToArray() -Encoding UTF8
         }
 
         # Merge checkpoints/index.md
@@ -620,7 +624,7 @@ function Compress-CopilotSession {
 
     process {
         $session = if ($PSCmdlet.ParameterSetName -eq 'ById') {
-            Get-CopilotSession -Id $Id
+            Get-CopilotSession -Id $Id -SkipEventCount
         } else {
             $InputObject
         }
@@ -798,7 +802,7 @@ function Repair-CopilotSessionEvents {
                 $lines = Get-Content -LiteralPath $eventsFile
             }
             'ById' {
-                $s = Get-CopilotSession -Id $Id
+                $s = Get-CopilotSession -Id $Id -SkipEventCount
                 if ($null -eq $s) { Write-Error "Session '$Id' not found."; return }
                 $eventsFile = Join-Path $s.Path 'events.jsonl'
                 $lines = Get-Content -LiteralPath $eventsFile
@@ -882,6 +886,7 @@ function Repair-CopilotSessionEvents {
 
         # Build output from retained events, relocating tool events after their assistant.message.
         $output = [System.Collections.Generic.List[string]]::new()
+        $outputEvents = [System.Collections.Generic.List[PSObject]]::new()
         for ($i = 0; $i -lt $parsed.Count; $i++) {
             $ev = $parsed[$i]
 
@@ -889,18 +894,25 @@ function Repair-CopilotSessionEvents {
             if ($relocate.Contains($i)) { continue }
 
             $output.Add($ev.Raw)
+            $outputEvents.Add($ev)
 
             # After an assistant.message, re-insert any relocated tool events for its tools
             if ($ev.Type -eq 'assistant.message' -and $ev.ToolRequests.Count -gt 0) {
                 foreach ($tid in $ev.ToolRequests) {
                     if ($startMap[$tid]) {
                         foreach ($si in $startMap[$tid]) {
-                            if ($relocate.Contains($si)) { $output.Add($parsed[$si].Raw) }
+                            if ($relocate.Contains($si)) {
+                                $output.Add($parsed[$si].Raw)
+                                $outputEvents.Add($parsed[$si])
+                            }
                         }
                     }
                     if ($completeMap[$tid]) {
                         foreach ($ci in $completeMap[$tid]) {
-                            if ($relocate.Contains($ci)) { $output.Add($parsed[$ci].Raw) }
+                            if ($relocate.Contains($ci)) {
+                                $output.Add($parsed[$ci].Raw)
+                                $outputEvents.Add($parsed[$ci])
+                            }
                         }
                     }
                 }
@@ -908,23 +920,18 @@ function Repair-CopilotSessionEvents {
         }
 
         # Synthesize missing tool completions (tool_use with no execution_complete anywhere)
-        # Re-parse valid output to find retained requests and completions.
-        $outputParsed = for ($i = 0; $i -lt $output.Count; $i++) {
-            $json = $output[$i] | ConvertFrom-Json
-            [PSCustomObject]@{ Idx = $i; Type = $json.type; Json = $json }
-        }
-
+        # Inspect retained parsed objects without re-running ConvertFrom-Json.
         $finalRequestMap = @{} # toolCallId -> output index of assistant.message
         $finalCompleteSet = [System.Collections.Generic.HashSet[string]]::new()
-        for ($i = 0; $i -lt $outputParsed.Count; $i++) {
-            $ev = $outputParsed[$i]
-            if ($ev.Type -eq 'assistant.message' -and $ev.Json.data.toolRequests) {
-                foreach ($req in $ev.Json.data.toolRequests) {
-                    $finalRequestMap[$req.toolCallId] = $i
+        for ($i = 0; $i -lt $outputEvents.Count; $i++) {
+            $ev = $outputEvents[$i]
+            if ($ev.Type -eq 'assistant.message' -and $ev.ToolRequests.Count -gt 0) {
+                foreach ($tid in $ev.ToolRequests) {
+                    $finalRequestMap[$tid] = $i
                 }
             }
-            if ($ev.Type -eq 'tool.execution_complete' -and $ev.Json.data.toolCallId) {
-                [void]$finalCompleteSet.Add($ev.Json.data.toolCallId)
+            if ($ev.Type -eq 'tool.execution_complete' -and $ev.ToolCallId) {
+                [void]$finalCompleteSet.Add($ev.ToolCallId)
             }
         }
 
@@ -935,18 +942,18 @@ function Repair-CopilotSessionEvents {
             $insertions = [System.Collections.Generic.List[PSObject]]::new()
             foreach ($tid in $missingTids) {
                 $assistIdx = $finalRequestMap[$tid]
-                $assistJson = $outputParsed[$assistIdx].Json
+                $assistJson = $outputEvents[$assistIdx].Json
                 $interactionId = $assistJson.data.interactionId
                 $model = if ($assistJson.data.model -and $assistJson.data.model -ne 'unknown') { $assistJson.data.model } else { 'claude-sonnet-4' }
 
                 # Find the turn_end after this assistant.message
-                for ($j = $assistIdx + 1; $j -lt $output.Count; $j++) {
-                    $ej = $output[$j] | ConvertFrom-Json
-                    if ($ej.type -eq 'assistant.turn_end') {
+                for ($j = $assistIdx + 1; $j -lt $outputEvents.Count; $j++) {
+                    $ej = $outputEvents[$j]
+                    if ($ej.Type -eq 'assistant.turn_end') {
                         $synth = @{
                             type = 'tool.execution_complete'
                             id = [guid]::NewGuid().ToString()
-                            timestamp = $ej.timestamp
+                            timestamp = $ej.Json.timestamp
                             data = @{
                                 toolCallId    = $tid
                                 model         = $model

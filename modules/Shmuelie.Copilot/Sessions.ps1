@@ -87,6 +87,10 @@ function Get-CopilotSession {
         The UTC clock is sampled once per invocation; days are elapsed 24-hour
         periods, not calendar days. With UpdatedBefore, both limits must match.
 
+    .PARAMETER SkipEventCount
+        Skip reading events.jsonl to count EventCount. Metadata and EventSize are
+        still populated, making queries faster when EventCount is not needed.
+
     .EXAMPLE
         Get-CopilotSession
         # Lists sessions for the current repository and branch, or current directory.
@@ -143,104 +147,142 @@ function Get-CopilotSession {
 
         [Parameter(ParameterSetName = 'Filter')]
         [ValidateScript({ $_ -gt [timespan]::Zero }, ErrorMessage = 'OlderThan must be a positive TimeSpan.')]
-        [timespan]$OlderThan
+        [timespan]$OlderThan,
+
+        [switch]$SkipEventCount
     )
 
-    $filters = @{}
-    foreach ($filter in 'Repository', 'Branch', 'Cwd', 'Summary', 'UpdatedBefore', 'OlderThan') {
-        if ($PSBoundParameters.ContainsKey($filter)) {
-            $filters[$filter] = $PSBoundParameters[$filter]
+    $stringFilters = @{}
+    foreach ($field in 'Repository', 'Branch', 'Cwd', 'Summary') {
+        if ($PSBoundParameters.ContainsKey($field)) {
+            $stringFilters[$field] = $PSBoundParameters[$field]
         }
     }
+    $hasUpdatedBefore = $PSBoundParameters.ContainsKey('UpdatedBefore')
+    $hasOlderThan = $PSBoundParameters.ContainsKey('OlderThan')
+    $hasCwdFilter = $stringFilters.ContainsKey('Cwd')
+    $hasFilters = $stringFilters.Count -gt 0 -or $hasUpdatedBefore -or $hasOlderThan
+    $cutoff = if ($hasUpdatedBefore -or $hasOlderThan) {
+        Get-CopilotSessionDateCutoff `
+            -UpdatedBefore $UpdatedBefore -HasUpdatedBefore $hasUpdatedBefore `
+            -OlderThan $OlderThan -HasOlderThan $hasOlderThan
+    } else { $null }
+
     $sessionStateDir = Join-Path (Get-CopilotHome) '.copilot' 'session-state'
     if (-not (Test-Path -LiteralPath $sessionStateDir -PathType Container -ErrorAction Stop)) {
         return
     }
 
-    $scope = if (-not $Id -and -not $All -and -not $filters.ContainsKey('Cwd')) {
+    $scope = if (-not $Id -and -not $All -and -not $hasCwdFilter) {
         Get-CopilotSessionScope
     } else { $null }
+    $originCache = if ($scope) {
+        [System.Collections.Generic.Dictionary[string, object]]::new($(if ($IsWindows) { [StringComparer]::OrdinalIgnoreCase } else { [StringComparer]::Ordinal }))
+    } else { $null }
 
-    $dirs = if ($Id) {
+    $dirPaths = if ($Id) {
         $target = Resolve-CopilotSessionPath -Id $Id
-        if ($target) { Get-Item -LiteralPath $target -ErrorAction Stop } else { return }
+        if ($target) { @($target) } else { return }
     } else {
-        Get-ChildItem -LiteralPath $sessionStateDir -Directory -ErrorAction Stop
+        [System.IO.Directory]::EnumerateDirectories($sessionStateDir)
     }
 
-    $dirs | ForEach-Object {
-        $wsFile = Join-Path $_.FullName 'workspace.yaml'
-        if (Test-Path -LiteralPath $wsFile -ErrorAction Stop) {
-            $content = Get-Content -LiteralPath $wsFile -Raw -ErrorAction Stop
-            $sessionCwd        = Get-CopilotWorkspaceField -Content $content -Field 'cwd'
-            $updatedAt         = Get-CopilotWorkspaceField -Content $content -Field 'updated_at'
-            $sessionSummary    = Get-CopilotWorkspaceField -Content $content -Field 'summary'
-            $sessionBranch     = Get-CopilotWorkspaceField -Content $content -Field 'branch'
-            $sessionRepository = Get-CopilotWorkspaceField -Content $content -Field 'repository'
-            $createdAt         = Get-CopilotWorkspaceField -Content $content -Field 'created_at'
-            $name              = Get-CopilotWorkspaceField -Content $content -Field 'name'
-            if ($name) { $name = ($name -split '\r?\n', 2)[0].Trim() }
+    $workspaceFields = @('cwd', 'updated_at', 'summary', 'branch', 'repository', 'created_at', 'name')
+    $results = [System.Collections.Generic.List[PSObject]]::new()
 
-            $parsedCreatedAt = $null
-            $parsedUpdatedAt = $null
-            if ($createdAt) {
-                $parsedCreatedAt = [DateTimeOffset]::MinValue
-                if (-not [DateTimeOffset]::TryParse($createdAt, [ref]$parsedCreatedAt)) {
-                    $message = "Invalid created_at for Copilot session '$($_.Name)' in '$wsFile'."
-                    $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
-                        [FormatException]::new($message), 'InvalidCopilotSessionTimestamp',
-                        [System.Management.Automation.ErrorCategory]::InvalidData, $_.FullName))
-                    return
-                }
-            }
-            if ($updatedAt) {
-                $parsedUpdatedAt = [DateTimeOffset]::MinValue
-                if (-not [DateTimeOffset]::TryParse($updatedAt, [ref]$parsedUpdatedAt)) {
-                    $message = "Invalid updated_at for Copilot session '$($_.Name)' in '$wsFile'."
-                    $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
-                        [FormatException]::new($message), 'InvalidCopilotSessionTimestamp',
-                        [System.Management.Automation.ErrorCategory]::InvalidData, $_.FullName))
-                    return
-                }
-            }
+    foreach ($dirPath in $dirPaths) {
+        $dirName = [System.IO.Path]::GetFileName($dirPath)
+        $wsFile = [System.IO.Path]::Combine($dirPath, 'workspace.yaml')
+        if (-not [System.IO.File]::Exists($wsFile)) { continue }
+        $content = [System.IO.File]::ReadAllText($wsFile)
 
-            $identity = if ($scope) {
-                Resolve-CopilotSessionIdentity -SessionPath $_.FullName -Cwd $sessionCwd -Repository $sessionRepository -Branch $sessionBranch -Scope $scope
+        $workspace = Get-CopilotWorkspaceFields -Content $content -Fields $workspaceFields
+        $sessionCwd        = $workspace['cwd']
+        $updatedAt         = $workspace['updated_at']
+        $sessionSummary    = $workspace['summary']
+        $sessionBranch     = $workspace['branch']
+        $sessionRepository = $workspace['repository']
+        $createdAt         = $workspace['created_at']
+        $name              = $workspace['name']
+        if ($name) { $name = ($name -split '\r?\n', 2)[0].Trim() }
+
+        $parsedCreatedAt = $null
+        $parsedUpdatedAt = $null
+        if ($createdAt) {
+            $parsedCreatedAt = [DateTimeOffset]::MinValue
+            if (-not [DateTimeOffset]::TryParse($createdAt, [ref]$parsedCreatedAt)) {
+                $message = "Invalid created_at for Copilot session '$dirName' in '$wsFile'."
+                $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
+                    [FormatException]::new($message), 'InvalidCopilotSessionTimestamp',
+                    [System.Management.Automation.ErrorCategory]::InvalidData, $dirPath))
+                continue
             }
+        }
+        if ($updatedAt) {
+            $parsedUpdatedAt = [DateTimeOffset]::MinValue
+            if (-not [DateTimeOffset]::TryParse($updatedAt, [ref]$parsedUpdatedAt)) {
+                $message = "Invalid updated_at for Copilot session '$dirName' in '$wsFile'."
+                $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
+                    [FormatException]::new($message), 'InvalidCopilotSessionTimestamp',
+                    [System.Management.Automation.ErrorCategory]::InvalidData, $dirPath))
+                continue
+            }
+        }
+
+        $displayName = $name ?? $sessionSummary ?? '(no summary)'
+        if ($hasFilters -and -not (Test-CopilotSessionMatch -StringFilters $stringFilters -Cutoff $cutoff `
+                -Id $dirName -Repository $sessionRepository -Branch $sessionBranch `
+                -Cwd $sessionCwd -Summary $displayName -UpdatedAt $parsedUpdatedAt)) {
+            continue
+        }
+
+        if ($scope) {
+            $identity = Resolve-CopilotSessionIdentity -SessionPath $dirPath -Cwd $sessionCwd -Repository $sessionRepository -Branch $sessionBranch -Scope $scope -OriginCache $originCache
             if ($identity.RecoveryError) { $PSCmdlet.WriteError($identity.RecoveryError) }
-            if ($All -or $Id -or $filters.ContainsKey('Cwd') -or
-                (Test-CopilotSessionScope -Scope $scope -Cwd $identity.Cwd -Repository $identity.Repository -Branch $identity.Branch)) {
-                [PSCustomObject]@{
-                    PSTypeName = 'CopilotSession'
-                    Id         = $_.Name
-                    Name       = $name ?? $sessionSummary ?? '(no summary)'
-                    Summary    = $name ?? $sessionSummary ?? '(no summary)'
-                    Cwd        = $sessionCwd
-                    Branch     = $sessionBranch
-                    Repository = $sessionRepository
-                    CreatedAt  = $parsedCreatedAt
-                    UpdatedAt  = $parsedUpdatedAt
-                    EventCount = 0
-                    EventSize  = [long]0
-                    Path       = $_.FullName
+            if (-not ($All -or $Id -or $hasCwdFilter -or
+                (Test-CopilotSessionScope -Scope $scope -Cwd $identity.Cwd -Repository $identity.Repository -Branch $identity.Branch))) {
+                continue
+            }
+        }
+
+        $eventCount = 0
+        $eventSize = [long]0
+        $fi = [System.IO.FileInfo]::new([System.IO.Path]::Combine($dirPath, 'events.jsonl'))
+        if ($fi.Exists) {
+            $eventSize = $fi.Length
+            if (-not $SkipEventCount) {
+                # Stream-count lines without allocating the full string array
+                $reader = [System.IO.StreamReader]::new($fi.FullName)
+                try {
+                    while ($null -ne $reader.ReadLine()) { $eventCount++ }
+                } finally {
+                    $reader.Dispose()
                 }
             }
         }
-    } | Select-CopilotSessionMatch @filters | ForEach-Object {
-        $eventsFile = Join-Path $_.Path 'events.jsonl'
-        if (Test-Path -LiteralPath $eventsFile -ErrorAction Stop) {
-            $fi = [System.IO.FileInfo]::new($eventsFile)
-            $_.EventSize = $fi.Length
-            # Stream-count lines without allocating the full string array
-            $reader = [System.IO.StreamReader]::new($fi.FullName)
-            try {
-                while ($null -ne $reader.ReadLine()) { $_.EventCount++ }
-            } finally {
-                $reader.Dispose()
-            }
-        }
-        $_
-    } | Sort-Object UpdatedAt -Descending
+
+        $results.Add([PSCustomObject]@{
+            PSTypeName = 'CopilotSession'
+            Id         = $dirName
+            Name       = $displayName
+            Summary    = $displayName
+            Cwd        = $sessionCwd
+            Branch     = $sessionBranch
+            Repository = $sessionRepository
+            CreatedAt  = $parsedCreatedAt
+            UpdatedAt  = $parsedUpdatedAt
+            EventCount = $eventCount
+            EventSize  = $eventSize
+            Path       = $dirPath
+        })
+    }
+
+    if ($results.Count -eq 1) {
+        return $results[0]
+    }
+    if ($results.Count -gt 1) {
+        $results | Sort-Object UpdatedAt -Descending
+    }
 }
 
 function Remove-CopilotSession {
@@ -300,7 +342,7 @@ function Remove-CopilotSession {
             }
             # Re-resolve by ID so the deletion target is the guard-validated
             # canonical path, never a caller-supplied InputObject.Path.
-            $s = Get-CopilotSession -Id $sid
+            $s = Get-CopilotSession -Id $sid -SkipEventCount
             if ($null -eq $s) {
                 Write-Error "Session '$sid' not found."
                 continue
@@ -367,7 +409,7 @@ function Rename-CopilotSession {
 
         # Re-resolve by ID so the rewrite target is the guard-validated canonical
         # path, never a caller-supplied InputObject.Path.
-        $session = Get-CopilotSession -Id $sessionId
+        $session = Get-CopilotSession -Id $sessionId -SkipEventCount
         if ($null -eq $session) {
             Write-Error "Session '$sessionId' not found."
             return
@@ -449,7 +491,7 @@ function Resume-CopilotSession {
 
     process {
         $sessionId = if ($PSCmdlet.ParameterSetName -eq 'ById') { $Id } else { $InputObject.Id }
-        $session = Get-CopilotSession -Id $sessionId
+        $session = Get-CopilotSession -Id $sessionId -SkipEventCount
         if ($null -eq $session) {
             Write-Error "Session '$sessionId' not found."
             return
