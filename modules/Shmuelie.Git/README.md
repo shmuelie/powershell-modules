@@ -105,17 +105,22 @@ location change.
 
 The module ships a compiled PSReadLine command predictor
 (`WorktreePredictor.dll`) that suggests branch names for the worktree commands.
-It registers on import and refreshes during PowerShell idle events. Enable
-plugin prediction to use it:
+It registers on import, tracks working-directory changes through PowerShell's
+`LocationChangedAction` hook without registering a `PowerShell.OnIdle` engine
+event subscription, refreshes expired 30-second caches lazily during prediction,
+and invalidates the cache on worktree or branch mutations. Enable plugin
+prediction to use it:
 
 ```powershell
 Set-PSReadLineOption -PredictionSource HistoryAndPlugin -PredictionViewStyle ListView
 ```
 
-Removing or force-reimporting the module cleans up only its own idle subscription
-and action job, preserving other idle handlers, event subscribers and jobs. A
-predictor binary imported by this module is removed with it; an already registered
-predictor owned by the caller is left loaded and registered.
+Removing or force-reimporting the module removes only its own
+`LocationChangedAction` delegate, preserving any existing location-change
+handlers, event subscribers, and jobs. A predictor binary imported by this
+module is removed with it; an already registered predictor owned by the caller
+is left loaded and registered. Pass `-Force` to `Update-WorktreePrediction` to
+invalidate and refresh the cache immediately for the current directory.
 
 Suggestions use substring (not prefix) matching, so a middle fragment like `wim`
 surfaces `user/alex/wim-work`. The typed command, flags and casing are preserved.
