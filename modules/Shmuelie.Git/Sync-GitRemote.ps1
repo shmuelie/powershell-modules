@@ -187,6 +187,10 @@ function Sync-GitRemote {
         return
     }
 
+    if (-not $failed) {
+        Reset-WorktreePredictionCache
+    }
+
     foreach ($line in $output) {
         $text = "$line".Trim()
         # Parse git fetch output lines:

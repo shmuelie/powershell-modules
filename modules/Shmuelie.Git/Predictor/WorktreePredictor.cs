@@ -27,6 +27,7 @@ public sealed class WorktreeCommandPredictor : ICommandPredictor
     private volatile string[]? _cachedWorktreeBranches;
     private volatile string[]? _cachedCheckoutableBranches;
     private volatile string? _cachedCwd;
+    private volatile string? _targetCwd;
     private int _refreshing;
     private long _cacheTimeTicks = DateTime.MinValue.Ticks;
     private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(30);
@@ -39,13 +40,25 @@ public sealed class WorktreeCommandPredictor : ICommandPredictor
     public string Description => "Suggests git worktree branch names for worktree commands";
 
     /// <summary>
-    /// Called from PowerShell (prompt function) to update the current working directory.
-    /// This is the only reliable way to get the CWD since the predictor runs on a
-    /// thread with no runspace.
+    /// Called from PowerShell (LocationChangedAction / Update-WorktreePrediction) to update the
+    /// current working directory. This is the only reliable way to get the CWD since the
+    /// predictor runs on a thread with no runspace.
     /// </summary>
     public static void UpdateWorkingDirectory(string path)
     {
-        Instance?.RefreshCache(path);
+        if (Instance is { } instance)
+        {
+            instance._targetCwd = path;
+            instance.RefreshCache(path);
+        }
+    }
+
+    public static void InvalidateCache()
+    {
+        if (Instance is { } instance)
+        {
+            Interlocked.Exchange(ref instance._cacheTimeTicks, DateTime.MinValue.Ticks);
+        }
     }
 
     public SuggestionPackage GetSuggestion(PredictionClient client, PredictionContext context, CancellationToken cancellationToken)
@@ -74,6 +87,15 @@ public sealed class WorktreeCommandPredictor : ICommandPredictor
         if (matchedCommand is null)
         {
             return default;
+        }
+
+        if (!cancellationToken.IsCancellationRequested)
+        {
+            var cwd = _targetCwd ?? _cachedCwd;
+            if (!string.IsNullOrEmpty(cwd))
+            {
+                RefreshCache(cwd);
+            }
         }
 
         if (branches is null || branches.Length == 0)
@@ -185,11 +207,21 @@ public sealed class WorktreeCommandPredictor : ICommandPredictor
             {
                 try
                 {
-                    var worktreeBranches = FetchWorktreeBranches(cwd);
-                    _cachedWorktreeBranches = worktreeBranches;
-                    _cachedCheckoutableBranches = FetchCheckoutableBranches(cwd, worktreeBranches);
-                    _cachedCwd = cwd;
-                    Interlocked.Exchange(ref _cacheTimeTicks, DateTime.UtcNow.Ticks);
+                    var currentCwd = cwd;
+                    while (true)
+                    {
+                        var worktreeBranches = FetchWorktreeBranches(currentCwd);
+                        _cachedWorktreeBranches = worktreeBranches;
+                        _cachedCheckoutableBranches = FetchCheckoutableBranches(currentCwd, worktreeBranches);
+                        _cachedCwd = currentCwd;
+                        Interlocked.Exchange(ref _cacheTimeTicks, DateTime.UtcNow.Ticks);
+                        var latest = _targetCwd;
+                        if (latest is null || string.Equals(latest, currentCwd, StringComparison.OrdinalIgnoreCase))
+                        {
+                            break;
+                        }
+                        currentCwd = latest;
+                    }
                 }
                 catch (Exception ex)
                 {
