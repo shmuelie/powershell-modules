@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-09
+
 ### Fixed
 - Refresh process `PATH` in `Invoke-DscCliCommand` before resolving backing
   executables for CLI-backed DSC resources (`CopilotPlugin`,

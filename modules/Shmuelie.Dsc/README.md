@@ -6,7 +6,7 @@ implementing `Get()`, `Test()`, and `Set()`, exported via
 `DscResourcesToExport`. External-CLI resources wrap `copilot`, `uv`, `dotnet`,
 and `pymanager`; the others use built-in PowerShell and .NET APIs.
 
-**Version:** 0.2.0
+**Version:** 0.2.1
 
 ## Install
 
