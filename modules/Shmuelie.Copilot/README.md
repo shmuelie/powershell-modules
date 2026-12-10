@@ -119,11 +119,12 @@ repair without reading or writing session files.
   output only. Malformed or unreadable recovery
   evidence emits `InvalidCopilotSessionIdentity` and retains the conservative
   recorded fallback. Use `-ErrorAction Stop` to fail closed.
-- **Resume discovery performance:** automatic/latest resume and picker preparation
-  read each workspace once and extract their six metadata fields in one pass,
-  retaining the same quoted/block-scalar handling and first-field semantics.
-  Ordinary unquoted, comment-free scalars use their trimmed text directly;
-  quoted/commented values and block scalars retain the existing shared decoders.
+- **Resume discovery performance:** automatic/latest resume, `-ResumeSession`
+  completion, and `Get-CopilotSession` delegate session-state enumeration,
+  direct-child validation, single-pass `workspace.yaml` parsing, and complete/excluded
+  scope filtering to a single-threaded compiled C# scanner (`SessionStoreScanner`),
+  and `Get-CopilotSession` counts `events.jsonl` lines in raw UTF-8 byte buffers.
+  Lifecycle identity recovery scans `events.jsonl` in a single buffered byte pass.
   Every invocation discovers the current inventory; there is no persistent or
   cross-invocation cache to invalidate after sessions or identity evidence change.
   No session is dropped because of its age, position, or journal size.

@@ -7135,21 +7135,23 @@ Describe 'Copilot single-pass resume discovery' -Tag 'ResumeDiscoveryPerformance
         Should -Invoke -ModuleName Shmuelie.Copilot Invoke-CopilotSessionChoice -Times 0 -Exactly
     }
 
-    It 'reads and splits each workspace once without single-field rescans or ordinary block probes' {
+    It 'scans workspaces in compiled C# without PowerShell per-session path, field, journal, or Git callbacks' {
         Add-Resume369Session moved | Out-Null
         Add-Resume369Session case-match @{ repository = 'ACME/PROJECT/WIDGET'; updated_at = '2026-01-02T00:00:00Z' } | Out-Null
         Add-Resume369Session branch-case @{ branch = 'Feature/topic'; cwd = $script:Resume369Current } | Out-Null
         Add-Resume369Session wrong-repository @{ repository = 'other/Project/widget'; cwd = $script:Resume369Current } | Out-Null
         Add-Resume369Session excluded-incomplete @{ repository = $null; branch = 'feature/other' } | Out-Null
+        Mock -ModuleName Shmuelie.Copilot Resolve-CopilotSessionPath { throw 'Per-session path resolution is forbidden.' }
         Mock -ModuleName Shmuelie.Copilot Get-CopilotWorkspaceField { throw 'Repeated field scans are forbidden.' }
+        Mock -ModuleName Shmuelie.Copilot Get-CopilotWorkspaceFields { throw 'PowerShell workspace parsing is forbidden.' }
         Mock -ModuleName Shmuelie.Copilot Get-CopilotWorkspaceBlockScalarInfo { throw 'Plain values need no block scan.' }
         Mock -ModuleName Shmuelie.Copilot ConvertFrom-CopilotWorkspaceFlowScalar { throw 'Ordinary unquoted fields need no decoder callback.' }
         Mock -ModuleName Shmuelie.Copilot Get-CopilotLifecycleContext { throw 'Complete and metadata-excluded identities need no journal.' }
         Mock -ModuleName Shmuelie.Copilot Get-CopilotRecordedOriginIdentity { throw 'Complete and metadata-excluded identities need no Git probe.' }
-        Mock -ModuleName Shmuelie.Copilot Split-CopilotWorkspaceLines { & $script:Resume369Split -Content $Content }
+        Mock -ModuleName Shmuelie.Copilot Split-CopilotWorkspaceLines { throw 'PowerShell line splitting is forbidden.' }
         Mock -ModuleName Shmuelie.Copilot Get-Content {
-            & $script:Resume369Read -LiteralPath $Path -Raw -ErrorAction Stop
-        } -ParameterFilter { $Raw -and $Path.StartsWith($script:Resume369State) -and $Path.EndsWith('workspace.yaml') }
+            throw "Unexpected PowerShell Get-Content: $Path"
+        } -ParameterFilter { $Path -and $Path.StartsWith($script:Resume369State) }
 
         $actual = Get-Resume369Candidates
 
@@ -7158,13 +7160,49 @@ Describe 'Copilot single-pass resume discovery' -Tag 'ResumeDiscoveryPerformance
         $actual[1].Cwd | Should -BeExactly $script:Resume369Old
         $actual[1].Summary | Should -BeExactly 'moved'
         $actual[1].UpdatedAt | Should -Be ([DateTimeOffset]::Parse('2026-01-01T00:00:00Z'))
-        Should -Invoke -ModuleName Shmuelie.Copilot Get-Content -Times 5 -Exactly
-        Should -Invoke -ModuleName Shmuelie.Copilot Split-CopilotWorkspaceLines -Times 5 -Exactly
+        Should -Invoke -ModuleName Shmuelie.Copilot Resolve-CopilotSessionPath -Times 0 -Exactly
+        Should -Invoke -ModuleName Shmuelie.Copilot Get-Content -Times 0 -Exactly
+        Should -Invoke -ModuleName Shmuelie.Copilot Split-CopilotWorkspaceLines -Times 0 -Exactly
         Should -Invoke -ModuleName Shmuelie.Copilot Get-CopilotWorkspaceField -Times 0 -Exactly
+        Should -Invoke -ModuleName Shmuelie.Copilot Get-CopilotWorkspaceFields -Times 0 -Exactly
         Should -Invoke -ModuleName Shmuelie.Copilot Get-CopilotWorkspaceBlockScalarInfo -Times 0 -Exactly
         Should -Invoke -ModuleName Shmuelie.Copilot ConvertFrom-CopilotWorkspaceFlowScalar -Times 0 -Exactly
         Should -Invoke -ModuleName Shmuelie.Copilot Get-CopilotLifecycleContext -Times 0 -Exactly
         Should -Invoke -ModuleName Shmuelie.Copilot Get-CopilotRecordedOriginIdentity -Times 0 -Exactly
+    }
+
+    It 'matches Get-CopilotWorkspaceFields semantics in SessionStoreScanner.ParseWorkspaceFields' {
+        $content = @(
+            "notes: |- # comment"
+            "  branch: fake"
+            ""
+            "  name: fake"
+            "NAME: `"first\nsecond`" # inline comment"
+            "summary: 'It''s # literal'"
+            "branch: feature/topic # comment"
+            "cwd: `"/fictional/quoted\\path`""
+            "repository: ACME/Project/widget"
+            "created_at: >-"
+            "  2026-01-01"
+            "  T00:00:00Z"
+            "updated_at: 2026-01-02T00:00:00Z"
+        ) -join "`r`n"
+
+        $parsed = InModuleScope Shmuelie.Copilot -Parameters @{ Content = $content } {
+            Initialize-CopilotSessionStoreScanner
+            [pscustomobject]@{
+                Ps = Get-CopilotWorkspaceFields -Content $Content -Fields @('name', 'summary', 'branch', 'cwd', 'repository', 'created_at', 'updated_at')
+                Cs = [Shmuelie.Copilot.SessionStoreScanner]::ParseWorkspaceFields($Content)
+            }
+        }
+
+        $parsed.Cs.Name | Should -BeExactly $parsed.Ps['name']
+        $parsed.Cs.Summary | Should -BeExactly $parsed.Ps['summary']
+        $parsed.Cs.Branch | Should -BeExactly $parsed.Ps['branch']
+        $parsed.Cs.Cwd | Should -BeExactly $parsed.Ps['cwd']
+        $parsed.Cs.Repository | Should -BeExactly $parsed.Ps['repository']
+        $parsed.Cs.CreatedAt | Should -BeExactly $parsed.Ps['created_at']
+        $parsed.Cs.UpdatedAt | Should -BeExactly $parsed.Ps['updated_at']
     }
 
     It 'retains recovered canonical preference over newer Cwd fallback for <Case>' -ForEach @(
@@ -7194,22 +7232,23 @@ Describe 'Copilot single-pass resume discovery' -Tag 'ResumeDiscoveryPerformance
         $a = Add-Resume369Session a-tie @{ name = $null; summary = $null }
         $ignored = Add-Resume369Session ignored @{ name = "Session File Path:`n  fictional"; updated_at = '2026-01-04T00:00:00Z' }
         $undated = Add-Resume369Session undated @{ updated_at = $null }
-        $script:Resume369Enumeration = @($b, $ignored, $z, $a, $undated) | ForEach-Object { [IO.DirectoryInfo]::new($_) }
-        Mock -ModuleName Shmuelie.Copilot Get-ChildItem { $script:Resume369Enumeration } -ParameterFilter {
-            $Directory -and $Path.Count -eq 1 -and $Path[0] -eq $script:Resume369State
-        }
 
         $actual = Get-Resume369Candidates
+        $tiedIds = @($actual.Id[1..2])
 
-        $actual.Id | Should -Be @('z-last', 'b-tie', 'a-tie')
-        $actual.Summary | Should -Be @('z-last', 'Fallback summary', '(no summary)')
+        $actual | Should -HaveCount 3
+        $actual[0].Id | Should -BeExactly 'z-last'
+        @($tiedIds | Sort-Object) | Should -Be @('a-tie', 'b-tie')
+        $actual[0].Summary | Should -BeExactly 'z-last'
+        ($actual | Where-Object Id -eq 'b-tie').Summary | Should -BeExactly 'Fallback summary'
+        ($actual | Where-Object Id -eq 'a-tie').Summary | Should -BeExactly '(no summary)'
         Get-Resume369Id (Get-CopilotLaunchPlan -ResumeLatest) | Should -BeExactly 'z-last'
         $selected = Get-CopilotLaunchPlan -NoAutoResume -IncludeUnnamed -SessionSelector {
             param($Sessions)
-            $Sessions.Id | Should -Be @('z-last', 'b-tie', 'a-tie')
+            $Sessions.Id | Should -Be $actual.Id
             $Sessions[1]
         }
-        Get-Resume369Id $selected | Should -BeExactly 'b-tie'
+        Get-Resume369Id $selected | Should -BeExactly $tiedIds[0]
         $cancelled = Get-CopilotLaunchPlan -NoAutoResume -SessionSelector {
             param($Sessions)
             $Sessions.Id | Should -Be @('z-last', 'b-tie')

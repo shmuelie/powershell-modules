@@ -11,6 +11,14 @@ Versions change only when a release is cut; unreleased work stays under
   for `EventCount` while still populating `EventSize`.
 
 ### Changed
+- Replace the dual-reader pass in `SessionIdentityJournal.cs` with a single-pass
+  buffered UTF-8 byte scanner (and single-pass UTF-16 fallback), eliminating the
+  second full read of `events.jsonl` during identity recovery.
+- Move session-state enumeration, direct-child path validation, `workspace.yaml`
+  parsing, scope/filter pre-evaluation, and UTF-8 `events.jsonl` newline
+  counting into single-threaded compiled C# (`SessionStoreScanner.cs`) for
+  `Get-CopilotSession`, `Get-CopilotResumeCandidate`, and
+  `Complete-CopilotResumeSession`.
 - Improve large-inventory performance across `Get-CopilotSession`,
   `Select-CopilotSession`, `Complete-CopilotResumeSession`, ID tab completion,
   and session maintenance by using single-pass `workspace.yaml` parsing, direct
