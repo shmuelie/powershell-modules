@@ -97,7 +97,7 @@ function Remove-Branch {
         $repositoryPath = $validated.RepositoryPath
 
         if ($Remote) {
-            $remotes = Invoke-Git -Path $repositoryPath -AllowBare -Arguments @('remote')
+            $remotes = Invoke-Git -Path $repositoryPath -AllowBare -SkipRepositoryValidation -Arguments @('remote')
             if ($null -eq $remotes) { return }
             if ($RemoteName.StartsWith('-') -or $RemoteName -cnotin ($remotes.StandardOutput -split '\r?\n')) {
                 $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
@@ -119,7 +119,7 @@ function Remove-Branch {
         }
 
         if ($PSCmdlet.ShouldProcess($target, $action)) {
-            $result = Invoke-Git -Path $repositoryPath -AllowBare -Arguments $arguments
+            $result = Invoke-Git -Path $repositoryPath -AllowBare -SkipRepositoryValidation -Arguments $arguments
             if ($null -eq $result) { return }
             Reset-WorktreePredictionCache
             if ($result.StandardOutput) { Write-Verbose $result.StandardOutput.TrimEnd() }

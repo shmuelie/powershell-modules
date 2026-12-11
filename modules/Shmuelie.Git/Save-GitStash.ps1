@@ -99,12 +99,12 @@ function Save-GitStash {
         if ($KeepIndex) { $action += ', keeping staged changes' }
         if (-not $PSCmdlet.ShouldProcess($repositoryPath, $action)) { return }
 
-        $push = Invoke-Git -Path $repositoryPath -Arguments $arguments
+        $push = Invoke-Git -Path $repositoryPath -SkipRepositoryValidation -Arguments $arguments
         if ($null -eq $push) { return }
         if ($push.StandardOutput) { Write-Verbose $push.StandardOutput.TrimEnd() }
         if ($push.StandardError) { Write-Warning $push.StandardError.TrimEnd() }
 
-        $after = Invoke-Git -Path $repositoryPath -Arguments @(
+        $after = Invoke-Git -Path $repositoryPath -SkipRepositoryValidation -Arguments @(
             'for-each-ref', '--format=%(objectname)%00%(contents:subject)', '--', 'refs/stash'
         )
         if ($null -eq $after) { return }

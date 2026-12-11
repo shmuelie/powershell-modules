@@ -6,6 +6,24 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Changed
+- Reduce redundant `git` subprocess spawns in core `Shmuelie.Git` read and
+  branch/stash commands:
+  - `Get-GitStatusSummary` combines `rev-parse` probes into a single invocation,
+    reads `[remote "origin"]` URLs and empty-stash checks directly from
+    `$gitCommonDir` (falling back to `git` for `insteadOf`/`includeIf`/non-empty
+    stashes/reftables), and reuses `$gitDir` for in-progress rebase branch reads.
+  - `Get-Branch` computes ahead/behind/gone tracking counts in `O(1)` via
+    `git for-each-ref %(upstream:track,nobracket)` instead of spawning
+    `git rev-list --left-right --count` per tracked branch, while preserving
+    case-sensitive upstream matching and `GIT_NO_LAZY_FETCH=1`.
+  - `Resolve-GitRepositoryPath -AllowBare` combines worktree and bare checks
+    into one `rev-parse` invocation, `Get-Worktrees` runs
+    `git worktree list --porcelain` directly before falling back to validation
+    on failure, and multi-step `Invoke-Git` callers (`Save-GitStash`,
+    `Set-Branch`, `Remove-Branch`, `Get-GitTag`) reuse their validated
+    repository path.
+
 ## [0.12.1] - 2026-12-10
 
 ### Fixed

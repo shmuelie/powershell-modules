@@ -144,10 +144,16 @@ function Invoke-Git {
 
         [switch]$AllowNonRepository,
 
-        [switch]$AllowNonZeroExit
+        [switch]$AllowNonZeroExit,
+
+        [switch]$SkipRepositoryValidation
     )
 
-    $repositoryPath = Resolve-GitRepositoryPath -Path $Path -AllowBare:$AllowBare -AllowNonRepository:$AllowNonRepository -Environment $Environment
+    $repositoryPath = if ($SkipRepositoryValidation -and $Path) {
+        $Path
+    } else {
+        Resolve-GitRepositoryPath -Path $Path -AllowBare:$AllowBare -AllowNonRepository:$AllowNonRepository -Environment $Environment
+    }
     if (-not $repositoryPath) { return }
 
     $result = Invoke-GitProcess -Arguments (@('-C', $repositoryPath) + $Arguments) -Environment $Environment
