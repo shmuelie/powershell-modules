@@ -100,7 +100,13 @@ function Sync-GitRemote {
     # for remote enumeration when a choice is actually possible: a caller-supplied
     # map/resolver, or a host with more than one signed-in account. A lone account
     # (the common case) uses the default credential helper exactly as before.
-    $accounts = if ($NoGitHubAccountResolve) { @() } else { @(Get-GitHubSignedInAccount) }
+    $accounts = if ($NoGitHubAccountResolve) {
+        @()
+    } elseif ($null -ne $script:PreloadedGitHubAccounts) {
+        @($script:PreloadedGitHubAccounts)
+    } else {
+        @(Get-GitHubSignedInAccount)
+    }
 
     $resolvePlan = @{}
     $remoteSet = @()

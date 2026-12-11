@@ -17,6 +17,60 @@ function Select-ChangedWorktreeResult {
     }
 }
 
+function Get-GitWorktreeOperationFast {
+    param([Parameter(Mandatory)][string]$WorktreePath)
+
+    $dotGit = [System.IO.Path]::Combine($WorktreePath, '.git')
+    $gitDir = $null
+    if ([System.IO.Directory]::Exists($dotGit)) {
+        $gitDir = $dotGit
+    } elseif ([System.IO.File]::Exists($dotGit)) {
+        $firstLine = [System.IO.File]::ReadLines($dotGit) | Select-Object -First 1
+        if ($firstLine -and $firstLine.StartsWith('gitdir:', [System.StringComparison]::OrdinalIgnoreCase)) {
+            $rawDir = ConvertTo-NativeGitPath ($firstLine.Substring('gitdir:'.Length).Trim())
+            $gitDir = if ([System.IO.Path]::IsPathRooted($rawDir)) {
+                $rawDir
+            } else {
+                [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($WorktreePath, $rawDir))
+            }
+        }
+    }
+    if (-not $gitDir -or -not [System.IO.Directory]::Exists($gitDir)) {
+        return (Get-GitStatusSummary -Path $WorktreePath).Operation
+    }
+
+    $rebaseMergePath = [System.IO.Path]::Combine($gitDir, 'rebase-merge')
+    $rebaseApplyPath = [System.IO.Path]::Combine($gitDir, 'rebase-apply')
+    if ([System.IO.Directory]::Exists($rebaseMergePath)) {
+        $msgnumPath = [System.IO.Path]::Combine($rebaseMergePath, 'msgnum')
+        $endPath = [System.IO.Path]::Combine($rebaseMergePath, 'end')
+        $interactivePath = [System.IO.Path]::Combine($rebaseMergePath, 'interactive')
+        $step = if ([System.IO.File]::Exists($msgnumPath)) { ([System.IO.File]::ReadAllText($msgnumPath)).Trim() }
+        $total = if ([System.IO.File]::Exists($endPath)) { ([System.IO.File]::ReadAllText($endPath)).Trim() }
+        $type = if ([System.IO.File]::Exists($interactivePath)) { 'REBASE-i' } else { 'REBASE-m' }
+        if ($step -and $total) { return "$type $step/$total" }
+        return $type
+    }
+    if ([System.IO.Directory]::Exists($rebaseApplyPath)) {
+        $nextPath = [System.IO.Path]::Combine($rebaseApplyPath, 'next')
+        $lastPath = [System.IO.Path]::Combine($rebaseApplyPath, 'last')
+        $rebasingPath = [System.IO.Path]::Combine($rebaseApplyPath, 'rebasing')
+        $applyingPath = [System.IO.Path]::Combine($rebaseApplyPath, 'applying')
+        $step = if ([System.IO.File]::Exists($nextPath)) { ([System.IO.File]::ReadAllText($nextPath)).Trim() }
+        $total = if ([System.IO.File]::Exists($lastPath)) { ([System.IO.File]::ReadAllText($lastPath)).Trim() }
+        $type = if ([System.IO.File]::Exists($rebasingPath)) { 'REBASE' }
+            elseif ([System.IO.File]::Exists($applyingPath)) { 'AM' }
+            else { 'AM/REBASE' }
+        if ($step -and $total) { return "$type $step/$total" }
+        return $type
+    }
+    if ([System.IO.File]::Exists([System.IO.Path]::Combine($gitDir, 'MERGE_HEAD'))) { return 'MERGING' }
+    if ([System.IO.File]::Exists([System.IO.Path]::Combine($gitDir, 'REVERT_HEAD'))) { return 'REVERTING' }
+    if ([System.IO.File]::Exists([System.IO.Path]::Combine($gitDir, 'CHERRY_PICK_HEAD'))) { return 'CHERRY-PICKING' }
+    if ([System.IO.File]::Exists([System.IO.Path]::Combine($gitDir, 'BISECT_LOG'))) { return 'BISECTING' }
+    return $null
+}
+
 function Restore-WorktreeUpdateStash {
     <#
     .SYNOPSIS
@@ -33,7 +87,7 @@ function Restore-WorktreeUpdateStash {
         [string]$ObjectId
     )
 
-    $apply = Invoke-Git -Path $Path -Arguments @('stash', 'apply', '--', $ObjectId) -AllowNonZeroExit
+    $apply = Invoke-Git -Path $Path -SkipRepositoryValidation -Arguments @('stash', 'apply', '--', $ObjectId) -AllowNonZeroExit
     if ($null -eq $apply) { return $false }
     if ($apply.ExitCode -ne 0) {
         Write-Warning "git stash apply failed for saved stash '$ObjectId' in '$Path' (exit $($apply.ExitCode)): $($apply.Output -join [Environment]::NewLine)"
@@ -42,7 +96,7 @@ function Restore-WorktreeUpdateStash {
 
     # Apply the immutable object, not a reflog position. If another writer moved
     # the stack, keep every entry rather than dropping an unrelated newest stash.
-    $head = Invoke-Git -Path $Path -Arguments @(
+    $head = Invoke-Git -Path $Path -SkipRepositoryValidation -Arguments @(
         'for-each-ref', '--format=%(objectname)', '--', 'refs/stash'
     ) -AllowNonZeroExit
     if ($null -eq $head) { return $false }
@@ -55,7 +109,7 @@ function Restore-WorktreeUpdateStash {
         return $false
     }
 
-    $drop = Invoke-Git -Path $Path -Arguments @('stash', 'drop', '--quiet', '--', 'stash@{0}') -AllowNonZeroExit
+    $drop = Invoke-Git -Path $Path -SkipRepositoryValidation -Arguments @('stash', 'drop', '--quiet', '--', 'stash@{0}') -AllowNonZeroExit
     if ($null -eq $drop) { return $false }
     if ($drop.ExitCode -ne 0) {
         Write-Warning "git stash drop failed for restored stash '$ObjectId' in '$Path' (exit $($drop.ExitCode)): $($drop.Output -join [Environment]::NewLine)"
@@ -311,8 +365,8 @@ function Update-Worktrees {
             $dirtyWorktrees = [System.Collections.Generic.List[PSObject]]::new()
             $mergeResults = [System.Collections.Generic.List[PSObject]]::new()
             foreach ($wt in $behindWorktrees) {
-                $statusSummary = Get-GitStatusSummary -Path $wt.Path
-                if ($statusSummary.Operation) {
+                $operation = Get-GitWorktreeOperationFast -WorktreePath $wt.Path
+                if ($operation) {
                     $mergeResults.Add([PSCustomObject]@{
                         PSTypeName = 'WorktreeUpdateResult'
                         Branch     = $wt.Branch
@@ -320,7 +374,7 @@ function Update-Worktrees {
                         Status     = 'InProgress'
                         BehindBy   = $wt.Behind
                         Stashed    = $false
-                        Operation  = $statusSummary.Operation
+                        Operation  = $operation
                         PopFailed  = $false
                     })
                     continue
@@ -364,23 +418,19 @@ function Update-Worktrees {
             foreach ($wt in $dirtyWorktrees) {
                 $stash = $null
                 $stashErrors = @()
-                $dirtyOutput = git -C $wt.Path status --porcelain 2>&1
-                $isDirty = $dirtyOutput -and @($dirtyOutput).Count -gt 0
 
-                if ($isDirty) {
-                    # Reject another writer's stash if it wins the post-push identity read.
-                    $stashMessage = "Update-Worktrees $([guid]::NewGuid().ToString('N'))"
-                    $stash = Save-GitStash -Path $wt.Path -IncludeUntracked -Message $stashMessage `
-                        -Confirm:$false -ErrorAction SilentlyContinue -ErrorVariable stashErrors
-                    if ($stash -and -not $stash.Subject.EndsWith($stashMessage, [StringComparison]::Ordinal)) {
-                        $stashErrors += 'The recorded stash was not created by this update; the stash stack may have changed'
-                        $stash = $null
-                    }
+                # Reject another writer's stash if it wins the post-push identity read.
+                $stashMessage = "Update-Worktrees $([guid]::NewGuid().ToString('N'))"
+                $stash = Save-GitStash -Path $wt.Path -IncludeUntracked -Message $stashMessage `
+                    -Confirm:$false -ErrorAction SilentlyContinue -ErrorVariable stashErrors
+                if ($stash -and -not $stash.Subject.EndsWith($stashMessage, [StringComparison]::Ordinal)) {
+                    $stashErrors += 'The recorded stash was not created by this update; the stash stack may have changed'
+                    $stash = $null
                 }
                 $stashed = $null -ne $stash
 
                 # A successful no-op push owns no stash, just like a failed push.
-                if ($isDirty -and -not $stashed) {
+                if (-not $stashed) {
                     $detail = if ($stashErrors.Count -gt 0) {
                         "git stash push failed for $($wt.Branch): $($stashErrors -join ' ')"
                     } else {

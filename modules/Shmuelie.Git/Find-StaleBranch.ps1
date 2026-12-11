@@ -91,7 +91,7 @@ function Find-StaleBranch {
         if ($LASTEXITCODE -ne 0) {
             throw "Not a git repository (or git failed) in '$repoPath'."
         }
-        $candidates = @()
+        $candidates = [System.Collections.Generic.List[string]]::new()
         foreach ($line in $localBranches) {
             $parts = $line -split '\|', 3
             if ($parts.Count -lt 3) { continue }
@@ -105,7 +105,7 @@ function Find-StaleBranch {
             # Apply user filter
             if ($userPrefix -and -not $branch.StartsWith($userPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
 
-            $candidates += $branch
+            $candidates.Add($branch)
         }
 
         if ($candidates.Count -eq 0) { return }
@@ -117,7 +117,8 @@ function Find-StaleBranch {
         # remote exists, every candidate is legitimately absent from it (this is
         # the documented -IncludeNeverPushed / local-only case), so an empty ref
         # set is correct rather than a failure.
-        $remoteConfigured = [bool](git -C $repoPath remote get-url $Remote 2>$null)
+        $remoteUrl = git -C $repoPath remote get-url $Remote 2>$null
+        $remoteConfigured = $LASTEXITCODE -eq 0 -and [bool]$remoteUrl
         if ($remoteConfigured) {
             # Capture stderr and the exit code: a configured-but-unreachable
             # remote otherwise returns an empty ref set, which would misclassify
@@ -136,7 +137,10 @@ function Find-StaleBranch {
             }
         }
 
-        # Build worktree lookup for path info
+        $staleBranches = @($candidates | Where-Object { -not $remoteRefSet.Contains($_) })
+        if ($staleBranches.Count -eq 0) { return }
+
+        # Build worktree lookup for path info only when stale candidates exist
         $worktreePaths = @{}
         try {
             $worktrees = Get-Worktrees -Path $repoPath
@@ -147,8 +151,8 @@ function Find-StaleBranch {
 
         # ADO context for PR lookups
         $adoContext = $null
-        if ($IncludePrStatus) {
-            $gitUrl = git -C $repoPath config --get "remote.$Remote.url" 2>$null
+        if ($IncludePrStatus -and $remoteUrl) {
+            $gitUrl = "$remoteUrl"
             if ($gitUrl -match 'dev\.azure\.com/(?<org>[^/]+)/(?<project>[^/]+)/_git/(?<repo>.+)$' -or
                 $gitUrl -match '(?<org>[^/]+)\.visualstudio\.com/(?:DefaultCollection/)?(?<project>[^/]+)/_git/(?<repo>.+)$') {
                 $org = & $decodeRemoteUrlComponent $Matches['org']
@@ -162,10 +166,8 @@ function Find-StaleBranch {
             }
         }
 
-        # Classify each candidate
-        foreach ($branch in $candidates) {
-            $existsOnRemote = $remoteRefSet.Contains($branch)
-            if ($existsOnRemote) { continue }
+        # Classify each surviving stale branch
+        foreach ($branch in $staleBranches) {
 
             $result = [PSCustomObject]@{
                 PSTypeName     = 'StaleBranchInfo'

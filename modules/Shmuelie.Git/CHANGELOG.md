@@ -23,6 +23,20 @@ Versions change only when a release is cut; unreleased work stays under
     on failure, and multi-step `Invoke-Git` callers (`Save-GitStash`,
     `Set-Branch`, `Remove-Branch`, `Get-GitTag`) reuse their validated
     repository path.
+  - `Update-Worktrees` inspects `.git` operation sentinels directly instead of
+    calling `Get-GitStatusSummary` + duplicate `git status --porcelain` per
+    behind worktree, and reuses validated paths in `Restore-WorktreeUpdateStash`.
+  - `Update-AllWorktrees` enumerates repository directories via
+    `[IO.Directory]::EnumerateDirectories` and pre-discovers signed-in `gh`
+    accounts once in the parent instead of per parallel worker.
+  - `Set-Repository` enumerates directories via
+    `[IO.Directory]::EnumerateDirectories` and validates all candidate worktrees
+    against a single `git worktree list --porcelain -z` call instead of `N`
+    per-worktree calls.
+  - `Find-StaleBranch` defers `Get-Worktrees` until after remote ref filtering
+    and reuses `git remote get-url` for `-IncludePrStatus`.
+  - Native `git` tab completion fetches branches, remote branches, and tags in a
+    single `git for-each-ref` call instead of 2–4 separate `git` invocations.
 
 ## [0.12.1] - 2026-12-10
 

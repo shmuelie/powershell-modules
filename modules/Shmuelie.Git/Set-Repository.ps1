@@ -21,12 +21,14 @@ function Get-LocalRepositoryDirectory {
 
     # Enumerate names instead of constructing wildcard paths. Do not follow
     # directory links while discovering repositories owned by this root.
-    foreach ($owner in Get-ChildItem -LiteralPath $Root -Directory -Force -ErrorAction Stop) {
-        if ($owner.Name -eq '.git' -or ($owner.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
-        if ($Org -and $owner.Name -cne $Org) { continue }
-        foreach ($repository in Get-ChildItem -LiteralPath $owner.FullName -Directory -Force -ErrorAction Stop) {
-            if ($repository.Name -eq '.git' -or ($repository.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
-            [pscustomobject]@{ Org = $owner.Name; Name = $repository.Name; Path = $repository.FullName }
+    foreach ($ownerPath in [System.IO.Directory]::EnumerateDirectories($Root)) {
+        $ownerName = [System.IO.Path]::GetFileName($ownerPath)
+        if ($ownerName -eq '.git' -or ([System.IO.File]::GetAttributes($ownerPath) -band [System.IO.FileAttributes]::ReparsePoint)) { continue }
+        if ($Org -and $ownerName -cne $Org) { continue }
+        foreach ($repoPath in [System.IO.Directory]::EnumerateDirectories($ownerPath)) {
+            $repoName = [System.IO.Path]::GetFileName($repoPath)
+            if ($repoName -eq '.git' -or ([System.IO.File]::GetAttributes($repoPath) -band [System.IO.FileAttributes]::ReparsePoint)) { continue }
+            [pscustomobject]@{ Org = $ownerName; Name = $repoName; Path = $repoPath }
         }
     }
 }
@@ -47,7 +49,8 @@ function Get-LocalRepositoryWorkingTree {
     $pending.Push($Path)
     while ($pending.Count) {
         $directory = $pending.Pop()
-        if (Test-Path -LiteralPath (Join-Path $directory '.git')) {
+        $dotGit = [System.IO.Path]::Combine($directory, '.git')
+        if ([System.IO.Directory]::Exists($dotGit) -or [System.IO.File]::Exists($dotGit)) {
             $inside = Invoke-GitProcess -Arguments @(
                 '-C', $directory, 'rev-parse', '--is-inside-work-tree', '--show-prefix'
             ) -Environment $environment
@@ -69,11 +72,11 @@ function Get-LocalRepositoryWorkingTree {
             continue
         }
         # A bare repository is not a working tree or a branch-folder container.
-        if ((Test-Path -LiteralPath (Join-Path $directory 'HEAD') -PathType Leaf) -and
-            (Test-Path -LiteralPath (Join-Path $directory 'objects') -PathType Container)) { continue }
-        foreach ($child in Get-ChildItem -LiteralPath $directory -Directory -Force -ErrorAction Stop) {
-            if ($child.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
-            $pending.Push($child.FullName)
+        if ([System.IO.File]::Exists([System.IO.Path]::Combine($directory, 'HEAD')) -and
+            [System.IO.Directory]::Exists([System.IO.Path]::Combine($directory, 'objects'))) { continue }
+        foreach ($childPath in [System.IO.Directory]::EnumerateDirectories($directory)) {
+            if ([System.IO.File]::GetAttributes($childPath) -band [System.IO.FileAttributes]::ReparsePoint) { continue }
+            $pending.Push($childPath)
         }
     }
 }
@@ -88,19 +91,30 @@ function Get-LocalRepositoryDefaultWorkingTree {
         GIT_ALTERNATE_OBJECT_DIRECTORIES = $null; GIT_NAMESPACE = $null
         GIT_CEILING_DIRECTORIES = $null; GIT_DISCOVERY_ACROSS_FILESYSTEM = $null
     }
+    $list = Invoke-GitProcess -Arguments @(
+        '-C', $WorkingTree[0].Path, 'worktree', 'list', '--porcelain', '-z'
+    ) -Environment $environment
+    if ($list.ExitCode -ne 0) { return $WorkingTree }
+
+    $comparer = if ([System.IO.Path]::DirectorySeparatorChar -eq '\') {
+        [System.StringComparer]::OrdinalIgnoreCase
+    } else {
+        [System.StringComparer]::Ordinal
+    }
+    $registeredPaths = [System.Collections.Generic.HashSet[string]]::new($comparer)
     $primaryPath = $null
+    foreach ($token in $list.StandardOutput.Split([char]0)) {
+        if ($token.StartsWith('worktree ', [StringComparison]::Ordinal)) {
+            $wtPath = $token.Substring('worktree '.Length)
+            if ($null -eq $primaryPath) { $primaryPath = $wtPath }
+            $null = $registeredPaths.Add((ConvertTo-ComparableWorktreePath -Path $wtPath))
+        }
+    }
+    if (-not $primaryPath) { return $WorkingTree }
     foreach ($tree in $WorkingTree) {
-        $list = Invoke-GitProcess -Arguments @(
-            '-C', $tree.Path, 'worktree', 'list', '--porcelain', '-z'
-        ) -Environment $environment
-        if ($list.ExitCode -ne 0) { return $WorkingTree }
-        $first = $list.StandardOutput.Split([char]0)[0]
-        if (-not $first.StartsWith('worktree ', [StringComparison]::Ordinal)) { return $WorkingTree }
-        $path = $first.Substring('worktree '.Length)
-        if ($primaryPath -and -not (Test-WorktreePathEquals -Left $primaryPath -Right $path)) {
+        if (-not $registeredPaths.Contains((ConvertTo-ComparableWorktreePath -Path $tree.Path))) {
             return $WorkingTree
         }
-        $primaryPath = $path
     }
 
     $head = Invoke-GitProcess -Arguments @(

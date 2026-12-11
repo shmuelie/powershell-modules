@@ -49,18 +49,17 @@ function Get-UpdateAllWorktreesRepository {
         [string[]]$Exclude
     )
 
-    $resolvedRoot = (Resolve-Path -LiteralPath $Root -ErrorAction Stop).Path
-    $rootDirectory = Get-Item -LiteralPath $resolvedRoot -ErrorAction Stop
-    $pending = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
-    $pending.Push($rootDirectory)
+    $resolvedRoot = (Resolve-Path -LiteralPath $Root -ErrorAction Stop).ProviderPath
+    $pending = [System.Collections.Generic.Stack[string]]::new()
+    $pending.Push($resolvedRoot)
     $repositories = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
     while ($pending.Count -gt 0) {
         $directory = $pending.Pop()
-        $gitPath = Join-Path $directory.FullName '.git'
+        $gitPath = [System.IO.Path]::Combine($directory, '.git')
 
-        if (Test-Path -LiteralPath $gitPath) {
-            $relativePath = [System.IO.Path]::GetRelativePath($resolvedRoot, $directory.FullName)
+        if ([System.IO.Directory]::Exists($gitPath) -or [System.IO.File]::Exists($gitPath)) {
+            $relativePath = [System.IO.Path]::GetRelativePath($resolvedRoot, $directory)
             $segments = if ($relativePath -eq '.') {
                 @()
             } else {
@@ -71,11 +70,11 @@ function Get-UpdateAllWorktreesRepository {
                 $org = $segments[0]
                 $repo = $segments[1]
             } elseif ($segments.Count -eq 1) {
-                $org = Split-Path -Leaf $resolvedRoot
+                $org = [System.IO.Path]::GetFileName($resolvedRoot)
                 $repo = $segments[0]
             } else {
-                $org = Split-Path -Leaf (Split-Path -Parent $directory.FullName)
-                $repo = Split-Path -Leaf $directory.FullName
+                $org = [System.IO.Path]::GetFileName([System.IO.Path]::GetDirectoryName($directory))
+                $repo = [System.IO.Path]::GetFileName($directory)
             }
 
             $key = "$org/$repo"
@@ -84,16 +83,20 @@ function Get-UpdateAllWorktreesRepository {
                     PSTypeName   = 'AllWorktreesRepository'
                     Organization = $org
                     Repository   = $repo
-                    Path         = $directory.FullName
+                    Path         = $directory
                 }
             }
 
             continue
         }
 
-        foreach ($child in Get-ChildItem -LiteralPath $directory.FullName -Directory -Force -ErrorAction SilentlyContinue) {
-            if ($child.Name -eq '.git') { continue }
-            $pending.Push($child)
+        try {
+            foreach ($child in [System.IO.Directory]::EnumerateDirectories($directory)) {
+                if ([System.IO.Path]::GetFileName($child) -eq '.git') { continue }
+                $pending.Push($child)
+            }
+        } catch [System.UnauthorizedAccessException], [System.IO.IOException] {
+            continue
         }
     }
 
@@ -401,12 +404,33 @@ function Update-AllWorktrees {
         Add-Member -InputObject $repository -NotePropertyName AccountMap -NotePropertyValue $repositoryAccountMap -Force
     }
 
+    # Pre-discover signed-in `gh` accounts once in the parent so parallel workers
+    # do not spawn `gh auth status` once per repository.
+    $preloadedAccounts = if (-not $forwardNoGitHubAccountResolve) {
+        @(Get-GitHubSignedInAccount | ForEach-Object {
+            @{ Host = $_.Host; Account = $_.Account; Active = [bool]$_.Active }
+        })
+    } else { $null }
+
     $repositoriesToUpdate | ForEach-Object -Parallel {
         $repository = $_
         $errors = @()
 
         try {
             Import-Module $using:modulePath -Force -ErrorAction Stop
+            if ($null -ne $using:preloadedAccounts) {
+                & (Get-Module Shmuelie.Git) {
+                    param($Accounts)
+                    $script:PreloadedGitHubAccounts = @($Accounts | ForEach-Object {
+                        [PSCustomObject]@{
+                            PSTypeName = 'GitHubAccount'
+                            Host       = $_.Host
+                            Account    = $_.Account
+                            Active     = [bool]$_.Active
+                        }
+                    })
+                } $using:preloadedAccounts
+            }
 
             $updateParams = @{ Path = $repository.Path }
             if ($using:forwardCheckRemote) { $updateParams.CheckRemote = $true }

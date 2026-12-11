@@ -88,6 +88,58 @@ function script:gitCommands($filter) {
     @($cmds) + @($aliases) | Where-Object { $_ -like "$filter*" } | Sort-Object -Unique
 }
 
+# Helper: complete branches, unique remote branches, and/or tags in a single git call
+function script:gitRefs($filter, [switch]$IncludeHEAD, [switch]$IncludeRemoteUnique, [string]$BranchPrefix = '', [string]$TagPrefix = '') {
+    $namespaces = [System.Collections.Generic.List[string]]::new()
+    $namespaces.Add('refs/heads/')
+    if ($IncludeRemoteUnique) { $namespaces.Add('refs/remotes/') }
+    $namespaces.Add('refs/tags/')
+
+    $rawRefs = @(git for-each-ref --format='%(refname)' @namespaces 2>$null)
+    $local = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $localMatches = [System.Collections.Generic.List[string]]::new()
+    $remoteRaw = [System.Collections.Generic.List[string]]::new()
+    $tagMatches = [System.Collections.Generic.List[string]]::new()
+
+    if ($IncludeHEAD) {
+        foreach ($pseudo in @('HEAD', 'FETCH_HEAD', 'ORIG_HEAD', 'MERGE_HEAD')) {
+            if ($pseudo -like "$filter*") { $localMatches.Add("$BranchPrefix$pseudo") }
+        }
+    }
+
+    foreach ($ref in $rawRefs) {
+        if (-not $ref) { continue }
+        if ($ref.StartsWith('refs/heads/', [System.StringComparison]::Ordinal)) {
+            $short = $ref.Substring('refs/heads/'.Length)
+            $null = $local.Add($short)
+            if ($short -like "$filter*") { $localMatches.Add("$BranchPrefix$short") }
+        } elseif ($IncludeRemoteUnique -and $ref.StartsWith('refs/remotes/', [System.StringComparison]::Ordinal)) {
+            $remoteRaw.Add($ref.Substring('refs/remotes/'.Length))
+        } elseif ($ref.StartsWith('refs/tags/', [System.StringComparison]::Ordinal)) {
+            $short = $ref.Substring('refs/tags/'.Length)
+            if ($short -like "$filter*") { $tagMatches.Add("$TagPrefix$short") }
+        }
+    }
+
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($item in $localMatches) {
+        if ($seen.Add($item)) { $item }
+    }
+    if ($IncludeRemoteUnique) {
+        foreach ($remoteRef in $remoteRaw) {
+            $slash = $remoteRef.IndexOf('/')
+            $short = if ($slash -ge 0) { $remoteRef.Substring($slash + 1) } else { $remoteRef }
+            if (-not $local.Contains($short) -and $short -like "$filter*") {
+                $candidate = "$BranchPrefix$short"
+                if ($seen.Add($candidate)) { $candidate }
+            }
+        }
+    }
+    foreach ($item in $tagMatches) {
+        if ($seen.Add($item)) { $item }
+    }
+}
+
 # Helper: complete branch names
 function script:gitBranches($filter, $includeHEAD = $false, $prefix = '') {
     <#
@@ -348,8 +400,7 @@ Register-ArgumentCompleter -CommandName $gitCmdNames -Native -ScriptBlock {
 
         # git push/pull/fetch remote <ref>
         "^(?:push|pull)${ignoreParams}\s+(?<remote>[^\s-]\S*).*\s+(?<force>\+?)(?<ref>[^\s\:]*)$" {
-            gitBranches $Matches['ref'] -prefix $Matches['force']
-            gitTags $Matches['ref'] -prefix $Matches['force']
+            gitRefs $Matches['ref'] -BranchPrefix $Matches['force'] -TagPrefix $Matches['force']
             break
         }
 
@@ -379,8 +430,7 @@ Register-ArgumentCompleter -CommandName $gitCmdNames -Native -ScriptBlock {
 
         # git restore -s <ref> / --source=<ref>
         "^restore.*\s+(?:-s\s*|(?<source>--source=))(?<ref>\S*)$" {
-            gitBranches $Matches['ref'] $true $Matches['source']
-            gitTags $Matches['ref']
+            gitRefs $Matches['ref'] -IncludeHEAD -BranchPrefix $Matches['source']
             break
         }
 
@@ -404,11 +454,7 @@ Register-ArgumentCompleter -CommandName $gitCmdNames -Native -ScriptBlock {
 
         # git checkout/switch <ref>
         "^(?:checkout|switch)${ignoreParams}\s+(?<ref>\S*)$" {
-            & {
-                gitBranches $Matches['ref'] $true
-                gitRemoteUniqueBranches $Matches['ref']
-                gitTags $Matches['ref']
-            } | Select-Object -Unique
+            gitRefs $Matches['ref'] -IncludeHEAD -IncludeRemoteUnique
             break
         }
 
@@ -420,8 +466,7 @@ Register-ArgumentCompleter -CommandName $gitCmdNames -Native -ScriptBlock {
 
         # git <ref-cmd> <ref> (cherry-pick, merge, rebase, log, show, etc.)
         "^(?:$($script:refCommands))${ignoreParams}\s+(?<ref>\S*)$" {
-            gitBranches $Matches['ref'] $true
-            gitTags $Matches['ref']
+            gitRefs $Matches['ref'] -IncludeHEAD
             break
         }
 
