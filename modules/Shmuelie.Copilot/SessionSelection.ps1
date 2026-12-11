@@ -171,31 +171,30 @@ function Complete-CopilotResumeSession {
         }
         $sessionStateDir = Join-Path (Get-CopilotHome) '.copilot' 'session-state'
         if (-not (Test-Path -LiteralPath $sessionStateDir)) { return }
+        Initialize-CopilotSessionStoreScanner
         $scope = Get-CopilotSessionScope
         $originCache = [System.Collections.Generic.Dictionary[string, object]]::new($(if ($IsWindows) { [StringComparer]::OrdinalIgnoreCase } else { [StringComparer]::Ordinal }))
-        $completionFields = @('cwd', 'repository', 'branch', 'name', 'summary', 'updated_at')
-        $candidates = @(foreach ($dirPath in [System.IO.Directory]::EnumerateDirectories($sessionStateDir)) {
-            $dirName = [System.IO.Path]::GetFileName($dirPath)
-            if (-not $dirName.StartsWith($WordToComplete, [StringComparison]::OrdinalIgnoreCase)) { continue }
-            $wsFile = [System.IO.Path]::Combine($dirPath, 'workspace.yaml')
-            if (-not [System.IO.File]::Exists($wsFile)) { continue }
-            $content = [System.IO.File]::ReadAllText($wsFile)
-            $workspace = Get-CopilotWorkspaceFields -Content $content -Fields $completionFields
-            $sessionCwd = $workspace['cwd']
-            $sessionRepository = $workspace['repository']
-            $sessionBranch = $workspace['branch']
-            $identity = Resolve-CopilotSessionIdentity -SessionPath $dirPath -Cwd $sessionCwd -Repository $sessionRepository -Branch $sessionBranch -Scope $scope -OriginCache $originCache
-            if ($identity.RecoveryError) { $PSCmdlet.WriteError($identity.RecoveryError) }
-            if (Test-CopilotSessionScope -Scope $scope -Cwd $identity.Cwd -Repository $identity.Repository -Branch $identity.Branch) {
-                $name = $workspace['name']
-                if ($name) { $name = ($name -split '\r?\n', 2)[0].Trim() }
-                $summary = $workspace['summary']
-                $updatedAt = $workspace['updated_at']
-                [pscustomobject]@{
-                    Id        = $dirName
-                    Display   = $name ?? $summary ?? '(no summary)'
-                    UpdatedAt = if ($updatedAt) { [DateTimeOffset]::Parse($updatedAt) } else { $null }
+        $scanned = [Shmuelie.Copilot.SessionStoreScanner]::ScanResumeCandidates(
+            $sessionStateDir,
+            $scope.Cwd,
+            $scope.Repository,
+            $scope.Branch,
+            $null,
+            $WordToComplete,
+            $false
+        )
+        $candidates = @(foreach ($item in $scanned) {
+            if ($item.NeedsIdentityRecovery) {
+                $identity = Resolve-CopilotSessionIdentity -SessionPath $item.Path -Cwd $item.Cwd -Repository $item.Repository -Branch $item.Branch -Scope $scope -OriginCache $originCache
+                if ($identity.RecoveryError) { $PSCmdlet.WriteError($identity.RecoveryError) }
+                if (-not (Test-CopilotSessionScope -Scope $scope -Cwd $identity.Cwd -Repository $identity.Repository -Branch $identity.Branch)) {
+                    continue
                 }
+            }
+            [pscustomobject]@{
+                Id        = $item.Id
+                Display   = $item.Summary
+                UpdatedAt = $item.UpdatedAt
             }
         })
         $candidates | Sort-Object UpdatedAt -Descending | ForEach-Object {
@@ -221,46 +220,50 @@ function Get-CopilotResumeCandidate {
         return
     }
 
+    Initialize-CopilotSessionStoreScanner
     $scope = Get-CopilotSessionScope
     $originCache = [System.Collections.Generic.Dictionary[string, object]]::new($(if ($IsWindows) { [StringComparer]::OrdinalIgnoreCase } else { [StringComparer]::Ordinal }))
-    $sessions = @(Get-ChildItem $sessionStateDir -Directory |
-        ForEach-Object {
-            $sessionPath = Resolve-CopilotSessionPath -Id $_.Name -ErrorAction Stop
-            if (-not $sessionPath) {
-                throw "Copilot session candidate '$($_.Name)' no longer exists."
+    $scanned = [Shmuelie.Copilot.SessionStoreScanner]::ScanResumeCandidates(
+        $sessionStateDir,
+        $scope.Cwd,
+        $scope.Repository,
+        $scope.Branch,
+        $ignoredSessionNames,
+        $null,
+        $true
+    )
+
+    $sessions = @($scanned | ForEach-Object {
+        $item = $_
+        if ($item.NeedsIdentityRecovery) {
+            $identity = Resolve-CopilotSessionIdentity -SessionPath $item.Path -Cwd $item.Cwd -Repository $item.Repository -Branch $item.Branch -Scope $scope -OriginCache $originCache
+            if ($identity.RecoveryError) { $PSCmdlet.WriteError($identity.RecoveryError) }
+            if (-not (Test-CopilotSessionScope -Scope $scope -Cwd $identity.Cwd -Repository $identity.Repository -Branch $identity.Branch)) {
+                return
             }
-            $wsFile = Join-Path $sessionPath 'workspace.yaml'
-            if (Test-Path $wsFile) {
-                $content = Get-Content $wsFile -Raw
-                $workspace = Get-CopilotWorkspaceFields -Content $content -Fields @(
-                    'cwd', 'updated_at', 'summary', 'branch', 'repository', 'name'
-                )
-                $sessionCwd = $workspace['cwd']
-                $updatedAt = $workspace['updated_at']
-                $summary = $workspace['summary']
-                $sessionBranch = $workspace['branch']
-                $sessionRepository = $workspace['repository']
-                $identity = Resolve-CopilotSessionIdentity -SessionPath $sessionPath -Cwd $sessionCwd -Repository $sessionRepository -Branch $sessionBranch -Scope $scope -OriginCache $originCache
-                if ($identity.RecoveryError) { $PSCmdlet.WriteError($identity.RecoveryError) }
-                $sessionName = $workspace['name']
-                if ($sessionName) { $sessionName = ($sessionName -split '\r?\n', 2)[0].Trim() }
-                $displayName = $sessionName ?? $summary ?? '(no summary)'
-                if ((Test-CopilotSessionScope -Scope $scope -Cwd $identity.Cwd -Repository $identity.Repository -Branch $identity.Branch) -and
-                    $updatedAt -and $sessionName -notin $ignoredSessionNames) {
-                    [PSCustomObject]@{
-                        PSTypeName = 'CopilotSession'
-                        Id         = $_.Name
-                        Name       = $displayName
-                        Summary    = $displayName
-                        Branch     = $identity.Branch
-                        Repository = $identity.Repository
-                        UpdatedAt  = [DateTimeOffset]::Parse($updatedAt)
-                        Cwd        = $identity.Cwd
-                    }
-                }
+            [PSCustomObject]@{
+                PSTypeName = 'CopilotSession'
+                Id         = $item.Id
+                Name       = $item.Name
+                Summary    = $item.Summary
+                Branch     = $identity.Branch
+                Repository = $identity.Repository
+                UpdatedAt  = $item.UpdatedAt
+                Cwd        = $identity.Cwd
             }
-        } |
-        Sort-Object UpdatedAt -Descending)
+        } else {
+            [PSCustomObject]@{
+                PSTypeName = 'CopilotSession'
+                Id         = $item.Id
+                Name       = $item.Name
+                Summary    = $item.Summary
+                Branch     = $item.Branch
+                Repository = $item.Repository
+                UpdatedAt  = $item.UpdatedAt
+                Cwd        = $item.Cwd
+            }
+        }
+    } | Sort-Object UpdatedAt -Descending)
 
     # Prefer full identity over directory-only legacy candidates when available.
     if ($scope.Repository -and $sessions.Count -gt 0) {

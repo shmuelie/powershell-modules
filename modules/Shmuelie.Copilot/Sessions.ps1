@@ -173,107 +173,76 @@ function Get-CopilotSession {
         return
     }
 
-    $scope = if (-not $Id -and -not $All -and -not $hasCwdFilter) {
+    Initialize-CopilotSessionStoreScanner
+
+    $useScope = -not $Id -and -not $All -and -not $hasCwdFilter
+    $scope = if ($useScope) {
         Get-CopilotSessionScope
     } else { $null }
     $originCache = if ($scope) {
         [System.Collections.Generic.Dictionary[string, object]]::new($(if ($IsWindows) { [StringComparer]::OrdinalIgnoreCase } else { [StringComparer]::Ordinal }))
     } else { $null }
 
-    $dirPaths = if ($Id) {
+    $singleTargetDir = if ($Id) {
         $target = Resolve-CopilotSessionPath -Id $Id
-        if ($target) { @($target) } else { return }
-    } else {
-        [System.IO.Directory]::EnumerateDirectories($sessionStateDir)
-    }
+        if ($target) { $target } else { return }
+    } else { $null }
 
-    $workspaceFields = @('cwd', 'updated_at', 'summary', 'branch', 'repository', 'created_at', 'name')
+    $scanned = [Shmuelie.Copilot.SessionStoreScanner]::ScanSessions(
+        $sessionStateDir,
+        $singleTargetDir,
+        $stringFilters['Repository'],
+        $stringFilters['Branch'],
+        $stringFilters['Cwd'],
+        $stringFilters['Summary'],
+        $cutoff,
+        $(if ($scope) { $scope.Cwd } else { $null }),
+        $(if ($scope) { $scope.Repository } else { $null }),
+        $(if ($scope) { $scope.Branch } else { $null }),
+        $useScope
+    )
+
     $results = [System.Collections.Generic.List[PSObject]]::new()
-
-    foreach ($dirPath in $dirPaths) {
-        $dirName = [System.IO.Path]::GetFileName($dirPath)
-        $wsFile = [System.IO.Path]::Combine($dirPath, 'workspace.yaml')
-        if (-not [System.IO.File]::Exists($wsFile)) { continue }
-        $content = [System.IO.File]::ReadAllText($wsFile)
-
-        $workspace = Get-CopilotWorkspaceFields -Content $content -Fields $workspaceFields
-        $sessionCwd        = $workspace['cwd']
-        $updatedAt         = $workspace['updated_at']
-        $sessionSummary    = $workspace['summary']
-        $sessionBranch     = $workspace['branch']
-        $sessionRepository = $workspace['repository']
-        $createdAt         = $workspace['created_at']
-        $name              = $workspace['name']
-        if ($name) { $name = ($name -split '\r?\n', 2)[0].Trim() }
-
-        $parsedCreatedAt = $null
-        $parsedUpdatedAt = $null
-        if ($createdAt) {
-            $parsedCreatedAt = [DateTimeOffset]::MinValue
-            if (-not [DateTimeOffset]::TryParse($createdAt, [ref]$parsedCreatedAt)) {
-                $message = "Invalid created_at for Copilot session '$dirName' in '$wsFile'."
-                $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
-                    [FormatException]::new($message), 'InvalidCopilotSessionTimestamp',
-                    [System.Management.Automation.ErrorCategory]::InvalidData, $dirPath))
-                continue
-            }
-        }
-        if ($updatedAt) {
-            $parsedUpdatedAt = [DateTimeOffset]::MinValue
-            if (-not [DateTimeOffset]::TryParse($updatedAt, [ref]$parsedUpdatedAt)) {
-                $message = "Invalid updated_at for Copilot session '$dirName' in '$wsFile'."
-                $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
-                    [FormatException]::new($message), 'InvalidCopilotSessionTimestamp',
-                    [System.Management.Automation.ErrorCategory]::InvalidData, $dirPath))
-                continue
-            }
-        }
-
-        $displayName = $name ?? $sessionSummary ?? '(no summary)'
-        if ($hasFilters -and -not (Test-CopilotSessionMatch -StringFilters $stringFilters -Cutoff $cutoff `
-                -Id $dirName -Repository $sessionRepository -Branch $sessionBranch `
-                -Cwd $sessionCwd -Summary $displayName -UpdatedAt $parsedUpdatedAt)) {
+    foreach ($entry in $scanned) {
+        if ($entry.TimestampErrorField) {
+            $message = "Invalid $($entry.TimestampErrorField) for Copilot session '$($entry.Id)' in '$($entry.TimestampErrorPath)'."
+            $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
+                [FormatException]::new($message), 'InvalidCopilotSessionTimestamp',
+                [System.Management.Automation.ErrorCategory]::InvalidData, $entry.Path))
             continue
         }
 
-        if ($scope) {
-            $identity = Resolve-CopilotSessionIdentity -SessionPath $dirPath -Cwd $sessionCwd -Repository $sessionRepository -Branch $sessionBranch -Scope $scope -OriginCache $originCache
+        if ($entry.NeedsIdentityRecovery) {
+            $identity = Resolve-CopilotSessionIdentity -SessionPath $entry.Path -Cwd $entry.Cwd -Repository $entry.Repository -Branch $entry.Branch -Scope $scope -OriginCache $originCache
             if ($identity.RecoveryError) { $PSCmdlet.WriteError($identity.RecoveryError) }
-            if (-not ($All -or $Id -or $hasCwdFilter -or
-                (Test-CopilotSessionScope -Scope $scope -Cwd $identity.Cwd -Repository $identity.Repository -Branch $identity.Branch))) {
+            if (-not (Test-CopilotSessionScope -Scope $scope -Cwd $identity.Cwd -Repository $identity.Repository -Branch $identity.Branch)) {
                 continue
             }
         }
 
         $eventCount = 0
         $eventSize = [long]0
-        $fi = [System.IO.FileInfo]::new([System.IO.Path]::Combine($dirPath, 'events.jsonl'))
+        $fi = [System.IO.FileInfo]::new([System.IO.Path]::Combine($entry.Path, 'events.jsonl'))
         if ($fi.Exists) {
             $eventSize = $fi.Length
             if (-not $SkipEventCount) {
-                # Stream-count lines without allocating the full string array
-                $reader = [System.IO.StreamReader]::new($fi.FullName)
-                try {
-                    while ($null -ne $reader.ReadLine()) { $eventCount++ }
-                } finally {
-                    $reader.Dispose()
-                }
+                $eventCount = [Shmuelie.Copilot.SessionStoreScanner]::CountLines($fi.FullName)
             }
         }
 
         $results.Add([PSCustomObject]@{
             PSTypeName = 'CopilotSession'
-            Id         = $dirName
-            Name       = $displayName
-            Summary    = $displayName
-            Cwd        = $sessionCwd
-            Branch     = $sessionBranch
-            Repository = $sessionRepository
-            CreatedAt  = $parsedCreatedAt
-            UpdatedAt  = $parsedUpdatedAt
+            Id         = $entry.Id
+            Name       = $entry.DisplayName
+            Summary    = $entry.DisplayName
+            Cwd        = $entry.Cwd
+            Branch     = $entry.Branch
+            Repository = $entry.Repository
+            CreatedAt  = $entry.CreatedAt
+            UpdatedAt  = $entry.UpdatedAt
             EventCount = $eventCount
             EventSize  = $eventSize
-            Path       = $dirPath
+            Path       = $entry.Path
         })
     }
 

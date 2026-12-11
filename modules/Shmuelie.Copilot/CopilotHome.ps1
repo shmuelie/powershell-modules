@@ -1,3 +1,9 @@
+function Initialize-CopilotSessionStoreScanner {
+    if (-not ('Shmuelie.Copilot.SessionStoreScanner' -as [type])) {
+        Add-Type -Path (Join-Path $PSScriptRoot 'Classes' 'SessionStoreScanner.cs') -ErrorAction Stop
+    }
+}
+
 function Get-CopilotHome {
     [CmdletBinding()]
     [OutputType([string])]
