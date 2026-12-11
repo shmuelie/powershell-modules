@@ -139,7 +139,7 @@ if ($Worker) {
             'Get-CopilotWorkspaceField' = '[string]$Field, [AllowEmptyString()][string]$Content, [string]$Path'
             'Get-CopilotWorkspaceFields' = '[AllowEmptyString()][string]$Content, [string[]]$Fields'
             'Split-CopilotWorkspaceLines' = '[AllowEmptyString()][string]$Content'
-            'Resolve-CopilotSessionIdentity' = '[string]$SessionPath, [string]$Cwd, [string]$Repository, [string]$Branch, $Scope'
+            'Resolve-CopilotSessionIdentity' = '[string]$SessionPath, [string]$Cwd, [string]$Repository, [string]$Branch, $Scope, [System.Collections.IDictionary]$OriginCache'
             'Get-CopilotLifecycleContext' = '[string]$SessionPath'
             'Get-CopilotRecordedOriginIdentity' = '[string]$Path'
             'Get-Content' = '[string]$Path, [string]$LiteralPath, [switch]$Raw'

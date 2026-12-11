@@ -372,7 +372,7 @@ Describe 'Merge-CopilotSession atomic failure handling' {
                     param(
                         [Parameter(ValueFromPipeline)]$InputObject,
                         [Parameter(Position = 0)][string]$Path,
-                        [string]$LiteralPath, [string]$Id,
+                        [string]$LiteralPath, [string]$Id, [switch]$SkipEventCount,
                         [string]$ItemType, [switch]$Force, [switch]$Recurse,
                         [switch]$Raw, [int]$TotalCount, [string]$Destination,
                         $Value, [string]$Encoding, [string]$Algorithm, [switch]$NoNewline,
@@ -2841,7 +2841,17 @@ Describe 'Copilot native host selection' -Tag 'NativeHostSelection' {
                         function script:Get-CopilotResumeCandidate { $script:PromptCandidates }
                         function script:Get-CopilotSession {
                             [CmdletBinding()]
-                            param([switch]$All, [string]$Id)
+                            param(
+                                [switch]$All,
+                                [string]$Id,
+                                [string]$Repository,
+                                [string]$Branch,
+                                [string]$Cwd,
+                                [string]$Summary,
+                                [datetimeoffset]$UpdatedBefore,
+                                [timespan]$OlderThan,
+                                [switch]$SkipEventCount
+                            )
                             if ($All) { return $script:PromptCandidates }
                             if ($Id) { return $script:PromptCandidates | Where-Object Id -CEQ $Id }
                             throw 'Unexpected session discovery.'
@@ -5138,6 +5148,27 @@ Describe 'Get-CopilotSession' {
         $specificSession.EventCount | Should -Be 0
         $specificSession.EventSize | Should -Be 0
     }
+
+    It 'skips reading events.jsonl when SkipEventCount is supplied while still populating EventSize' {
+        $sessionId = 'cccccccc-0000-0000-0000-000000000000'
+        $sessionPath = New-CopilotSessionState -SessionRoot $script:SessionRoot -Id $sessionId -Cwd $script:Workspace -Summary 'Locked events skipped'
+        $eventsPath = Join-Path $sessionPath 'events.jsonl'
+        Set-CopilotTestEvents -SessionPath $sessionPath -Lines @('{"type":"session.start"}', '{"type":"user.message"}')
+
+        $locked = [System.IO.FileStream]::new($eventsPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+        try {
+            $all = @(Get-CopilotSession -All -SkipEventCount -ErrorAction Stop)
+            $byId = Get-CopilotSession -Id $sessionId -SkipEventCount -ErrorAction Stop
+        } finally {
+            $locked.Dispose()
+        }
+
+        $all | Should -HaveCount 1
+        $all[0].EventCount | Should -Be 0
+        $all[0].EventSize | Should -BeGreaterThan 0
+        $byId.EventCount | Should -Be 0
+        $byId.EventSize | Should -Be $all[0].EventSize
+    }
 }
 
 Describe 'Get-CopilotSession rich filters' {
@@ -5436,6 +5467,29 @@ Describe 'Get-CopilotSession rich filters' {
         Should -Invoke -ModuleName Shmuelie.Copilot -CommandName Resume-CopilotSession -Times 1 -Exactly -ParameterFilter { $Id -eq 'old-remote' }
         Should -Invoke -ModuleName Shmuelie.Copilot -CommandName Invoke-CopilotSessionPicker -Times 0 -Exactly
         Should -Invoke -ModuleName Shmuelie.Copilot -CommandName Get-Date -Times 1 -Exactly
+    }
+
+    It 'applies metadata and age filters before identity recovery' {
+        $excludedPath = New-CopilotSessionState -SessionRoot $script:FilterSessionRoot -Id 'incomplete-excluded' -Cwd $script:FilterOtherWorkspace -Summary 'Ignored work' -UpdatedAt '2026-08-31T12:00:00Z'
+        [IO.File]::WriteAllText((Join-Path $excludedPath 'workspace.yaml'), "cwd: $($script:FilterOtherWorkspace)`nupdated_at: 2026-08-31T12:00:00Z`nsummary: Ignored work")
+        Set-CopilotTestEvents -SessionPath $excludedPath -Lines @('{"type":"session.start","data":{"context":{"repository":"owner/repo"}}}')
+
+        Mock -ModuleName Shmuelie.Copilot Get-CopilotSessionScope {
+            [pscustomobject]@{ Cwd = $script:FilterWorkspace; Repository = 'owner/repo'; Branch = 'feature/cleanup' }
+        }
+        Mock -ModuleName Shmuelie.Copilot Get-CopilotLifecycleContext { throw 'Filtered-out sessions must not scan lifecycle journals.' }
+        Mock -ModuleName Shmuelie.Copilot Get-CopilotRecordedOriginIdentity { throw 'Filtered-out sessions must not probe Git.' }
+
+        Push-Location -LiteralPath $script:FilterWorkspace
+        try {
+            $sessions = @(Get-CopilotSession -Summary 'Clean*' -UpdatedBefore '2026-08-02T00:00:00Z' -ErrorAction Stop)
+        } finally {
+            Pop-Location
+        }
+
+        @($sessions.Id | Sort-Object) | Should -Be @('old-local', 'old-remote')
+        Should -Invoke -ModuleName Shmuelie.Copilot Get-CopilotLifecycleContext -Times 0 -Exactly
+        Should -Invoke -ModuleName Shmuelie.Copilot Get-CopilotRecordedOriginIdentity -Times 0 -Exactly
     }
 }
 
@@ -5859,6 +5913,28 @@ Describe 'Select-CopilotSession' {
         $script:ResumeLocation | Should -BeNullOrEmpty
         $after | Should -Be $script:Workspace
         Should -Invoke -ModuleName Shmuelie.Copilot -CommandName Resume-CopilotSession -Times 0 -Exactly
+    }
+
+    It 'forwards filters and SkipEventCount to Get-CopilotSession when First is 1 or WhatIf is active' {
+        Mock -ModuleName Shmuelie.Copilot Resolve-CopilotSessionPath { $script:Workspace }
+        Push-Location $script:Workspace
+        try {
+            Select-CopilotSession -Repository 'shmuelie/powershell-modules' -First 1 -StayInDirectory
+            Select-CopilotSession -Id $script:RecentSessionId -WhatIf
+            Select-CopilotSession -Repository 'shmuelie/powershell-modules' -First 2 -SessionSelector { $args[0][0] } -StayInDirectory
+        } finally {
+            Pop-Location
+        }
+
+        Should -Invoke -ModuleName Shmuelie.Copilot -CommandName Get-CopilotSession -Times 1 -Exactly -ParameterFilter {
+            $All -and $Repository -eq 'shmuelie/powershell-modules' -and $SkipEventCount
+        }
+        Should -Invoke -ModuleName Shmuelie.Copilot -CommandName Get-CopilotSession -Times 1 -Exactly -ParameterFilter {
+            $All -and -not $Repository -and $SkipEventCount
+        }
+        Should -Invoke -ModuleName Shmuelie.Copilot -CommandName Get-CopilotSession -Times 1 -Exactly -ParameterFilter {
+            $All -and $Repository -eq 'shmuelie/powershell-modules' -and -not $SkipEventCount
+        }
     }
 }
 
@@ -7199,6 +7275,63 @@ Describe 'Copilot single-pass resume discovery' -Tag 'ResumeDiscoveryPerformance
             $plan.Args | Should -Not -Contain '--resume'
         }
         Should -Invoke -ModuleName Shmuelie.Copilot Get-CopilotResumeCandidate -Times 0 -Exactly
+    }
+
+    It 'caches recorded Git origin probes per unique path across sessions in one discovery run' {
+        [void][IO.Directory]::CreateDirectory($script:Resume369Old)
+        $sharedBadPath = Join-Path $script:Resume369Home 'shared-invalid-origin'
+        [void][IO.Directory]::CreateDirectory($sharedBadPath)
+        foreach ($id in 'cached-1', 'cached-2') {
+            $p = Add-Resume369Session $id @{ repository = $null; branch = 'feature/topic'; cwd = $script:Resume369Old }
+            Set-CopilotTestEvents -SessionPath $p -Lines @(
+                New-CopilotTestEventLine -Type session.start -Id start -Timestamp '2026-01-01T00:00:00Z' -Data @{
+                    context = @{ cwd = $script:Resume369Old; branch = 'feature/topic' }
+                }
+            )
+        }
+        foreach ($id in 'bad-1', 'bad-2') {
+            $p = Add-Resume369Session $id @{ repository = $null; branch = 'feature/topic'; cwd = $sharedBadPath }
+            Set-CopilotTestEvents -SessionPath $p -Lines @(
+                New-CopilotTestEventLine -Type session.start -Id start -Timestamp '2026-01-01T00:00:00Z' -Data @{
+                    context = @{ cwd = $sharedBadPath; branch = 'feature/topic' }
+                }
+            )
+        }
+
+        Mock -ModuleName Shmuelie.Copilot Get-CopilotRecordedOriginIdentity { 'acme/Project/widget' } -ParameterFilter {
+            $Path -eq $script:Resume369Old
+        }
+        Mock -ModuleName Shmuelie.Copilot Get-CopilotRecordedOriginIdentity {
+            throw [FormatException]::new('Recorded Git origin is not recognized.')
+        } -ParameterFilter {
+            $Path -eq $sharedBadPath
+        }
+
+        $result = & (Get-Module Shmuelie.Copilot) {
+            $errs = @()
+            $candidates = @(Get-CopilotResumeCandidate -ErrorAction Continue -ErrorVariable errs)
+            [pscustomobject]@{ Candidates = $candidates; Errors = @($errs) }
+        }
+        $actual = $result.Candidates
+        $errors = $result.Errors
+
+        @($actual.Id | Sort-Object) | Should -Be @('cached-1', 'cached-2')
+        $errors | Should -HaveCount 2
+        Should -Invoke -ModuleName Shmuelie.Copilot Get-CopilotRecordedOriginIdentity -Times 1 -Exactly -ParameterFilter { $Path -eq $script:Resume369Old }
+        Should -Invoke -ModuleName Shmuelie.Copilot Get-CopilotRecordedOriginIdentity -Times 1 -Exactly -ParameterFilter { $Path -eq $sharedBadPath }
+    }
+
+    It 'completes ResumeSession candidates in a single workspace scan without Get-CopilotWorkspaceField' {
+        Add-Resume369Session 'comp-1' @{ updated_at = '2026-01-01T00:00:00Z' } | Out-Null
+        Add-Resume369Session 'comp-2' @{ updated_at = '2026-01-02T00:00:00Z' } | Out-Null
+        Mock -ModuleName Shmuelie.Copilot Get-CopilotWorkspaceField { throw 'Repeated field scans are forbidden.' }
+
+        $completions = & (Get-Module Shmuelie.Copilot) {
+            Complete-CopilotResumeSession -WordToComplete 'comp-' -BoundParameters @{}
+        }
+
+        @($completions.CompletionText) | Should -Be @('comp-2', 'comp-1')
+        Should -Invoke -ModuleName Shmuelie.Copilot Get-CopilotWorkspaceField -Times 0 -Exactly
     }
 }
 

@@ -6,6 +6,21 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- `Get-CopilotSession` adds `-SkipEventCount` to skip reading `events.jsonl`
+  for `EventCount` while still populating `EventSize`.
+
+### Changed
+- Improve large-inventory performance across `Get-CopilotSession`,
+  `Select-CopilotSession`, `Complete-CopilotResumeSession`, ID tab completion,
+  and session maintenance by using single-pass `workspace.yaml` parsing, direct
+  directory enumeration, filtering before identity recovery, forwarding filters
+  (and `-SkipEventCount` for `-First 1` / `-WhatIf`) from
+  `Select-CopilotSession`, per-run recorded Git origin caching in
+  `Resolve-CopilotSessionIdentity`, batched event writes in
+  `Merge-CopilotSession`, and single-pass JSON retention in
+  `Repair-CopilotSessionEvents`.
+
 ## [0.7.5] - 2026-10-22
 
 ### Changed

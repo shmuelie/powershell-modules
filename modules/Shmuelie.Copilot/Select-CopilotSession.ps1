@@ -158,12 +158,28 @@ function Select-CopilotSession {
     )
 
     $filters = @{}
-    foreach ($filter in 'Id', 'Repository', 'Branch', 'Cwd', 'Summary', 'UpdatedBefore', 'OlderThan') {
+    foreach ($filter in 'Id', 'Repository', 'Branch', 'Cwd', 'Summary') {
         if ($PSBoundParameters.ContainsKey($filter)) {
             $filters[$filter] = $PSBoundParameters[$filter]
         }
     }
-    $sessions = @(Get-CopilotSession -All | Select-CopilotSessionMatch @filters | Sort-Object UpdatedAt -Descending)
+    $hasUpdatedBefore = $PSBoundParameters.ContainsKey('UpdatedBefore')
+    $hasOlderThan = $PSBoundParameters.ContainsKey('OlderThan')
+    if ($hasUpdatedBefore -or $hasOlderThan) {
+        $filters['UpdatedBefore'] = Get-CopilotSessionDateCutoff `
+            -UpdatedBefore $UpdatedBefore -HasUpdatedBefore $hasUpdatedBefore `
+            -OlderThan $OlderThan -HasOlderThan $hasOlderThan
+    }
+    $getSessionParams = @{ All = $true }
+    foreach ($filter in 'Repository', 'Branch', 'Cwd', 'Summary', 'UpdatedBefore') {
+        if ($filters.ContainsKey($filter)) {
+            $getSessionParams[$filter] = $filters[$filter]
+        }
+    }
+    if ($First -eq 1 -or $WhatIfPreference) {
+        $getSessionParams['SkipEventCount'] = $true
+    }
+    $sessions = @(Get-CopilotSession @getSessionParams | Select-CopilotSessionMatch @filters | Sort-Object UpdatedAt -Descending)
 
     if ($First) {
         $sessions = @($sessions | Select-Object -First $First)
