@@ -3825,8 +3825,8 @@ Describe 'Get-Branch machine-readable contract' {
         InModuleScope Shmuelie.Git -Parameters @{ Repo = (Join-Path $TestDrive 'repo [literal]') } {
             param($Repo)
             $subject = "  literal|subject`t'quote'`r`nnext $([char]0x96ea)  "
-            $data = (@('refs/heads/origin/main', '*', ('a' * 64), '', '', $subject) -join "`0") + "`0`n" +
-                (@('refs/remotes/origin/HEAD', ' ', ('b' * 40), '', 'refs/remotes/origin/main', '') -join "`0") + "`0`n"
+            $data = (@('refs/heads/origin/main', '*', ('a' * 64), '', '', '', $subject) -join "`0") + "`0`n" +
+                (@('refs/remotes/origin/HEAD', ' ', ('b' * 40), '', '', 'refs/remotes/origin/main', '') -join "`0") + "`0`n"
             Mock Invoke-Git {
                 [PSCustomObject]@{ StandardOutput = $data; RepositoryPath = $Repo }
             }
@@ -3855,7 +3855,7 @@ Describe 'Get-Branch machine-readable contract' {
             Should -Invoke Invoke-Git -Times 1 -Exactly -ParameterFilter {
                 $Path -ceq $Repo -and $AllowBare -and $Environment.GIT_NO_LAZY_FETCH -ceq '1' -and
                 $Arguments[0] -eq 'for-each-ref' -and $Arguments[1] -eq '--sort=refname' -and
-                $Arguments[2] -eq '--format=%(refname)%00%(HEAD)%00%(objectname)%00%(upstream)%00%(symref)%00%(subject)%00' -and
+                $Arguments[2] -eq '--format=%(refname)%00%(HEAD)%00%(objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(symref)%00%(subject)%00' -and
                 $Arguments[3] -eq '--' -and $Arguments[4] -eq 'refs/heads/' -and $Arguments[5] -eq 'refs/remotes/'
             }
         }
@@ -3879,9 +3879,9 @@ Describe 'Get-Branch machine-readable contract' {
 
     It 'rejects malformed output rather than silently returning branches' -ForEach @(
         @{ Data = 'not a record' }
-        @{ Data = ("refs/heads/main`0*`0bad-hash`0`0`0subject`0`n") }
-        @{ Data = ("refs/tags/main`0*`0" + ('a' * 40) + "`0`0`0subject`0`n") }
-        @{ Data = ("refs/heads/main`0*`0" + ('a' * 40) + "`0`0`0subject`0") }
+        @{ Data = ("refs/heads/main`0*`0bad-hash`0`0`0`0subject`0`n") }
+        @{ Data = ("refs/tags/main`0*`0" + ('a' * 40) + "`0`0`0`0subject`0`n") }
+        @{ Data = ("refs/heads/main`0*`0" + ('a' * 40) + "`0`0`0`0subject`0") }
     ) {
         InModuleScope Shmuelie.Git -Parameters @{ Data = $Data } {
             param($Data)
@@ -3894,37 +3894,37 @@ Describe 'Get-Branch machine-readable contract' {
     }
 
     It 'propagates <Stage> failures through the shared helper without partial results' -ForEach @(
-        @{ Stage = 'branch query' }
-        @{ Stage = 'upstream query' }
-        @{ Stage = 'count query' }
+        @{ Stage = 'branch query'; LocalOnly = $false }
+        @{ Stage = 'upstream query'; LocalOnly = $true }
     ) {
-        InModuleScope Shmuelie.Git -Parameters @{ Stage = $Stage; Repo = $TestDrive } {
-            param($Stage, $Repo)
+        InModuleScope Shmuelie.Git -Parameters @{ Stage = $Stage; LocalOnly = $LocalOnly; Repo = $TestDrive } {
+            param($Stage, $LocalOnly, $Repo)
             Mock Resolve-GitRepositoryPath { $Repo }
             Mock Invoke-GitProcess {
                 if (($Stage -eq 'branch query' -and $Arguments[3] -eq '--sort=refname') -or
-                    ($Stage -eq 'upstream query' -and $Arguments[3] -eq '--format=%(refname)%00%(objectname)') -or
-                    ($Stage -eq 'count query' -and $Arguments[2] -eq 'rev-list')) {
+                    ($Stage -eq 'upstream query' -and $Arguments[3] -eq '--format=%(refname)')) {
                     return [PSCustomObject]@{
                         ExitCode = 42; StandardOutput = ''; StandardError = 'deliberate failure'; Output = @()
                     }
                 }
                 $data = if ($Arguments[3] -eq '--sort=refname') {
                     # Include an untracked branch first to detect partial emission.
-                    "refs/heads/first`0 `0" + ('a' * 40) + "`0`0`0subject`0`n" +
-                    "refs/heads/main`0*`0" + ('a' * 40) + "`0refs/remotes/origin/main`0`0subject`0`n"
+                    "refs/heads/first`0 `0" + ('a' * 40) + "`0`0`0`0subject`0`n" +
+                    "refs/heads/main`0*`0" + ('a' * 40) + "`0refs/remotes/origin/main`0ahead 2, behind 3`0`0subject`0`n"
                 } else {
-                    "refs/remotes/origin/main`0" + ('b' * 40) + "`n"
+                    "refs/remotes/origin/main`n"
                 }
                 [PSCustomObject]@{ ExitCode = 0; StandardOutput = $data; StandardError = ''; Output = @() }
             }
 
-            Get-Branch -Path $Repo -ErrorAction SilentlyContinue -ErrorVariable failures | Should -BeNullOrEmpty
+            $params = @{ Path = $Repo }
+            if ($LocalOnly) { $params.Local = $true }
+            Get-Branch @params -ErrorAction SilentlyContinue -ErrorVariable failures | Should -BeNullOrEmpty
             $failures | Should -HaveCount 1
             $failures[0].FullyQualifiedErrorId | Should -Match '^GitCommandFailed'
             $failures[0].TargetObject.ExitCode | Should -Be 42
             $failures[0].TargetObject.RepositoryPath | Should -BeExactly $Repo
-            { Get-Branch -Path $Repo -ErrorAction Stop } | Should -Throw '*deliberate failure*'
+            { Get-Branch @params -ErrorAction Stop } | Should -Throw '*deliberate failure*'
         }
     }
 
@@ -3944,13 +3944,10 @@ Describe 'Get-Branch machine-readable contract' {
                 Mock Invoke-GitProcess {
                     [Environment]::GetEnvironmentVariable('GIT_NO_LAZY_FETCH', 'Process') | Should -BeExactly $ParentValue
                     $data = if ($Arguments[2] -eq 'rev-parse') {
-                        if ($Arguments[3] -eq '--is-inside-work-tree' -and $Bare) { "false`n" } else { "true`n" }
+                        if ($Bare) { "false`ntrue`n" } else { "true`nfalse`n" }
                     } elseif ($Arguments[2] -eq 'for-each-ref' -and $Arguments[3] -eq '--sort=refname') {
-                        "refs/heads/main`0*`0" + ('a' * 40) + "`0refs/remotes/origin/main`0`0subject`0`n"
-                    } elseif ($Arguments[2] -eq 'for-each-ref') {
-                        "refs/remotes/origin/main`0" + ('b' * 40) + "`n"
-                    } elseif ($Arguments[2] -eq 'rev-list') {
-                        "2`t3`n"
+                        "refs/heads/main`0*`0" + ('a' * 40) + "`0refs/remotes/origin/main`0ahead 2, behind 3`0`0subject`0`n" +
+                        "refs/remotes/origin/main`0 `0" + ('b' * 40) + "`0`0`0`0remote subject`0`n"
                     } else {
                         throw "Unexpected git command: $($Arguments[2])"
                     }
@@ -3959,14 +3956,13 @@ Describe 'Get-Branch machine-readable contract' {
 
                 $actual = @(Get-Branch -Path $Repo -ErrorAction Stop)
 
-                $actual | Should -HaveCount 1
+                $actual | Should -HaveCount 2
                 $actual[0].AheadBy | Should -Be 2
                 $actual[0].BehindBy | Should -Be 3
-                $discoveryCalls = if ($Bare) { 6 } else { 3 }
-                Should -Invoke Invoke-GitProcess -Times ($discoveryCalls + 3) -Exactly
-                Should -Invoke Invoke-GitProcess -Times $discoveryCalls -Exactly -ParameterFilter { $Arguments[2] -eq 'rev-parse' }
-                Should -Invoke Invoke-GitProcess -Times 2 -Exactly -ParameterFilter { $Arguments[2] -eq 'for-each-ref' }
-                Should -Invoke Invoke-GitProcess -Times 1 -Exactly -ParameterFilter { $Arguments[2] -eq 'rev-list' }
+                Should -Invoke Invoke-GitProcess -Times 2 -Exactly
+                Should -Invoke Invoke-GitProcess -Times 1 -Exactly -ParameterFilter { $Arguments[2] -eq 'rev-parse' }
+                Should -Invoke Invoke-GitProcess -Times 1 -Exactly -ParameterFilter { $Arguments[2] -eq 'for-each-ref' }
+                Should -Invoke Invoke-GitProcess -Times 0 -Exactly -ParameterFilter { $Arguments[2] -eq 'rev-list' }
                 Should -Invoke Invoke-GitProcess -Times 0 -Exactly -ParameterFilter {
                     -not $Environment -or $Environment.GIT_NO_LAZY_FETCH -cne '1'
                 }
@@ -3985,14 +3981,13 @@ Describe 'Get-Branch machine-readable contract' {
         InModuleScope Shmuelie.Git {
             Mock Invoke-Git {
                 $data = if ($Arguments[1] -eq '--sort=refname') {
-                    "refs/heads/main`0*`0" + ('a' * 40) + "`0refs/remotes/origin/Main`0`0subject`0`n"
+                    "refs/heads/main`0*`0" + ('a' * 40) + "`0refs/remotes/origin/Main`0ahead 1`0`0subject`0`n"
                 } else {
-                    "refs/remotes/origin/main`0" + ('b' * 40) + "`n" +
-                    "refs/remotes/origin/Main/child`0" + ('c' * 40) + "`n"
+                    "refs/remotes/origin/main`nrefs/remotes/origin/Main/child`n"
                 }
                 [PSCustomObject]@{ StandardOutput = $data; RepositoryPath = 'unused' }
             }
-            $actual = Get-Branch
+            $actual = Get-Branch -Local
             $actual.UpstreamGone | Should -BeTrue
             $actual.AheadBy | Should -BeNullOrEmpty
             $actual.BehindBy | Should -BeNullOrEmpty
@@ -5538,10 +5533,11 @@ Describe 'Get-GitStatusSummary porcelain counts' -Tag 'TrackedTypeChange' {
             }
             $global:LASTEXITCODE = 0
             switch ($args[2..($args.Count - 1)] -join ' ') {
-                'rev-parse --is-inside-work-tree' { 'true' }
+                'rev-parse --is-inside-work-tree --path-format=absolute --git-dir --git-common-dir --show-toplevel' {
+                    $gitDir = Join-Path $statusFixture '.git'
+                    @('true', $gitDir, $gitDir, $statusFixture)
+                }
                 'status --porcelain=v1 --branch' { '## main'; $Lines }
-                'rev-parse --show-toplevel' { $statusFixture }
-                'rev-parse --path-format=absolute --git-dir' { Join-Path $statusFixture '.git' }
                 'remote get-url origin' { $global:LASTEXITCODE = 2 }
                 'rev-list --walk-reflogs --count refs/stash' { $global:LASTEXITCODE = 128 }
                 default { throw "Unexpected Git status fixture call: $args" }
@@ -5599,6 +5595,35 @@ Describe 'Get-GitStatusSummary porcelain counts' -Tag 'TrackedTypeChange' {
         $summary.StatusString | Should -BeExactly $Text
         $plain = (Format-GitStatusSegment -Status $summary) -replace "$([char]0x1b)\[[0-9;]*m", ''
         $plain | Should -BeExactly $Text
+    }
+
+    It 'reads origin URL and empty stash directly from gitCommonDir without extra git spawns' {
+        $gitDir = Join-Path $statusFixture '.git'
+        [void][IO.Directory]::CreateDirectory($gitDir)
+        [IO.File]::WriteAllText((Join-Path $gitDir 'config'), "[core]`n`trepositoryformatversion = 0`n[remote `"origin`"]`n`turl = https://github.com/owner/fast-repo.git`n")
+        $Lines = @()
+
+        $summary = Get-GitStatusSummary -Path $statusFixture
+
+        $summary.RepoName | Should -BeExactly 'fast-repo'
+        $summary.StashCount | Should -Be 0
+        Should -Invoke -ModuleName Shmuelie.Git git -Times 2 -Exactly
+        Should -Invoke -ModuleName Shmuelie.Git git -Times 0 -Exactly -ParameterFilter { $args -contains 'remote' }
+        Should -Invoke -ModuleName Shmuelie.Git git -Times 0 -Exactly -ParameterFilter { $args -contains 'rev-list' }
+    }
+
+    It 'falls back to git remote get-url origin when config contains <Directive>' -ForEach @(
+        @{ Directive = 'url insteadOf'; Extra = "[url `"ssh://git@github.com/`"]`n`tinsteadOf = https://github.com/`n" }
+        @{ Directive = 'includeIf'; Extra = "[includeIf `"gitdir:C:/work/`"]`n`tpath = .gitconfig-work`n" }
+    ) {
+        $gitDir = Join-Path $statusFixture '.git'
+        [void][IO.Directory]::CreateDirectory($gitDir)
+        [IO.File]::WriteAllText((Join-Path $gitDir 'config'), "${Extra}[remote `"origin`"]`n`turl = https://github.com/owner/ignored.git`n")
+        $Lines = @()
+
+        $null = Get-GitStatusSummary -Path $statusFixture
+
+        Should -Invoke -ModuleName Shmuelie.Git git -Times 1 -Exactly -ParameterFilter { $args -contains 'remote' }
     }
 }
 

@@ -100,12 +100,12 @@ function Get-GitTag {
             if ($targetType -ceq 'tag') {
                 # Peel any remaining tag levels using the captured object ID,
                 # not a ref that may have moved since for-each-ref.
-                $peeled = Invoke-Git -Path $result.RepositoryPath -AllowBare -Environment $gitEnvironment -Arguments @(
+                $peeled = Invoke-Git -Path $result.RepositoryPath -AllowBare -SkipRepositoryValidation -Environment $gitEnvironment -Arguments @(
                     'rev-parse', '--verify', '--end-of-options', "$($values[2])^{}"
                 )
                 if ($null -eq $peeled) { continue }
                 $targetId = $peeled.StandardOutput.Trim()
-                $type = Invoke-Git -Path $result.RepositoryPath -AllowBare -Environment $gitEnvironment -Arguments @('cat-file', '-t', $targetId)
+                $type = Invoke-Git -Path $result.RepositoryPath -AllowBare -SkipRepositoryValidation -Environment $gitEnvironment -Arguments @('cat-file', '-t', $targetId)
                 if ($null -eq $type) { continue }
                 $targetType = $type.StandardOutput.Trim()
             }

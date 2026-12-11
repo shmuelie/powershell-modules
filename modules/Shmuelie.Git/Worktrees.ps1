@@ -34,15 +34,18 @@ function Resolve-GitRepositoryPath {
 
     if ($AllowNonRepository) { return $providerPath }
 
+    if ($AllowBare) {
+        $probe = Invoke-GitProcess -Arguments @('-C', $providerPath, 'rev-parse', '--is-inside-work-tree', '--is-bare-repository') -Environment $Environment
+        $probeLines = if ($probe.ExitCode -eq 0) { @($probe.StandardOutput -split '\r?\n' | Where-Object { $_ }) } else { @() }
+        if ($probeLines.Count -ge 2 -and ($probeLines[0] -ceq 'true' -or $probeLines[1] -ceq 'true')) {
+            return $providerPath
+        }
+        Write-Error "Path '$providerPath' is not inside a git working tree."
+        return
+    }
+
     $inside = Invoke-GitProcess -Arguments @('-C', $providerPath, 'rev-parse', '--is-inside-work-tree') -Environment $Environment
     if ($inside.ExitCode -ne 0 -or $inside.StandardOutput.Trim() -ne 'true') {
-        if ($AllowBare) {
-            $bare = Invoke-GitProcess -Arguments @('-C', $providerPath, 'rev-parse', '--is-bare-repository') -Environment $Environment
-            if ($bare.ExitCode -eq 0 -and $bare.StandardOutput.Trim() -eq 'true') {
-                return $providerPath
-            }
-        }
-
         Write-Error "Path '$providerPath' is not inside a git working tree."
         return
     }
@@ -83,10 +86,23 @@ function Get-Worktrees {
     )
 
     process {
-        $repoPath = Resolve-GitRepositoryPath -Path $Path -AllowBare
-        if (-not $repoPath) { return }
+        $candidate = if ($Path) { $Path } else { (Get-Location).ProviderPath }
+        $resolved = Resolve-Path -LiteralPath $candidate -ErrorAction Ignore | Select-Object -First 1
+        if (-not $resolved) {
+            Write-Error "Git repository path not found: '$candidate'."
+            return
+        }
+        $repoPath = $resolved.ProviderPath
+        if ($resolved.Provider.Name -ne 'FileSystem' -or -not [System.IO.Directory]::Exists($repoPath)) {
+            Write-Error "Git repository path must be a FileSystem directory: '$candidate'."
+            return
+        }
 
-        $lines = git -C $repoPath worktree list --porcelain
+        $lines = git -C $repoPath worktree list --porcelain 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            $null = Resolve-GitRepositoryPath -Path $repoPath -AllowBare
+            return
+        }
         $newEntry = {
             @{
                 PSTypeName     = 'Worktree'
@@ -112,15 +128,20 @@ function Get-Worktrees {
                 continue
             }
             if ($line.StartsWith('worktree ')) {
-                $rawPath = $line -replace '^worktree '
+                $rawPath = $line.Substring('worktree '.Length)
+                $nativePath = ConvertTo-NativeGitPath $rawPath
                 # git lists worktrees whose directory was deleted manually; keep the
                 # git-reported path when it no longer resolves rather than storing $null.
-                $resolved = Resolve-Path -LiteralPath $rawPath -ErrorAction SilentlyContinue
-                $entry['Path'] = if ($resolved) { $resolved.Path } else { $rawPath }
+                $entry['Path'] = if ([System.IO.Directory]::Exists($nativePath)) {
+                    [System.IO.Path]::GetFullPath($nativePath)
+                } else {
+                    $resolvedWorktree = Resolve-Path -LiteralPath $rawPath -ErrorAction SilentlyContinue
+                    if ($resolvedWorktree) { $resolvedWorktree.Path } else { $rawPath }
+                }
             } elseif ($line.StartsWith('HEAD ')) {
-                $entry['Commit'] = $line -replace '^HEAD '
+                $entry['Commit'] = $line.Substring('HEAD '.Length)
             } elseif ($line.StartsWith('branch refs/heads/')) {
-                $entry['Branch'] = $line -replace '^branch refs/heads/'
+                $entry['Branch'] = $line.Substring('branch refs/heads/'.Length)
             } elseif ($line -eq 'detached') {
                 $entry['Branch'] = '(detached)'
                 $entry['Detached'] = $true

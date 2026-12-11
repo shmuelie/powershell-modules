@@ -76,7 +76,7 @@ function Set-Branch {
         $arguments = @('switch', '--no-guess')
         $action = "Switch to branch '$Branch'"
         if ($Track) {
-            $remote = Invoke-Git -Path $repositoryPath -Arguments @(
+            $remote = Invoke-Git -Path $repositoryPath -SkipRepositoryValidation -Arguments @(
                 'show-ref', '--verify', '--quiet', '--', "refs/remotes/$Branch"
             )
             if ($null -eq $remote) { return }
@@ -94,7 +94,7 @@ function Set-Branch {
         if (-not $CreateNew) { $arguments += $Branch }
 
         if ($PSCmdlet.ShouldProcess($repositoryPath, $action)) {
-            $result = Invoke-Git -Path $repositoryPath -Arguments $arguments
+            $result = Invoke-Git -Path $repositoryPath -SkipRepositoryValidation -Arguments $arguments
             if ($null -ne $result) {
                 Reset-WorktreePredictionCache
                 Write-Verbose "Switched branch in '$repositoryPath'."

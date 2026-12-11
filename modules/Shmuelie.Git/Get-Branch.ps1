@@ -55,12 +55,14 @@ function Get-Branch {
     )
 
     process {
-        $gitEnvironment = @{ GIT_NO_LAZY_FETCH = '1' }
+        $gitEnvironment = @{ GIT_NO_LAZY_FETCH = '1'; LC_ALL = 'C'; LANG = 'C' }
+        $includeLocal = $Local -or -not $Remote
+        $includeRemote = $Remote -or -not $Local
         $refPrefixes = @(
-            if ($Local -or -not $Remote) { 'refs/heads/' }
-            if ($Remote -or -not $Local) { 'refs/remotes/' }
+            if ($includeLocal) { 'refs/heads/' }
+            if ($includeRemote) { 'refs/remotes/' }
         )
-        $format = '%(refname)%00%(HEAD)%00%(objectname)%00%(upstream)%00%(symref)%00%(subject)%00'
+        $format = '%(refname)%00%(HEAD)%00%(objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(symref)%00%(subject)%00'
         $refs = Invoke-Git -Path $Path -AllowBare -Environment $gitEnvironment -Arguments (
             @('for-each-ref', '--sort=refname', "--format=$format", '--') + $refPrefixes
         )
@@ -68,17 +70,18 @@ function Get-Branch {
 
         $repoPath = $refs.RepositoryPath
         $entries = [System.Collections.Generic.List[object]]::new()
-        # Each record has six NUL-terminated fields followed by git's newline.
+        $presentRefs = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        # Each record has seven NUL-terminated fields followed by git's newline.
         # Do not split records on newlines or trim user-controlled subjects.
         $fields = $refs.StandardOutput.Split([char]0)
-        if ($fields.Count % 6 -ne 1 -or $fields[-1] -notin @("`n", "`r`n")) {
+        if ($fields.Count % 7 -ne 1 -or $fields[-1] -notin @("`n", "`r`n")) {
             $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
                 [System.FormatException]::new("Invalid branch ref output from git in '$repoPath'."),
                 'InvalidGitBranchOutput', [System.Management.Automation.ErrorCategory]::InvalidData, $refs))
             return
         }
 
-        for ($index = 0; $index -lt $fields.Count - 1; $index += 6) {
+        for ($index = 0; $index -lt $fields.Count - 1; $index += 7) {
             $refName = if ($index -eq 0) { $fields[$index] } else { $fields[$index] -replace '\A\r?\n', '' }
             $isRemote = $refName.StartsWith('refs/remotes/', [System.StringComparison]::Ordinal)
             $prefix = if ($isRemote) { 'refs/remotes/' } else { 'refs/heads/' }
@@ -92,68 +95,85 @@ function Get-Branch {
                 return
             }
 
+            $null = $presentRefs.Add($refName)
+            $upstream = if ($fields[$index + 3]) { $fields[$index + 3] } else { $null }
+            $track = $fields[$index + 4]
+            $aheadBy = $null
+            $behindBy = $null
+            $upstreamGone = $false
+            if ($upstream) {
+                if ($track -ceq 'gone') {
+                    $upstreamGone = $true
+                } elseif ($track -ceq '') {
+                    $aheadBy = [long]0
+                    $behindBy = [long]0
+                } elseif ($track -cmatch '\A(?:ahead ([0-9]+))?(?:, )?(?:behind ([0-9]+))?\z' -and ($Matches[1] -or $Matches[2])) {
+                    $aheadBy = if ($Matches[1]) { [long]$Matches[1] } else { [long]0 }
+                    $behindBy = if ($Matches[2]) { [long]$Matches[2] } else { [long]0 }
+                } else {
+                    $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
+                        [System.FormatException]::new("Invalid tracking counts from git in '$repoPath'."),
+                        'InvalidGitBranchOutput', [System.Management.Automation.ErrorCategory]::InvalidData, $refs))
+                    return
+                }
+            }
+
             $entries.Add([PSCustomObject]@{
                 PSTypeName     = 'GitBranch'
                 Branch         = $refName.Substring($prefix.Length)
                 RefName        = $refName
                 Current        = $fields[$index + 1] -ceq '*'
                 Commit         = $fields[$index + 2]
-                Upstream       = if ($fields[$index + 3]) { $fields[$index + 3] } else { $null }
-                AheadBy        = $null
-                BehindBy       = $null
-                UpstreamGone   = $false
-                SymbolicTarget = if ($fields[$index + 4]) { $fields[$index + 4] } else { $null }
+                Upstream       = $upstream
+                AheadBy        = $aheadBy
+                BehindBy       = $behindBy
+                UpstreamGone   = $upstreamGone
+                SymbolicTarget = if ($fields[$index + 5]) { $fields[$index + 5] } else { $null }
                 IsRemote       = $isRemote
-                Subject        = $fields[$index + 5]
+                Subject        = $fields[$index + 6]
                 RepositoryPath = $repoPath
             })
         }
 
-        $upstreamRefs = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        # Verify exact, case-sensitive upstream existence (case-insensitive filesystems
+        # can otherwise resolve loose ref names differing only by case).
+        $unresolvedUpstreams = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
         foreach ($entry in $entries) {
-            if ($entry.Upstream) { $null = $upstreamRefs.Add($entry.Upstream) }
+            if (-not $entry.Upstream -or $entry.UpstreamGone) { continue }
+            if ($presentRefs.Contains($entry.Upstream)) { continue }
+            $coveredByInitialQuery =
+                ($includeLocal -and $entry.Upstream.StartsWith('refs/heads/', [System.StringComparison]::Ordinal)) -or
+                ($includeRemote -and $entry.Upstream.StartsWith('refs/remotes/', [System.StringComparison]::Ordinal))
+            if ($coveredByInitialQuery) {
+                $entry.UpstreamGone = $true
+                $entry.AheadBy = $null
+                $entry.BehindBy = $null
+            } else {
+                $null = $unresolvedUpstreams.Add($entry.Upstream)
+            }
         }
-        if ($upstreamRefs.Count -gt 0) {
-            $upstreams = Invoke-Git -Path $repoPath -AllowBare -Environment $gitEnvironment -Arguments (
-                @('for-each-ref', '--format=%(refname)%00%(objectname)', '--') + @($upstreamRefs)
+
+        if ($unresolvedUpstreams.Count -gt 0) {
+            $upstreams = Invoke-Git -Path $repoPath -AllowBare -SkipRepositoryValidation -Environment $gitEnvironment -Arguments (
+                @('for-each-ref', '--format=%(refname)', '--') + @($unresolvedUpstreams)
             )
             if (-not $upstreams) { return }
 
-            $upstreamCommits = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+            $verifiedUpstreams = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
             foreach ($line in ($upstreams.StandardOutput -split '\r?\n')) {
                 if (-not $line) { continue }
-                $parts = $line.Split([char]0)
-                if ($parts.Count -ne 2 -or $parts[1] -cnotmatch '\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z') {
-                    $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
-                        [System.FormatException]::new("Invalid upstream ref output from git in '$repoPath'."),
-                        'InvalidGitBranchOutput', [System.Management.Automation.ErrorCategory]::InvalidData, $upstreams))
-                    return
+                if ($unresolvedUpstreams.Contains($line)) {
+                    $null = $verifiedUpstreams.Add($line)
                 }
-                # for-each-ref patterns also match descendants; require an exact,
-                # case-sensitive ref match before treating an upstream as present.
-                if ($upstreamRefs.Contains($parts[0])) { $upstreamCommits[$parts[0]] = $parts[1] }
             }
 
             foreach ($entry in $entries) {
-                if (-not $entry.Upstream) { continue }
-                if (-not $upstreamCommits.ContainsKey($entry.Upstream)) {
+                if (-not $entry.Upstream -or $entry.UpstreamGone) { continue }
+                if ($unresolvedUpstreams.Contains($entry.Upstream) -and -not $verifiedUpstreams.Contains($entry.Upstream)) {
                     $entry.UpstreamGone = $true
-                    continue
+                    $entry.AheadBy = $null
+                    $entry.BehindBy = $null
                 }
-
-                $counts = Invoke-Git -Path $repoPath -AllowBare -Environment $gitEnvironment -Arguments @(
-                    'rev-list', '--left-right', '--count',
-                    "$($entry.Commit)...$($upstreamCommits[$entry.Upstream])", '--'
-                )
-                if (-not $counts) { return }
-                if ($counts.StandardOutput -cnotmatch '\A([0-9]+)\t([0-9]+)\r?\n?\z') {
-                    $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
-                        [System.FormatException]::new("Invalid tracking counts from git in '$repoPath'."),
-                        'InvalidGitBranchOutput', [System.Management.Automation.ErrorCategory]::InvalidData, $counts))
-                    return
-                }
-                $entry.AheadBy = [long]$Matches[1]
-                $entry.BehindBy = [long]$Matches[2]
             }
         }
 
