@@ -19,23 +19,41 @@ Register-ArgumentCompleter -CommandName Add-Worktree -ParameterName BranchName -
     Get-WorktreeBranchCompletion -WordToComplete $wordToComplete -CommandAst $commandAst -BoundParameters $fakeBoundParameters -AvailableBranch
 }
 
+function Reset-WorktreePredictionCache {
+    $predictorType = 'WorktreePredictor.WorktreeCommandPredictor' -as [type]
+    if ($null -ne $predictorType -and $null -ne $predictorType.GetMethod('InvalidateCache', [Type]::EmptyTypes)) {
+        $predictorType::InvalidateCache()
+    }
+}
+
 function Update-WorktreePrediction {
     <#
     .SYNOPSIS
         Refresh the bundled PSReadLine worktree predictor for the current directory.
+    .PARAMETER Force
+        Invalidate the cached branch predictions so the current directory is refreshed immediately.
     .EXAMPLE
         Update-WorktreePrediction
     #>
     [CmdletBinding()]
-    param()
+    param(
+        [switch]$Force
+    )
 
-    if ($null -ne ('WorktreePredictor.WorktreeCommandPredictor' -as [type])) {
-        [WorktreePredictor.WorktreeCommandPredictor]::UpdateWorkingDirectory((Get-Location).Path)
+    $predictorType = 'WorktreePredictor.WorktreeCommandPredictor' -as [type]
+    if ($null -ne $predictorType) {
+        if ($Force) {
+            Reset-WorktreePredictionCache
+        }
+        $location = Get-Location
+        if ($location.Provider.Name -eq 'FileSystem') {
+            $predictorType::UpdateWorkingDirectory($location.ProviderPath)
+        }
     }
 }
 
 $script:predictorModule = $null
-$script:predictorJob = $null
+$script:locationChangedHandler = $null
 $predictorPath = Join-Path $PSScriptRoot 'bin' 'WorktreePredictor.dll'
 if (Test-Path $predictorPath) {
     $predictorRegistered = (Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'Worktree'
@@ -46,22 +64,28 @@ if (Test-Path $predictorPath) {
 
 if ($null -ne ('WorktreePredictor.WorktreeCommandPredictor' -as [type])) {
     Update-WorktreePrediction
-    $script:predictorJob = Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -Action {
-        [WorktreePredictor.WorktreeCommandPredictor]::UpdateWorkingDirectory((Get-Location).Path)
+    $script:locationChangedHandler = [EventHandler[System.Management.Automation.LocationChangedEventArgs]] {
+        param($sender, $eventArgs)
+        if ($null -ne $eventArgs.NewPath -and $eventArgs.NewPath.Provider.Name -eq 'FileSystem') {
+            $predictorType = 'WorktreePredictor.WorktreeCommandPredictor' -as [type]
+            if ($null -ne $predictorType) {
+                $predictorType::UpdateWorkingDirectory($eventArgs.NewPath.ProviderPath)
+            }
+        }
     }
+    $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = [Delegate]::Combine(
+        $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction,
+        $script:locationChangedHandler
+    )
 }
 
 $ExecutionContext.SessionState.Module.OnRemove = {
-    if ($script:predictorJob) {
-        # Register-EngineEvent returns an action job, not a subscription. Match
-        # the actual association; job and subscription IDs use separate counters.
-        foreach ($subscriber in Get-EventSubscriber -Force) {
-            if ([object]::ReferenceEquals($subscriber.Action, $script:predictorJob)) {
-                Unregister-Event -SubscriptionId $subscriber.SubscriptionId -ErrorAction Ignore
-            }
-        }
-        Remove-Job -Job $script:predictorJob -Force -ErrorAction Ignore
-        $script:predictorJob = $null
+    if ($script:locationChangedHandler) {
+        $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = [Delegate]::Remove(
+            $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction,
+            $script:locationChangedHandler
+        )
+        $script:locationChangedHandler = $null
     }
     if ($script:predictorModule) {
         Remove-Module $script:predictorModule -Force -ErrorAction Ignore

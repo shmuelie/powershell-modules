@@ -453,6 +453,7 @@ function Add-Worktree {
                 -RepositoryPath $repoPath `
                 -Arguments @('worktree', 'add', $resolvedWorktreePath, $BranchName) `
                 -FailureContext "branch '$BranchName' at '$resolvedWorktreePath'"
+            if ($created) { Reset-WorktreePredictionCache }
             $changeLocation = -not $NoSetLocation -and
                 (-not $PSBoundParameters.ContainsKey('SetLocation') -or $SetLocation)
             if ($created -and $changeLocation) {
@@ -595,6 +596,7 @@ function New-Worktree {
                 -RepositoryPath $repoPath `
                 -Arguments @('worktree', 'add', '-b', $branchName, $resolvedWorktreePath) `
                 -FailureContext "new branch '$branchName' at '$resolvedWorktreePath'"
+            if ($created) { Reset-WorktreePredictionCache }
             $changeLocation = -not $NoSetLocation -and
                 (-not $PSBoundParameters.ContainsKey('SetLocation') -or $SetLocation)
             if ($created -and $changeLocation) {
@@ -793,6 +795,7 @@ function Remove-Worktree {
             $removeArgs += $worktreePath
             git -C $target.RepositoryPath @removeArgs
             $worktreeRemoved = $LASTEXITCODE -eq 0
+            if ($worktreeRemoved) { Reset-WorktreePredictionCache }
             if ($RemoveBranch -and -not $hasBranch) {
                 Write-Warning 'The target worktree is detached; no branch was removed.'
             } elseif ($deleteBranch -and $hasBranch -and -not $worktreeRemoved) {
@@ -804,6 +807,7 @@ function Remove-Worktree {
         if ($deleteBranch -and $hasBranch -and ($worktreeRemoved -or $WhatIfPreference)) {
             if ($PSCmdlet.ShouldProcess($target.Branch, 'Delete local branch (allow unmerged)')) {
                 git -C $target.RepositoryPath branch -D -- $target.Branch
+                if ($LASTEXITCODE -eq 0) { Reset-WorktreePredictionCache }
             }
         }
     }
@@ -902,6 +906,7 @@ function Move-Worktree {
                 return
             }
 
+            Reset-WorktreePredictionCache
             if ($SetLocation) {
                 Set-Location -LiteralPath $newPath
             }
