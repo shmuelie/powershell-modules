@@ -8263,6 +8263,15 @@ Describe 'Git tab completion literal insertion' -Tag 'GitTabCompletion' {
                 'branch --format=%(refname:short)' { $completionData.Branches }
                 'branch -r --format=%(refname:short)' { $completionData.RemoteBranches }
                 'tag -l' { $completionData.Tags }
+                'for-each-ref --format=%(refname) refs/heads/ refs/tags/' {
+                    @($completionData.Branches | ForEach-Object { "refs/heads/$_" }) +
+                    @($completionData.Tags | ForEach-Object { "refs/tags/$_" })
+                }
+                'for-each-ref --format=%(refname) refs/heads/ refs/remotes/ refs/tags/' {
+                    @($completionData.Branches | ForEach-Object { "refs/heads/$_" }) +
+                    @($completionData.RemoteBranches | ForEach-Object { "refs/remotes/$_" }) +
+                    @($completionData.Tags | ForEach-Object { "refs/tags/$_" })
+                }
                 'remote' { $completionData.Remotes }
                 'stash list --format=%gd' { $completionData.Stashes }
                 '--list-cmds=main' { $completionData.Commands }
@@ -8346,7 +8355,7 @@ Describe 'Git tab completion literal insertion' -Tag 'GitTabCompletion' {
     ) {
         $completionData.Branches = @($Value)
         Assert-LiteralGitCompletion -Line 'git show literal/' -Value $Value
-        Should -Invoke -ModuleName Shmuelie.Git git -Times 2 -Exactly
+        Should -Invoke -ModuleName Shmuelie.Git git -Times 1 -Exactly
     }
 
     It 'quotes refs from <Line>' -ForEach @(
