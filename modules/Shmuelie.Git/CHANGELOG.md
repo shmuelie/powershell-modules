@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-11
+
 ### Changed
 - Reduce redundant `git` subprocess spawns in core `Shmuelie.Git` read and
   branch/stash commands:
