@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-11
+
 ### Added
 - `Get-CopilotSession` adds `-SkipEventCount` to skip reading `events.jsonl`
   for `EventCount` while still populating `EventSize`.
