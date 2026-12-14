@@ -7,6 +7,9 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `EdgeLocalStateFlags` DSC resource to declaratively manage
+  `browser.enabled_labs_experiments` in Microsoft Edge's `Local State` JSON file
+  while preserving unrelated keys and writing UTF-8 without BOM. (Fixes #416.)
 - `ClaudeMcpServers` DSC resource to synchronize MCP server definitions from a
   shared JSON file (`.servers` map) into Claude Code user scope via `claude mcp`,
   with normalized JSON drift detection against `~/.claude.json` and optional

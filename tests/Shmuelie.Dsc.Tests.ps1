@@ -35,7 +35,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers', 'EdgeLocalStateFlags') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -2397,6 +2397,112 @@ Describe 'ClaudeMcpServers' -Tag 'DscClaudeMcpServers' {
                     { $resource.Set() } | Should -Throw $ExpectedError
                 }
             }
+        }
+    }
+}
+
+Describe 'EdgeLocalStateFlags' -Tag 'DscEdgeLocalStateFlags' {
+    BeforeEach {
+        $script:edgeFixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = [System.IO.Directory]::CreateDirectory($script:edgeFixture)
+        $script:edgeFlagsFile = Join-Path $script:edgeFixture 'edge-flags.json'
+        $script:edgeLocalState = [System.IO.Path]::Combine($script:edgeFixture, 'User Data', 'Local State')
+    }
+
+    It 'returns false from Test()/Get() when FlagsFile or Local State is missing and throws from Set() when FlagsFile is absent' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ LocalState = $script:edgeLocalState; FlagsFile = $script:edgeFlagsFile } {
+            param($LocalState, $FlagsFile)
+            $resource = [EdgeLocalStateFlags]@{ LocalStatePath = $LocalState; FlagsFile = $FlagsFile }
+            $resource.Test() | Should -BeFalse
+            $state = $resource.Get()
+            $state.LocalStatePath | Should -Be $LocalState
+            $state.FlagsFile | Should -Be $FlagsFile
+            $state.InSync | Should -BeFalse
+            { $resource.Set() } | Should -Throw '*does not exist*'
+
+            [System.IO.File]::WriteAllText($FlagsFile, '["flag-a@1"]')
+            $resource.Test() | Should -BeFalse
+            $resource.Get().InSync | Should -BeFalse
+        }
+    }
+
+    It 'creates missing parent directories and Local State as UTF-8 without BOM' {
+        [System.IO.File]::WriteAllText($script:edgeFlagsFile, '["flag-b@1", "flag-a@2"]')
+        InModuleScope Shmuelie.Dsc -Parameters @{ LocalState = $script:edgeLocalState; FlagsFile = $script:edgeFlagsFile } {
+            param($LocalState, $FlagsFile)
+            $resource = [EdgeLocalStateFlags]@{ LocalStatePath = $LocalState; FlagsFile = $FlagsFile }
+            $resource.Set()
+
+            Test-Path -LiteralPath $LocalState -PathType Leaf | Should -BeTrue
+            $rawBytes = [System.IO.File]::ReadAllBytes($LocalState)
+            ($rawBytes.Length -ge 3 -and $rawBytes[0] -eq 0xEF -and $rawBytes[1] -eq 0xBB -and $rawBytes[2] -eq 0xBF) | Should -BeFalse
+
+            $doc = [System.Text.Json.Nodes.JsonNode]::Parse((Get-Content -LiteralPath $LocalState -Raw))
+            $doc['browser']['enabled_labs_experiments'].Count | Should -Be 2
+            $resource.Test() | Should -BeTrue
+            $resource.Get().InSync | Should -BeTrue
+        }
+    }
+
+    It 'matches flags regardless of array order and compares case-sensitively' {
+        [System.IO.File]::WriteAllText($script:edgeFlagsFile, '["flag-b@1", "flag-a@2"]')
+        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($script:edgeLocalState))
+        [System.IO.File]::WriteAllText($script:edgeLocalState, '{"browser":{"enabled_labs_experiments":["flag-a@2","flag-b@1"]}}')
+        InModuleScope Shmuelie.Dsc -Parameters @{ LocalState = $script:edgeLocalState; FlagsFile = $script:edgeFlagsFile } {
+            param($LocalState, $FlagsFile)
+            $resource = [EdgeLocalStateFlags]@{ LocalStatePath = $LocalState; FlagsFile = $FlagsFile }
+            $resource.Test() | Should -BeTrue
+
+            # Case difference must report drift.
+            [System.IO.File]::WriteAllText($LocalState, '{"browser":{"enabled_labs_experiments":["Flag-a@2","flag-b@1"]}}')
+            $resource.Test() | Should -BeFalse
+        }
+    }
+
+    It 'updates drifted flags while preserving unrelated Local State and browser keys' {
+        [System.IO.File]::WriteAllText($script:edgeFlagsFile, '["edge-vertical-tabs@1", "ms-sidebar@2"]')
+        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($script:edgeLocalState))
+        [System.IO.File]::WriteAllText($script:edgeLocalState, @'
+{
+  "profile": { "info_cache": { "Default": { "name": "Profile 1" } } },
+  "browser": {
+    "last_redirect_origin": "https://example.invalid",
+    "enabled_labs_experiments": ["old-flag@1"]
+  },
+  "os_crypt": { "encrypted_key": "opaque" }
+}
+'@)
+        InModuleScope Shmuelie.Dsc -Parameters @{ LocalState = $script:edgeLocalState; FlagsFile = $script:edgeFlagsFile } {
+            param($LocalState, $FlagsFile)
+            $resource = [EdgeLocalStateFlags]@{ LocalStatePath = $LocalState; FlagsFile = $FlagsFile }
+            $resource.Test() | Should -BeFalse
+            $resource.Set()
+
+            $doc = [System.Text.Json.Nodes.JsonNode]::Parse((Get-Content -LiteralPath $LocalState -Raw))
+            $doc['profile']['info_cache']['Default']['name'].GetValue[string]() | Should -Be 'Profile 1'
+            $doc['os_crypt']['encrypted_key'].GetValue[string]() | Should -Be 'opaque'
+            $doc['browser']['last_redirect_origin'].GetValue[string]() | Should -Be 'https://example.invalid'
+            $doc['browser']['enabled_labs_experiments'].Count | Should -Be 2
+            $resource.Test() | Should -BeTrue
+            $resource.Get().InSync | Should -BeTrue
+        }
+    }
+
+    It 'adds missing browser object to an existing Local State file without clobbering existing keys' {
+        [System.IO.File]::WriteAllText($script:edgeFlagsFile, '["single-flag@1"]')
+        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($script:edgeLocalState))
+        [System.IO.File]::WriteAllText($script:edgeLocalState, '{"user_experience_metrics":{"client_id":"123"}}')
+        InModuleScope Shmuelie.Dsc -Parameters @{ LocalState = $script:edgeLocalState; FlagsFile = $script:edgeFlagsFile } {
+            param($LocalState, $FlagsFile)
+            $resource = [EdgeLocalStateFlags]@{ LocalStatePath = $LocalState; FlagsFile = $FlagsFile }
+            $resource.Test() | Should -BeFalse
+            $resource.Set()
+
+            $doc = [System.Text.Json.Nodes.JsonNode]::Parse((Get-Content -LiteralPath $LocalState -Raw))
+            $doc['user_experience_metrics']['client_id'].GetValue[string]() | Should -Be '123'
+            $doc['browser']['enabled_labs_experiments'].Count | Should -Be 1
+            $doc['browser']['enabled_labs_experiments'][0].GetValue[string]() | Should -Be 'single-flag@1'
+            $resource.Test() | Should -BeTrue
         }
     }
 }
