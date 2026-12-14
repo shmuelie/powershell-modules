@@ -6,6 +6,12 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- `VsCodeUserProfile` DSC resource to manage named Visual Studio Code user data
+  profiles in `globalStorage/storage.json`, create profile `globalStorage` and
+  `snippets` directories, and symlink `settings.json`, `keybindings.json`, and
+  `extensions.json` from a source directory. (Fixes #414.)
+
 ## [0.2.1] - 2026-12-09
 
 ### Fixed

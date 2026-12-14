@@ -679,6 +679,18 @@ function Set-DscRegistryStringValue {
         Set-ItemProperty -LiteralPath $KeyPath -Name $ValueName -Value $Value -Type String -ErrorAction Stop
 }
 
+function Get-DscSymbolicLinkItem {
+    # Thin wrapper around Get-Item for symlink inspection so resources managing
+    # multiple symlinks can be unit-tested without shadowing directory reads.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path
+    )
+
+    Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue
+}
+
 function New-DscSymbolicLink {
     # Wraps New-Item's symbolic-link creation. The -Target parameter is a dynamic
     # provider parameter, so isolating it here keeps the SymbolicLink resource
@@ -693,6 +705,161 @@ function New-DscSymbolicLink {
     )
 
     New-Item -ItemType SymbolicLink -Path $Path -Target $Target -Force -ErrorAction Stop | Out-Null
+}
+
+function Write-DscUtf8NoBomFile {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Content
+    )
+
+    $parent = [System.IO.Path]::GetDirectoryName($Path)
+    if ($parent -and -not (Test-Path -LiteralPath $parent -PathType Container -ErrorAction Stop)) {
+        $null = [System.IO.Directory]::CreateDirectory($parent)
+    }
+    [System.IO.File]::WriteAllText($Path, $Content, [System.Text.UTF8Encoding]::new($false))
+}
+
+function Resolve-DscVsCodeUserDataDir {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [AllowEmptyString()]
+        [string]$UserDataDir = ''
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($UserDataDir)) {
+        return (Resolve-DscFileSystemPath -Path $UserDataDir -Name 'UserDataDir')
+    }
+    if ($IsWindows) {
+        $appData = $env:APPDATA
+        if ([string]::IsNullOrWhiteSpace($appData)) {
+            $appData = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::ApplicationData)
+        }
+        return [System.IO.Path]::Combine($appData, 'Code', 'User')
+    }
+    if ($IsMacOS) {
+        return [System.IO.Path]::Combine($HOME, 'Library', 'Application Support', 'Code', 'User')
+    }
+    $xdgConfig = [System.Environment]::GetEnvironmentVariable('XDG_CONFIG_HOME')
+    $configRoot = if (-not [string]::IsNullOrWhiteSpace($xdgConfig)) { $xdgConfig } else { Join-Path $HOME '.config' }
+    return [System.IO.Path]::Combine($configRoot, 'Code', 'User')
+}
+
+function Test-DscVsCodeProfileLocation {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [AllowNull()]
+        [AllowEmptyString()]
+        [string]$Location
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Location)) { return $false }
+    if ($Location -eq '.' -or $Location -eq '..') { return $false }
+    if ($Location.IndexOfAny([char[]]'\/') -ge 0) { return $false }
+    $invalidChars = [System.IO.Path]::GetInvalidFileNameChars()
+    if ($Location.IndexOfAny($invalidChars) -ge 0) { return $false }
+    return $true
+}
+
+function New-DscVsCodeProfileLocation {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name,
+
+        [AllowEmptyCollection()]
+        [string[]]$ExistingLocations = @()
+    )
+
+    $existing = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($loc in $ExistingLocations) {
+        if (-not [string]::IsNullOrWhiteSpace($loc)) {
+            $null = $existing.Add($loc)
+        }
+    }
+
+    $attempt = 0
+    while ($true) {
+        $seed = if ($attempt -eq 0) { $Name } else { "$Name#$attempt" }
+        $bytes = [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($seed))
+        $candidate = ([System.Convert]::ToHexString($bytes)).Substring(0, 8).ToLowerInvariant()
+        if (-not $existing.Contains($candidate)) {
+            return $candidate
+        }
+        $attempt++
+    }
+}
+
+function Get-DscVsCodeStorageDocument {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$StoragePath
+    )
+
+    if (-not (Test-Path -LiteralPath $StoragePath -PathType Leaf -ErrorAction Stop)) {
+        return $null
+    }
+    $raw = Get-Content -LiteralPath $StoragePath -Raw -ErrorAction Stop
+    if ([string]::IsNullOrWhiteSpace($raw)) {
+        throw [System.FormatException]::new("VS Code storage file '$StoragePath' is empty.")
+    }
+    try {
+        $node = [System.Text.Json.Nodes.JsonNode]::Parse($raw)
+    } catch {
+        throw [System.FormatException]::new("VS Code storage file '$StoragePath' contains invalid JSON: $($_.Exception.Message)", $_.Exception)
+    }
+    if ($node -isnot [System.Text.Json.Nodes.JsonObject]) {
+        throw [System.FormatException]::new("VS Code storage file '$StoragePath' must contain a JSON object.")
+    }
+    $PSCmdlet.WriteObject(([System.Text.Json.Nodes.JsonObject]$node), $false)
+}
+
+function Find-DscVsCodeProfileEntry {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$StoragePath,
+
+        [Parameter(Mandatory)]
+        [string]$Name
+    )
+
+    $doc = Get-DscVsCodeStorageDocument -StoragePath $StoragePath
+    if ($null -eq $doc) {
+        return $null
+    }
+    $profilesNode = $doc['userDataProfiles']
+    if ($null -eq $profilesNode) {
+        return $null
+    }
+    if ($profilesNode -isnot [System.Text.Json.Nodes.JsonArray]) {
+        throw [System.FormatException]::new("Property 'userDataProfiles' in '$StoragePath' must be a JSON array.")
+    }
+    foreach ($entry in $profilesNode) {
+        if ($entry -isnot [System.Text.Json.Nodes.JsonObject]) { continue }
+        $nameNode = $entry['name']
+        $locNode = $entry['location']
+        if ($nameNode -isnot [System.Text.Json.Nodes.JsonValue] -or $locNode -isnot [System.Text.Json.Nodes.JsonValue]) { continue }
+        $entryName = $null
+        $entryLocation = $null
+        if (-not $nameNode.TryGetValue[string]([ref]$entryName) -or -not $locNode.TryGetValue[string]([ref]$entryLocation)) { continue }
+        if ([string]::Equals($entryName, $Name, [System.StringComparison]::Ordinal)) {
+            return [pscustomobject]@{
+                Name     = $entryName
+                Location = $entryLocation
+            }
+        }
+    }
+    return $null
 }
 
 function Test-DscSymbolicLinkTarget {
@@ -2142,5 +2309,247 @@ class RegistryJsonString {
         Assert-DscRegistryArguments -KeyPath $this.KeyPath -ValueName $this.ValueName
         $expected = ConvertTo-DscCompressedJson -Path $this.JsonFile
         Set-DscRegistryStringValue -KeyPath $this.KeyPath -ValueName $this.ValueName -Value $expected
+    }
+}
+
+<#
+.SYNOPSIS
+    Manages a named Visual Studio Code user data profile and its config symlinks.
+
+.DESCRIPTION
+    Class-based DSC v3 resource that ensures a named VS Code profile entry
+    exists in <UserDataDir>/globalStorage/storage.json under userDataProfiles,
+    creates the profile's globalStorage and snippets subdirectories, and links
+    settings.json, keybindings.json, and extensions.json inside
+    <UserDataDir>/profiles/<location>/ to the corresponding files in SourceDir.
+
+    Preserves unrelated properties and existing profiles in storage.json.
+    On Windows, creating symbolic links requires Developer Mode or an elevated
+    session.
+
+.PROPERTY Name
+    The display name of the VS Code user data profile. This is the key property.
+
+.PROPERTY SourceDir
+    Directory containing settings.json, keybindings.json, and extensions.json
+    to link into the profile directory.
+
+.PROPERTY UserDataDir
+    Optional override for the VS Code User data directory. Defaults to the
+    platform's standard VS Code User directory when omitted.
+
+.PROPERTY Location
+    Optional profile folder name under <UserDataDir>/profiles/. When omitted,
+    reuses the existing profile entry's location or generates a deterministic
+    8-character hex identifier.
+
+.PROPERTY Configured
+    Read-only. Reports whether the profile entry, subdirectories, and all
+    expected configuration symlinks are currently in sync.
+
+.EXAMPLE
+    - name: Configure Work VS Code profile
+      type: Shmuelie.Dsc/VsCodeUserProfile
+      properties:
+        Name: Work
+        SourceDir: C:\dotfiles\vscode\work
+#>
+[DscResource()]
+class VsCodeUserProfile {
+    [DscProperty(Key)]
+    [string] $Name
+
+    [DscProperty(Mandatory)]
+    [string] $SourceDir
+
+    [DscProperty()]
+    [string] $UserDataDir = ''
+
+    [DscProperty()]
+    [string] $Location = ''
+
+    [DscProperty(NotConfigurable)]
+    [bool] $Configured
+
+    hidden static [string[]] $ProfileFiles = @('settings.json', 'keybindings.json', 'extensions.json')
+
+    hidden [void] ValidateArguments() {
+        if ([string]::IsNullOrWhiteSpace($this.Name)) {
+            throw [System.ArgumentException]::new('Profile Name must not be empty.', 'Name')
+        }
+        $null = Resolve-DscFileSystemPath -Path $this.SourceDir -Name 'SourceDir'
+        if (-not [string]::IsNullOrWhiteSpace($this.Location) -and -not (Test-DscVsCodeProfileLocation -Location $this.Location)) {
+            throw [System.ArgumentException]::new("Location '$($this.Location)' must be a valid single directory name.", 'Location')
+        }
+    }
+
+    [VsCodeUserProfile] Get() {
+        $this.ValidateArguments()
+        $resolvedUserData = Resolve-DscVsCodeUserDataDir -UserDataDir $this.UserDataDir
+        $storagePath = [System.IO.Path]::Combine($resolvedUserData, 'globalStorage', 'storage.json')
+        $entry = Find-DscVsCodeProfileEntry -StoragePath $storagePath -Name $this.Name
+        $actualLocation = if ($null -ne $entry) { $entry.Location } else { $this.Location }
+        return [VsCodeUserProfile]@{
+            Name        = $this.Name
+            SourceDir   = $this.SourceDir
+            UserDataDir = $this.UserDataDir
+            Location    = $actualLocation
+            Configured  = $this.Test()
+        }
+    }
+
+    [bool] Test() {
+        $this.ValidateArguments()
+        $resolvedSource = Resolve-DscFileSystemPath -Path $this.SourceDir -Name 'SourceDir'
+        if (-not (Test-Path -LiteralPath $resolvedSource -PathType Container -ErrorAction Stop)) {
+            return $false
+        }
+        foreach ($fileName in [VsCodeUserProfile]::ProfileFiles) {
+            if (-not (Test-Path -LiteralPath (Join-Path $resolvedSource $fileName) -PathType Leaf -ErrorAction Stop)) {
+                return $false
+            }
+        }
+
+        $resolvedUserData = Resolve-DscVsCodeUserDataDir -UserDataDir $this.UserDataDir
+        $storagePath = [System.IO.Path]::Combine($resolvedUserData, 'globalStorage', 'storage.json')
+        $entry = Find-DscVsCodeProfileEntry -StoragePath $storagePath -Name $this.Name
+        if ($null -eq $entry -or -not (Test-DscVsCodeProfileLocation -Location $entry.Location)) {
+            return $false
+        }
+        if (-not [string]::IsNullOrWhiteSpace($this.Location) -and
+            -not [string]::Equals($entry.Location, $this.Location, [System.StringComparison]::Ordinal)) {
+            return $false
+        }
+
+        $profileDir = [System.IO.Path]::Combine($resolvedUserData, 'profiles', $entry.Location)
+        foreach ($requiredDir in @($profileDir, (Join-Path $profileDir 'globalStorage'), (Join-Path $profileDir 'snippets'))) {
+            if (-not (Test-Path -LiteralPath $requiredDir -PathType Container -ErrorAction Stop)) {
+                return $false
+            }
+        }
+
+        foreach ($fileName in [VsCodeUserProfile]::ProfileFiles) {
+            $linkPath = Join-Path $profileDir $fileName
+            $targetPath = Join-Path $resolvedSource $fileName
+            $item = Get-DscSymbolicLinkItem -Path $linkPath
+            if ($null -eq $item -or $item.LinkType -ne 'SymbolicLink') {
+                return $false
+            }
+            if (-not (Test-DscSymbolicLinkTarget -LinkPath $linkPath -ActualTarget ([string]$item.Target) -DesiredTarget $targetPath)) {
+                return $false
+            }
+        }
+        return $true
+    }
+
+    [void] Set() {
+        $this.ValidateArguments()
+        $resolvedSource = Resolve-DscFileSystemPath -Path $this.SourceDir -Name 'SourceDir'
+        if (-not (Test-Path -LiteralPath $resolvedSource -PathType Container -ErrorAction Stop)) {
+            throw [System.IO.DirectoryNotFoundException]::new("VS Code profile source directory '$($this.SourceDir)' does not exist.")
+        }
+        foreach ($fileName in [VsCodeUserProfile]::ProfileFiles) {
+            $sourceFile = Join-Path $resolvedSource $fileName
+            if (-not (Test-Path -LiteralPath $sourceFile -PathType Leaf -ErrorAction Stop)) {
+                throw [System.IO.FileNotFoundException]::new("Required VS Code profile source file '$sourceFile' does not exist.", $sourceFile)
+            }
+        }
+
+        $resolvedUserData = Resolve-DscVsCodeUserDataDir -UserDataDir $this.UserDataDir
+        $storagePath = [System.IO.Path]::Combine($resolvedUserData, 'globalStorage', 'storage.json')
+        $storageExists = Test-Path -LiteralPath $storagePath -PathType Leaf -ErrorAction Stop
+        [System.Text.Json.Nodes.JsonObject]$doc = $null
+        if ($storageExists) {
+            $doc = Get-DscVsCodeStorageDocument -StoragePath $storagePath
+        } else {
+            $doc = [System.Text.Json.Nodes.JsonObject]::new()
+        }
+
+        $profilesNode = $doc['userDataProfiles']
+        $storageChanged = -not $storageExists
+        if ($null -eq $profilesNode) {
+            $profilesNode = [System.Text.Json.Nodes.JsonArray]::new()
+            $doc['userDataProfiles'] = $profilesNode
+            $storageChanged = $true
+        } elseif ($profilesNode -isnot [System.Text.Json.Nodes.JsonArray]) {
+            throw [System.FormatException]::new("Property 'userDataProfiles' in '$storagePath' must be a JSON array.")
+        }
+
+        $matchedEntry = $null
+        $usedLocations = [System.Collections.Generic.List[string]]::new()
+        foreach ($item in $profilesNode) {
+            if ($item -isnot [System.Text.Json.Nodes.JsonObject]) { continue }
+            $itemName = $null
+            $itemLoc = $null
+            $hasName = ($item['name'] -is [System.Text.Json.Nodes.JsonValue]) -and $item['name'].TryGetValue[string]([ref]$itemName)
+            $hasLoc = ($item['location'] -is [System.Text.Json.Nodes.JsonValue]) -and $item['location'].TryGetValue[string]([ref]$itemLoc)
+            if ($hasName -and [string]::Equals($itemName, $this.Name, [System.StringComparison]::Ordinal)) {
+                $matchedEntry = $item
+            } elseif ($hasLoc -and -not [string]::IsNullOrWhiteSpace($itemLoc)) {
+                $usedLocations.Add($itemLoc)
+            }
+        }
+
+        $resolvedLocation = ''
+        if ($null -ne $matchedEntry) {
+            $existingLoc = $null
+            $hasExistingLoc = ($matchedEntry['location'] -is [System.Text.Json.Nodes.JsonValue]) -and $matchedEntry['location'].TryGetValue[string]([ref]$existingLoc)
+            if (-not [string]::IsNullOrWhiteSpace($this.Location)) {
+                if ($usedLocations -contains $this.Location) {
+                    throw [System.InvalidOperationException]::new("VS Code profile location '$($this.Location)' is already used by another profile.")
+                }
+                $resolvedLocation = $this.Location
+                if (-not $hasExistingLoc -or -not [string]::Equals($existingLoc, $resolvedLocation, [System.StringComparison]::Ordinal)) {
+                    $matchedEntry['location'] = [System.Text.Json.Nodes.JsonValue]::Create($resolvedLocation)
+                    $storageChanged = $true
+                }
+            } elseif ($hasExistingLoc -and (Test-DscVsCodeProfileLocation -Location $existingLoc)) {
+                $resolvedLocation = $existingLoc
+            } else {
+                $resolvedLocation = New-DscVsCodeProfileLocation -Name $this.Name -ExistingLocations $usedLocations.ToArray()
+                $matchedEntry['location'] = [System.Text.Json.Nodes.JsonValue]::Create($resolvedLocation)
+                $storageChanged = $true
+            }
+        } else {
+            if (-not [string]::IsNullOrWhiteSpace($this.Location)) {
+                if ($usedLocations -contains $this.Location) {
+                    throw [System.InvalidOperationException]::new("VS Code profile location '$($this.Location)' is already used by another profile.")
+                }
+                $resolvedLocation = $this.Location
+            } else {
+                $resolvedLocation = New-DscVsCodeProfileLocation -Name $this.Name -ExistingLocations $usedLocations.ToArray()
+            }
+            $newEntry = [System.Text.Json.Nodes.JsonObject]::new()
+            $newEntry['location'] = [System.Text.Json.Nodes.JsonValue]::Create($resolvedLocation)
+            $newEntry['name'] = [System.Text.Json.Nodes.JsonValue]::Create($this.Name)
+            $profilesNode.Add($newEntry)
+            $storageChanged = $true
+        }
+
+        if ($storageChanged) {
+            $options = [System.Text.Json.JsonSerializerOptions]@{
+                WriteIndented = $true
+                Encoder       = [System.Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
+            }
+            Write-DscUtf8NoBomFile -Path $storagePath -Content ($doc.ToJsonString($options) + "`n")
+        }
+
+        $profileDir = [System.IO.Path]::Combine($resolvedUserData, 'profiles', $resolvedLocation)
+        foreach ($dir in @($profileDir, (Join-Path $profileDir 'globalStorage'), (Join-Path $profileDir 'snippets'))) {
+            if (-not (Test-Path -LiteralPath $dir -PathType Container -ErrorAction Stop)) {
+                $null = [System.IO.Directory]::CreateDirectory($dir)
+            }
+        }
+
+        foreach ($fileName in [VsCodeUserProfile]::ProfileFiles) {
+            $linkPath = Join-Path $profileDir $fileName
+            $targetPath = Join-Path $resolvedSource $fileName
+            $item = Get-DscSymbolicLinkItem -Path $linkPath
+            $inSync = ($null -ne $item -and $item.LinkType -eq 'SymbolicLink' -and
+                (Test-DscSymbolicLinkTarget -LinkPath $linkPath -ActualTarget ([string]$item.Target) -DesiredTarget $targetPath))
+            if (-not $inSync) {
+                New-DscSymbolicLink -Path $linkPath -Target $targetPath
+            }
+        }
     }
 }
