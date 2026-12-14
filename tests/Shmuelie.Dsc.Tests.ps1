@@ -31,7 +31,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -1996,6 +1996,198 @@ Describe 'RegistryJsonString' -Tag 'DscRegistryJsonString' {
             [System.IO.File]::WriteAllText($jsonPath, '{}')
             { ([RegistryJsonString]@{ KeyPath = ''; ValueName = 'V'; JsonFile = $jsonPath }).Test() } | Should -Throw '*KeyPath*'
             { ([RegistryJsonString]@{ KeyPath = 'HKCU:\Software\Example'; ValueName = ''; JsonFile = $jsonPath }).Set() } | Should -Throw '*ValueName*'
+        }
+    }
+}
+
+Describe 'VsCodeUserProfile' -Tag 'DscVsCodeUserProfile' {
+    BeforeEach {
+        $script:vsCodeFixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $script:vsCodeUserData = Join-Path $script:vsCodeFixture 'User'
+        $script:vsCodeSource = Join-Path $script:vsCodeFixture 'source'
+        $null = [System.IO.Directory]::CreateDirectory($script:vsCodeSource)
+        foreach ($name in 'settings.json', 'keybindings.json', 'extensions.json') {
+            [System.IO.File]::WriteAllText((Join-Path $script:vsCodeSource $name), '{}')
+        }
+    }
+
+    It 'creates storage.json, profile directories, and symlinks when storage.json is missing' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ UserData = $script:vsCodeUserData; SourceDir = $script:vsCodeSource } {
+            param($UserData, $SourceDir)
+            $script:links = @{}
+            Mock Get-DscSymbolicLinkItem {
+                if ($script:links.ContainsKey($Path)) {
+                    return [pscustomobject]@{ LinkType = 'SymbolicLink'; Target = $script:links[$Path] }
+                }
+                return $null
+            }
+            Mock New-DscSymbolicLink {
+                $script:links[$Path] = $Target
+            }
+
+            $resource = [VsCodeUserProfile]@{
+                Name        = 'Work'
+                SourceDir   = $SourceDir
+                UserDataDir = $UserData
+            }
+            $resource.Test() | Should -BeFalse
+            $before = $resource.Get()
+            $before.Configured | Should -BeFalse
+            $before.Name | Should -Be 'Work'
+
+            $resource.Set()
+
+            $storagePath = [System.IO.Path]::Combine($UserData, 'globalStorage', 'storage.json')
+            Test-Path -LiteralPath $storagePath -PathType Leaf | Should -BeTrue
+            $rawBytes = [System.IO.File]::ReadAllBytes($storagePath)
+            ($rawBytes.Length -ge 3 -and $rawBytes[0] -eq 0xEF -and $rawBytes[1] -eq 0xBB -and $rawBytes[2] -eq 0xBF) | Should -BeFalse
+
+            $doc = [System.Text.Json.Nodes.JsonNode]::Parse((Get-Content -LiteralPath $storagePath -Raw))
+            $doc['userDataProfiles'].Count | Should -Be 1
+            $doc['userDataProfiles'][0]['name'].GetValue[string]() | Should -Be 'Work'
+            $loc = $doc['userDataProfiles'][0]['location'].GetValue[string]()
+            $loc | Should -Match '^[0-9a-f]{8}$'
+
+            $profileDir = [System.IO.Path]::Combine($UserData, 'profiles', $loc)
+            Test-Path -LiteralPath (Join-Path $profileDir 'globalStorage') -PathType Container | Should -BeTrue
+            Test-Path -LiteralPath (Join-Path $profileDir 'snippets') -PathType Container | Should -BeTrue
+            $script:links.Count | Should -Be 3
+            foreach ($fileName in 'settings.json', 'keybindings.json', 'extensions.json') {
+                $script:links[(Join-Path $profileDir $fileName)] | Should -Be (Join-Path $SourceDir $fileName)
+            }
+
+            $resource.Test() | Should -BeTrue
+            $after = $resource.Get()
+            $after.Configured | Should -BeTrue
+            $after.Location | Should -Be $loc
+        }
+    }
+
+    It 'adds a profile alongside existing profiles without clobbering unrelated storage.json entries' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ UserData = $script:vsCodeUserData; SourceDir = $script:vsCodeSource } {
+            param($UserData, $SourceDir)
+            $storagePath = [System.IO.Path]::Combine($UserData, 'globalStorage', 'storage.json')
+            $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($storagePath))
+            [System.IO.File]::WriteAllText($storagePath, @'
+{
+  "telemetry.machineId": "abc-123",
+  "windowsState": { "lastActiveWindow": { "folder": "file:///c:/repo" } },
+  "userDataProfiles": [
+    { "location": "existing1", "name": "Personal", "icon": "home" }
+  ]
+}
+'@)
+            $script:links = @{}
+            Mock Get-DscSymbolicLinkItem {
+                if ($script:links.ContainsKey($Path)) {
+                    return [pscustomobject]@{ LinkType = 'SymbolicLink'; Target = $script:links[$Path] }
+                }
+                return $null
+            }
+            Mock New-DscSymbolicLink { $script:links[$Path] = $Target }
+
+            $resource = [VsCodeUserProfile]@{
+                Name        = 'Work'
+                SourceDir   = $SourceDir
+                UserDataDir = $UserData
+            }
+            $resource.Test() | Should -BeFalse
+            $resource.Set()
+
+            $doc = [System.Text.Json.Nodes.JsonNode]::Parse((Get-Content -LiteralPath $storagePath -Raw))
+            $doc['telemetry.machineId'].GetValue[string]() | Should -Be 'abc-123'
+            $doc['windowsState']['lastActiveWindow']['folder'].GetValue[string]() | Should -Be 'file:///c:/repo'
+            $doc['userDataProfiles'].Count | Should -Be 2
+            $doc['userDataProfiles'][0]['name'].GetValue[string]() | Should -Be 'Personal'
+            $doc['userDataProfiles'][0]['location'].GetValue[string]() | Should -Be 'existing1'
+            $doc['userDataProfiles'][0]['icon'].GetValue[string]() | Should -Be 'home'
+            $doc['userDataProfiles'][1]['name'].GetValue[string]() | Should -Be 'Work'
+            $resource.Test() | Should -BeTrue
+        }
+    }
+
+    It 'detects and repairs drifted symlink targets idempotently' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ UserData = $script:vsCodeUserData; SourceDir = $script:vsCodeSource; Root = $script:vsCodeFixture } {
+            param($UserData, $SourceDir, $Root)
+            $script:links = @{}
+            $script:created = [System.Collections.Generic.List[string]]::new()
+            Mock Get-DscSymbolicLinkItem {
+                if ($script:links.ContainsKey($Path)) {
+                    return [pscustomobject]@{ LinkType = 'SymbolicLink'; Target = $script:links[$Path] }
+                }
+                return $null
+            }
+            Mock New-DscSymbolicLink {
+                $script:links[$Path] = $Target
+                $script:created.Add($Path)
+            }
+
+            $resource = [VsCodeUserProfile]@{
+                Name        = 'Work'
+                SourceDir   = $SourceDir
+                UserDataDir = $UserData
+                Location    = 'work-loc'
+            }
+            $resource.Set()
+            $resource.Test() | Should -BeTrue
+            $script:created.Count | Should -Be 3
+
+            # Idempotent re-application performs no symlink recreations.
+            $resource.Set()
+            $script:created.Count | Should -Be 3
+
+            # Drift a single symlink target.
+            $profileDir = [System.IO.Path]::Combine($UserData, 'profiles', 'work-loc')
+            $driftedLink = Join-Path $profileDir 'keybindings.json'
+            $script:links[$driftedLink] = Join-Path $Root 'other-keybindings.json'
+
+            $resource.Test() | Should -BeFalse
+            $resource.Get().Configured | Should -BeFalse
+
+            $resource.Set()
+            $resource.Test() | Should -BeTrue
+            $script:created.Count | Should -Be 4
+            $script:created[3] | Should -Be $driftedLink
+            $script:links[$driftedLink] | Should -Be (Join-Path $SourceDir 'keybindings.json')
+        }
+    }
+
+    It 'returns false from Test() and throws in Set() when SourceDir or required source files are missing' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ UserData = $script:vsCodeUserData; SourceDir = $script:vsCodeSource; Root = $script:vsCodeFixture } {
+            param($UserData, $SourceDir, $Root)
+            $missingDirResource = [VsCodeUserProfile]@{
+                Name        = 'Work'
+                SourceDir   = (Join-Path $Root 'no-such-dir')
+                UserDataDir = $UserData
+            }
+            $missingDirResource.Test() | Should -BeFalse
+            { $missingDirResource.Set() } | Should -Throw '*source directory*does not exist*'
+
+            Remove-Item -LiteralPath (Join-Path $SourceDir 'extensions.json') -Force
+            $missingFileResource = [VsCodeUserProfile]@{
+                Name        = 'Work'
+                SourceDir   = $SourceDir
+                UserDataDir = $UserData
+            }
+            $missingFileResource.Test() | Should -BeFalse
+            { $missingFileResource.Set() } | Should -Throw '*extensions.json*does not exist*'
+            Test-Path -LiteralPath ([System.IO.Path]::Combine($UserData, 'globalStorage', 'storage.json')) | Should -BeFalse
+        }
+    }
+
+    It 'resolves platform default UserDataDir when omitted without mutating host files' {
+        InModuleScope Shmuelie.Dsc {
+            $defaultDir = Resolve-DscVsCodeUserDataDir -UserDataDir ''
+            $defaultDir | Should -Not -BeNullOrEmpty
+            $defaultDir | Should -BeLike "*Code$([System.IO.Path]::DirectorySeparatorChar)User"
+        }
+    }
+
+    It 'rejects empty Name or path-traversal Location' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ UserData = $script:vsCodeUserData; SourceDir = $script:vsCodeSource } {
+            param($UserData, $SourceDir)
+            { ([VsCodeUserProfile]@{ Name = ''; SourceDir = $SourceDir; UserDataDir = $UserData }).Test() } | Should -Throw '*Name*'
+            { ([VsCodeUserProfile]@{ Name = 'Work'; SourceDir = $SourceDir; UserDataDir = $UserData; Location = '..\escape' }).Set() } | Should -Throw '*Location*'
         }
     }
 }

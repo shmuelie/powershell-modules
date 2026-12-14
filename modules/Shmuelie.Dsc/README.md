@@ -31,6 +31,7 @@ Install-PSResource Shmuelie.Dsc
 | `LocalGroupMember` | `GroupName` | Ensure local Windows group membership additively via `LocalAccounts`. |
 | `ChocoInstaller` | `InstallDir` | Install Chocolatey on Windows without legacy `cChoco`. |
 | `RegistryJsonString` | `KeyPath`, `ValueName` | Serialize a JSON file as a compressed Windows registry `String` value. |
+| `VsCodeUserProfile` | `Name` | Manage a named VS Code user data profile in `storage.json` and symlink its config files. |
 
 ## Usage
 
@@ -117,6 +118,12 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
     KeyPath: HKCU:\Software\Policies\Microsoft\Windows\Explorer
     ValueName: StartLayout
     JsonFile: C:\dotfiles\start-layout.json
+
+- name: Configure a VS Code user profile
+  type: Shmuelie.Dsc/VsCodeUserProfile
+  properties:
+    Name: Work
+    SourceDir: C:\dotfiles\vscode\work
 ```
 
 ## Notes
@@ -212,7 +219,7 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
 - `UvTool` requires the `uv` CLI on `PATH`.
 - `NuGetSource` requires the .NET SDK CLI (`dotnet`) on `PATH`.
 - `PythonRuntime` requires Python Install Manager (`pymanager`) on `PATH`.
-- `SymbolicLink` on Windows requires Developer Mode or an elevated session.
+- `SymbolicLink` and `VsCodeUserProfile` on Windows require Developer Mode or an elevated session.
 - `ScheduledTask`, `LocalGroupMember`, `ChocoInstaller`, and `RegistryJsonString` are Windows-only.
 
 ## Changelog
