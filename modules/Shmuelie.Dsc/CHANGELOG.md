@@ -7,6 +7,9 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `NpmUserConfig` DSC resource to manage a user's `.npmrc` default `registry`
+  and required feed/auth lines while preserving unrelated entries and writing
+  UTF-8 without BOM. (Fixes #417.)
 - `EdgeLocalStateFlags` DSC resource to declaratively manage
   `browser.enabled_labs_experiments` in Microsoft Edge's `Local State` JSON file
   while preserving unrelated keys and writing UTF-8 without BOM. (Fixes #416.)

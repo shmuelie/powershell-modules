@@ -35,7 +35,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers', 'EdgeLocalStateFlags') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers', 'EdgeLocalStateFlags', 'NpmUserConfig') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -2503,6 +2503,109 @@ Describe 'EdgeLocalStateFlags' -Tag 'DscEdgeLocalStateFlags' {
             $doc['browser']['enabled_labs_experiments'].Count | Should -Be 1
             $doc['browser']['enabled_labs_experiments'][0].GetValue[string]() | Should -Be 'single-flag@1'
             $resource.Test() | Should -BeTrue
+        }
+    }
+}
+
+Describe 'NpmUserConfig' -Tag 'DscNpmUserConfig' {
+    BeforeEach {
+        $script:npmFixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $script:npmrcPath = [System.IO.Path]::Combine($script:npmFixture, 'nested', '.npmrc')
+    }
+
+    It 'creates missing parent directories and .npmrc as UTF-8 without BOM when absent' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Npmrc = $script:npmrcPath } {
+            param($Npmrc)
+            $authLines = @(
+                '@contoso:registry=https://pkgs.example.invalid/npm/registry/',
+                '//pkgs.example.invalid/npm/registry/:_authToken=${NPM_TOKEN}'
+            )
+            $resource = [NpmUserConfig]@{
+                Path      = $Npmrc
+                Registry  = 'https://registry.npmjs.org/'
+                AuthLines = $authLines
+            }
+            $resource.Test() | Should -BeFalse
+            $before = $resource.Get()
+            $before.Path | Should -Be $Npmrc
+            $before.Registry | Should -Be 'https://registry.npmjs.org/'
+            $before.AuthLines | Should -Be $authLines
+            $before.InSync | Should -BeFalse
+
+            $resource.Set()
+
+            Test-Path -LiteralPath $Npmrc -PathType Leaf | Should -BeTrue
+            $rawBytes = [System.IO.File]::ReadAllBytes($Npmrc)
+            ($rawBytes.Length -ge 3 -and $rawBytes[0] -eq 0xEF -and $rawBytes[1] -eq 0xBB -and $rawBytes[2] -eq 0xBF) | Should -BeFalse
+
+            $lines = @(Get-Content -LiteralPath $Npmrc)
+            $lines | Should -Be @(
+                'registry=https://registry.npmjs.org/',
+                '@contoso:registry=https://pkgs.example.invalid/npm/registry/',
+                '//pkgs.example.invalid/npm/registry/:_authToken=${NPM_TOKEN}'
+            )
+            $resource.Test() | Should -BeTrue
+            $resource.Get().InSync | Should -BeTrue
+        }
+    }
+
+    It 'detects and repairs registry drift while preserving unrelated lines' {
+        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($script:npmrcPath))
+        [System.IO.File]::WriteAllText($script:npmrcPath, "# user comment`nsave-exact=true`nregistry=https://old.example.invalid/`naudit=false`n")
+        InModuleScope Shmuelie.Dsc -Parameters @{ Npmrc = $script:npmrcPath } {
+            param($Npmrc)
+            $resource = [NpmUserConfig]@{
+                Path      = $Npmrc
+                Registry  = 'https://registry.npmjs.org/'
+                AuthLines = @('//feed.example.invalid/npm/:_authToken=${FEED_TOKEN}')
+            }
+            $resource.Test() | Should -BeFalse
+            $resource.Set()
+
+            $lines = @(Get-Content -LiteralPath $Npmrc)
+            $lines | Should -Be @(
+                '# user comment',
+                'save-exact=true',
+                'registry=https://registry.npmjs.org/',
+                'audit=false',
+                '//feed.example.invalid/npm/:_authToken=${FEED_TOKEN}'
+            )
+            $resource.Test() | Should -BeTrue
+        }
+    }
+
+    It 'detects missing AuthLines and converges idempotently without duplicating entries' {
+        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($script:npmrcPath))
+        [System.IO.File]::WriteAllText($script:npmrcPath, "registry=https://registry.npmjs.org/`n//feed1.example.invalid/:_authToken=`${TOKEN_1}`n")
+        InModuleScope Shmuelie.Dsc -Parameters @{ Npmrc = $script:npmrcPath } {
+            param($Npmrc)
+            $resource = [NpmUserConfig]@{
+                Path      = $Npmrc
+                Registry  = 'https://registry.npmjs.org/'
+                AuthLines = @(
+                    '//feed1.example.invalid/:_authToken=${TOKEN_1}',
+                    '//feed2.example.invalid/:_authToken=${TOKEN_2}'
+                )
+            }
+            $resource.Test() | Should -BeFalse
+            $resource.Set()
+            $resource.Test() | Should -BeTrue
+
+            $afterFirst = [System.IO.File]::ReadAllText($Npmrc)
+            $resource.Set()
+            $afterSecond = [System.IO.File]::ReadAllText($Npmrc)
+            $afterSecond | Should -BeExactly $afterFirst
+            @($afterSecond -split "`n" | Where-Object { $_ -eq '//feed1.example.invalid/:_authToken=${TOKEN_1}' }).Count | Should -Be 1
+            @($afterSecond -split "`n" | Where-Object { $_ -eq '//feed2.example.invalid/:_authToken=${TOKEN_2}' }).Count | Should -Be 1
+        }
+    }
+
+    It 'rejects empty Registry or multiline values' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Npmrc = $script:npmrcPath } {
+            param($Npmrc)
+            { ([NpmUserConfig]@{ Path = $Npmrc; Registry = '' }).Test() } | Should -Throw '*Registry*'
+            { ([NpmUserConfig]@{ Path = $Npmrc; Registry = "https://example.invalid/`ninjected=1" }).Set() } | Should -Throw '*line breaks*'
+            { ([NpmUserConfig]@{ Path = $Npmrc; Registry = 'https://registry.npmjs.org/'; AuthLines = @("a=1`nb=2") }).Test() } | Should -Throw '*line breaks*'
         }
     }
 }
