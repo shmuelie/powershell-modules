@@ -181,7 +181,7 @@ function Test-DscCliNotFoundError {
 function Invoke-DscCliCommand {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('copilot', 'uv', 'dotnet', 'pymanager')][string]$Command,
+        [Parameter(Mandatory)][ValidateSet('copilot', 'uv', 'dotnet', 'pymanager', 'claude')][string]$Command,
         [Parameter(Mandatory)][string[]]$Arguments
     )
 
@@ -282,6 +282,216 @@ function Invoke-DscPyManager {
     )
 
     Invoke-DscCliCommand -Command pymanager -Arguments $Arguments
+}
+
+function Invoke-DscClaude {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string[]]$Arguments
+    )
+
+    $previousNoColor = $env:NO_COLOR
+    $env:NO_COLOR = '1'
+    try {
+        Invoke-DscCliCommand -Command claude -Arguments $Arguments
+    } finally {
+        if ($null -eq $previousNoColor) {
+            Remove-Item Env:NO_COLOR -ErrorAction SilentlyContinue -WhatIf:$false -Confirm:$false
+        } else {
+            $env:NO_COLOR = $previousNoColor
+        }
+    }
+}
+
+function Resolve-DscClaudeConfigPath {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [AllowEmptyString()]
+        [string]$ClaudeConfigPath = ''
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($ClaudeConfigPath)) {
+        return (Resolve-DscFileSystemPath -Path $ClaudeConfigPath -Name 'ClaudeConfigPath')
+    }
+    return (Join-Path $HOME '.claude.json')
+}
+
+function ConvertTo-DscCanonicalJsonNode {
+    [CmdletBinding()]
+    param(
+        [AllowNull()]
+        [System.Text.Json.Nodes.JsonNode]$Node
+    )
+
+    if ($null -eq $Node) {
+        return $null
+    }
+    if ($Node -is [System.Text.Json.Nodes.JsonObject]) {
+        $sorted = [System.Text.Json.Nodes.JsonObject]::new()
+        $keys = [System.Collections.Generic.List[string]]::new()
+        foreach ($kvp in ([System.Text.Json.Nodes.JsonObject]$Node)) {
+            $keys.Add($kvp.Key)
+        }
+        $keys.Sort([System.StringComparer]::Ordinal)
+        foreach ($key in $keys) {
+            $child = ConvertTo-DscCanonicalJsonNode -Node $Node[$key]
+            $sorted[$key] = $child
+        }
+        $PSCmdlet.WriteObject($sorted, $false)
+        return
+    }
+    if ($Node -is [System.Text.Json.Nodes.JsonArray]) {
+        $arr = [System.Text.Json.Nodes.JsonArray]::new()
+        foreach ($element in ([System.Text.Json.Nodes.JsonArray]$Node)) {
+            $child = ConvertTo-DscCanonicalJsonNode -Node $element
+            $arr.Add($child) | Out-Null
+        }
+        $PSCmdlet.WriteObject($arr, $false)
+        return
+    }
+    $PSCmdlet.WriteObject($Node.DeepClone(), $false)
+}
+
+function ConvertTo-DscNormalizedMcpServerJson {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Text.Json.Nodes.JsonObject]$ServerConfig
+    )
+
+    $normalized = [System.Text.Json.Nodes.JsonObject]::new()
+    $hasType = $false
+    $hasCommand = $false
+    $hasUrl = $false
+    foreach ($kvp in $ServerConfig) {
+        if ([string]::Equals($kvp.Key, 'args', [System.StringComparison]::Ordinal)) {
+            if ($null -eq $kvp.Value) { continue }
+            if ($kvp.Value -is [System.Text.Json.Nodes.JsonArray] -and ([System.Text.Json.Nodes.JsonArray]$kvp.Value).Count -eq 0) {
+                continue
+            }
+        }
+        if ([string]::Equals($kvp.Key, 'type', [System.StringComparison]::Ordinal)) {
+            if ($null -eq $kvp.Value) { continue }
+            $hasType = $true
+        }
+        if ([string]::Equals($kvp.Key, 'command', [System.StringComparison]::Ordinal)) {
+            $hasCommand = $true
+        }
+        if ([string]::Equals($kvp.Key, 'url', [System.StringComparison]::Ordinal)) {
+            $hasUrl = $true
+        }
+        $normalized[$kvp.Key] = ConvertTo-DscCanonicalJsonNode -Node $kvp.Value
+    }
+    if (-not $hasType -and ($hasCommand -or -not $hasUrl)) {
+        $normalized['type'] = [System.Text.Json.Nodes.JsonValue]::Create('stdio')
+    }
+
+    $canonical = ConvertTo-DscCanonicalJsonNode -Node $normalized
+    $options = [System.Text.Json.JsonSerializerOptions]@{
+        WriteIndented = $false
+        Encoder       = [System.Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
+    }
+    return $canonical.ToJsonString($options)
+}
+
+function Get-DscClaudeDesiredMcpServers {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path
+    )
+
+    $resolved = Resolve-DscFileSystemPath -Path $Path -Name 'SourceFile'
+    if (-not (Test-Path -LiteralPath $resolved -PathType Leaf -ErrorAction Stop)) {
+        return $null
+    }
+    $raw = Get-Content -LiteralPath $resolved -Raw -ErrorAction Stop
+    if ([string]::IsNullOrWhiteSpace($raw)) {
+        throw [System.FormatException]::new("MCP servers source file '$Path' is empty.")
+    }
+    try {
+        $node = [System.Text.Json.Nodes.JsonNode]::Parse($raw)
+    } catch {
+        throw [System.FormatException]::new("MCP servers source file '$Path' contains invalid JSON: $($_.Exception.Message)", $_.Exception)
+    }
+    if ($node -isnot [System.Text.Json.Nodes.JsonObject]) {
+        throw [System.FormatException]::new("MCP servers source file '$Path' must contain a JSON object.")
+    }
+    $serversNode = $node['servers']
+    if ($null -eq $serversNode -or $serversNode -isnot [System.Text.Json.Nodes.JsonObject]) {
+        throw [System.FormatException]::new("MCP servers source file '$Path' must contain a 'servers' JSON object.")
+    }
+
+    $servers = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
+    foreach ($kvp in ([System.Text.Json.Nodes.JsonObject]$serversNode)) {
+        if ([string]::IsNullOrWhiteSpace($kvp.Key)) {
+            throw [System.FormatException]::new("MCP server name in '$Path' must not be empty.")
+        }
+        if ($kvp.Value -isnot [System.Text.Json.Nodes.JsonObject]) {
+            throw [System.FormatException]::new("MCP server '$($kvp.Key)' in '$Path' must be a JSON object.")
+        }
+        $servers[$kvp.Key] = [System.Text.Json.Nodes.JsonObject]$kvp.Value
+    }
+    $PSCmdlet.WriteObject($servers, $false)
+}
+
+function Get-DscClaudeRegisteredMcpConfigs {
+    [CmdletBinding()]
+    param(
+        [AllowEmptyString()]
+        [string]$ClaudeConfigPath = ''
+    )
+
+    $resolved = Resolve-DscClaudeConfigPath -ClaudeConfigPath $ClaudeConfigPath
+    $configs = @{}
+    if (-not (Test-Path -LiteralPath $resolved -PathType Leaf -ErrorAction Stop)) {
+        $PSCmdlet.WriteObject($configs, $false)
+        return
+    }
+    $raw = Get-Content -LiteralPath $resolved -Raw -ErrorAction Stop
+    if ([string]::IsNullOrWhiteSpace($raw)) {
+        $PSCmdlet.WriteObject($configs, $false)
+        return
+    }
+    try {
+        $node = [System.Text.Json.Nodes.JsonNode]::Parse($raw)
+    } catch {
+        throw [System.FormatException]::new("Claude config file '$resolved' contains invalid JSON: $($_.Exception.Message)", $_.Exception)
+    }
+    if ($node -isnot [System.Text.Json.Nodes.JsonObject]) {
+        throw [System.FormatException]::new("Claude config file '$resolved' must contain a JSON object.")
+    }
+    $mcpNode = $node['mcpServers']
+    if ($null -ne $mcpNode -and $mcpNode -is [System.Text.Json.Nodes.JsonObject]) {
+        foreach ($kvp in ([System.Text.Json.Nodes.JsonObject]$mcpNode)) {
+            if ($kvp.Value -is [System.Text.Json.Nodes.JsonObject]) {
+                $configs[$kvp.Key] = [System.Text.Json.Nodes.JsonObject]$kvp.Value
+            }
+        }
+    }
+    $PSCmdlet.WriteObject($configs, $false)
+}
+
+function Get-DscClaudeListedMcpServers {
+    [CmdletBinding()]
+    param()
+
+    $result = Invoke-DscClaude -Arguments @('mcp', 'list', '--scope', 'user')
+    Assert-DscCliResult -Result $result -Operation 'Claude MCP server discovery'
+
+    $names = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($line in @($result.Output)) {
+        if ([string]::IsNullOrWhiteSpace($line)) { continue }
+        if ($line -match '^\s*(?:[-*]\s+)?([^\s:]+)\s*:') {
+            $null = $names.Add($Matches[1])
+        } elseif ($line -match '^\s*([^\s:]+)(?:\s{2,}|\s*$)') {
+            $null = $names.Add($Matches[1])
+        }
+    }
+    $PSCmdlet.WriteObject($names, $false)
 }
 
 function Find-DscPythonRuntime {
@@ -2550,6 +2760,129 @@ class VsCodeUserProfile {
             if (-not $inSync) {
                 New-DscSymbolicLink -Path $linkPath -Target $targetPath
             }
+        }
+    }
+}
+
+<#
+.SYNOPSIS
+    Synchronizes MCP server definitions into Claude Code user scope.
+
+.DESCRIPTION
+    Class-based DSC v3 resource that reads MCP server entries from a shared JSON
+    file (.servers map) and ensures each server is registered in Claude Code
+    user scope via 'claude mcp add-json <name> <json> --scope user'.
+
+    Detects missing servers via 'claude mcp list --scope user' and configuration
+    drift against ~/.claude.json (or ClaudeConfigPath) using key-order-insensitive
+    JSON normalization that treats implicit type: "stdio" and empty args
+    equivalently. Replaces drifted servers with 'claude mcp remove' followed by
+    'claude mcp add-json'.
+
+.PROPERTY SourceFile
+    Path to the shared MCP servers JSON file containing a top-level 'servers'
+    object. This is the key property.
+
+.PROPERTY ClaudeConfigPath
+    Optional path override for Claude Code's user configuration file. Defaults
+    to ~/.claude.json when omitted.
+
+.PROPERTY InSync
+    Read-only. Reports whether all desired MCP servers are registered in Claude
+    Code user scope with matching normalized configuration.
+
+.EXAMPLE
+    - name: Sync Claude Code MCP servers
+      type: Shmuelie.Dsc/ClaudeMcpServers
+      properties:
+        SourceFile: C:\dotfiles\mcp-servers.json
+#>
+[DscResource()]
+class ClaudeMcpServers {
+    [DscProperty(Key)]
+    [string] $SourceFile
+
+    [DscProperty()]
+    [string] $ClaudeConfigPath = ''
+
+    [DscProperty(NotConfigurable)]
+    [bool] $InSync
+
+    [ClaudeMcpServers] Get() {
+        return [ClaudeMcpServers]@{
+            SourceFile       = $this.SourceFile
+            ClaudeConfigPath = $this.ClaudeConfigPath
+            InSync           = $this.Test()
+        }
+    }
+
+    [bool] Test() {
+        $desired = Get-DscClaudeDesiredMcpServers -Path $this.SourceFile
+        if ($null -eq $desired) {
+            return $false
+        }
+        try {
+            $listed = Get-DscClaudeListedMcpServers
+        } catch {
+            if (Test-DscCliNotFoundError -ErrorRecord $_) {
+                return $false
+            }
+            throw
+        }
+
+        $registered = Get-DscClaudeRegisteredMcpConfigs -ClaudeConfigPath $this.ClaudeConfigPath
+        foreach ($name in $desired.Keys) {
+            if (-not $listed.Contains($name)) {
+                return $false
+            }
+            if (-not $registered.ContainsKey($name)) {
+                return $false
+            }
+            $expectedJson = ConvertTo-DscNormalizedMcpServerJson -ServerConfig $desired[$name]
+            $actualJson = ConvertTo-DscNormalizedMcpServerJson -ServerConfig $registered[$name]
+            if (-not [string]::Equals($expectedJson, $actualJson, [System.StringComparison]::Ordinal)) {
+                return $false
+            }
+        }
+        return $true
+    }
+
+    [void] Set() {
+        $resolvedSource = Resolve-DscFileSystemPath -Path $this.SourceFile -Name 'SourceFile'
+        $desired = Get-DscClaudeDesiredMcpServers -Path $resolvedSource
+        if ($null -eq $desired) {
+            throw [System.IO.FileNotFoundException]::new("MCP servers source file '$($this.SourceFile)' does not exist.", $resolvedSource)
+        }
+
+        $listed = Get-DscClaudeListedMcpServers
+        $registered = Get-DscClaudeRegisteredMcpConfigs -ClaudeConfigPath $this.ClaudeConfigPath
+        $jsonOptions = [System.Text.Json.JsonSerializerOptions]@{
+            WriteIndented = $false
+            Encoder       = [System.Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
+        }
+
+        foreach ($name in $desired.Keys) {
+            Assert-DscSafeArgument -Value $name -Name 'ServerName'
+            if ($name -match '\s') {
+                throw [System.ArgumentException]::new("MCP server name '$name' must not contain whitespace.", 'ServerName')
+            }
+
+            $isListed = $listed.Contains($name)
+            $expectedJson = ConvertTo-DscNormalizedMcpServerJson -ServerConfig $desired[$name]
+            $isMatch = $isListed -and $registered.ContainsKey($name) -and
+                [string]::Equals($expectedJson, (ConvertTo-DscNormalizedMcpServerJson -ServerConfig $registered[$name]), [System.StringComparison]::Ordinal)
+            if ($isMatch) {
+                continue
+            }
+
+            if ($isListed) {
+                $removeResult = Invoke-DscClaude -Arguments @('mcp', 'remove', $name, '--scope', 'user')
+                Assert-DscCliResult -Result $removeResult -Operation "Removing drifted Claude MCP server '$name'"
+            }
+
+            $payloadJson = $desired[$name].ToJsonString($jsonOptions)
+            $addResult = Invoke-DscClaude -Arguments @('mcp', 'add-json', $name, $payloadJson, '--scope', 'user')
+            Assert-DscCliResult -Result $addResult -Operation "Adding Claude MCP server '$name'"
         }
     }
 }
