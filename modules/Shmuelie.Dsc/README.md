@@ -33,6 +33,7 @@ Install-PSResource Shmuelie.Dsc
 | `RegistryJsonString` | `KeyPath`, `ValueName` | Serialize a JSON file as a compressed Windows registry `String` value. |
 | `VsCodeUserProfile` | `Name` | Manage a named VS Code user data profile in `storage.json` and symlink its config files. |
 | `ClaudeMcpServers` | `SourceFile` | Synchronize MCP server definitions from a shared JSON file into Claude Code user scope via `claude mcp`. |
+| `EdgeLocalStateFlags` | `LocalStatePath` | Manage `browser.enabled_labs_experiments` flags in Microsoft Edge's `Local State` JSON file. |
 
 ## Usage
 
@@ -130,6 +131,12 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
   type: Shmuelie.Dsc/ClaudeMcpServers
   properties:
     SourceFile: C:\dotfiles\mcp-servers.json
+
+- name: Configure Microsoft Edge experiment flags
+  type: Shmuelie.Dsc/EdgeLocalStateFlags
+  properties:
+    LocalStatePath: C:\Users\me\AppData\Local\Microsoft\Edge\User Data\Local State
+    FlagsFile: C:\dotfiles\edge-flags.json
 ```
 
 ## Notes
