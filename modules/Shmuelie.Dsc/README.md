@@ -3,8 +3,8 @@
 Class-based [DSC v3](https://learn.microsoft.com/powershell/dsc/overview)
 resources for developer machine setup. Each resource is a PowerShell class
 implementing `Get()`, `Test()`, and `Set()`, exported via
-`DscResourcesToExport`. External-CLI resources wrap `copilot`, `uv`, `dotnet`,
-and `pymanager`; the others use built-in PowerShell and .NET APIs.
+`DscResourcesToExport`. External-CLI resources wrap `copilot`, `uv`, `dotnet`, `pymanager`, and
+`claude`; the others use built-in PowerShell and .NET APIs.
 
 **Version:** 0.2.1
 
@@ -32,6 +32,7 @@ Install-PSResource Shmuelie.Dsc
 | `ChocoInstaller` | `InstallDir` | Install Chocolatey on Windows without legacy `cChoco`. |
 | `RegistryJsonString` | `KeyPath`, `ValueName` | Serialize a JSON file as a compressed Windows registry `String` value. |
 | `VsCodeUserProfile` | `Name` | Manage a named VS Code user data profile in `storage.json` and symlink its config files. |
+| `ClaudeMcpServers` | `SourceFile` | Synchronize MCP server definitions from a shared JSON file into Claude Code user scope via `claude mcp`. |
 
 ## Usage
 
@@ -124,6 +125,11 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
   properties:
     Name: Work
     SourceDir: C:\dotfiles\vscode\work
+
+- name: Synchronize Claude Code MCP servers
+  type: Shmuelie.Dsc/ClaudeMcpServers
+  properties:
+    SourceFile: C:\dotfiles\mcp-servers.json
 ```
 
 ## Notes
@@ -141,8 +147,8 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
   Native exit tracking is reset per invocation and the caller's previous value
   and color environment are restored. These checks do not install anything.
 - **CLI `PATH` refresh and missing executables.** All CLI-backed resources
-  (`CopilotPlugin`, `CopilotMarketplace`, `UvTool`, `NuGetSource`, and
-  `PythonRuntime`) refresh the process `PATH` from Machine and User environment
+  (`CopilotPlugin`, `CopilotMarketplace`, `UvTool`, `NuGetSource`,
+  `PythonRuntime`, and `ClaudeMcpServers`) refresh the process `PATH` from Machine and User environment
   variables on Windows before resolving their backing executable, so tools
   installed earlier in the same `dsc` run are discovered without restarting the
   host. When the backing executable is absent, `Test()` returns `$false` and
@@ -219,6 +225,7 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
 - `UvTool` requires the `uv` CLI on `PATH`.
 - `NuGetSource` requires the .NET SDK CLI (`dotnet`) on `PATH`.
 - `PythonRuntime` requires Python Install Manager (`pymanager`) on `PATH`.
+- `ClaudeMcpServers` requires the Claude Code CLI (`claude`) on `PATH`.
 - `SymbolicLink` and `VsCodeUserProfile` on Windows require Developer Mode or an elevated session.
 - `ScheduledTask`, `LocalGroupMember`, `ChocoInstaller`, and `RegistryJsonString` are Windows-only.
 

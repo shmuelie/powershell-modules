@@ -7,6 +7,10 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `ClaudeMcpServers` DSC resource to synchronize MCP server definitions from a
+  shared JSON file (`.servers` map) into Claude Code user scope via `claude mcp`,
+  with normalized JSON drift detection against `~/.claude.json` and optional
+  `ClaudeConfigPath` override. (Fixes #415.)
 - `VsCodeUserProfile` DSC resource to manage named Visual Studio Code user data
   profiles in `globalStorage/storage.json`, create profile `globalStorage` and
   `snippets` directories, and symlink `settings.json`, `keybindings.json`, and

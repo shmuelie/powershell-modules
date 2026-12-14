@@ -21,6 +21,10 @@ BeforeAll {
             param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
             throw 'Real pymanager invocation is forbidden.'
         }
+        function script:claude {
+            param([Parameter(ValueFromRemainingArguments)][string[]]$Arguments)
+            throw 'Real claude invocation is forbidden.'
+        }
     }
 }
 
@@ -31,7 +35,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -2188,6 +2192,211 @@ Describe 'VsCodeUserProfile' -Tag 'DscVsCodeUserProfile' {
             param($UserData, $SourceDir)
             { ([VsCodeUserProfile]@{ Name = ''; SourceDir = $SourceDir; UserDataDir = $UserData }).Test() } | Should -Throw '*Name*'
             { ([VsCodeUserProfile]@{ Name = 'Work'; SourceDir = $SourceDir; UserDataDir = $UserData; Location = '..\escape' }).Set() } | Should -Throw '*Location*'
+        }
+    }
+}
+
+Describe 'ClaudeMcpServers' -Tag 'DscClaudeMcpServers' {
+    BeforeEach {
+        $script:claudeFixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = [System.IO.Directory]::CreateDirectory($script:claudeFixture)
+        $script:claudeSource = Join-Path $script:claudeFixture 'mcp-servers.json'
+        $script:claudeConfig = Join-Path $script:claudeFixture '.claude.json'
+    }
+
+    It 'returns false from Test()/Get() and throws DscCliNotFound from Set() when claude CLI is missing' {
+        [System.IO.File]::WriteAllText($script:claudeSource, '{"servers":{"fs":{"command":"npx","args":["-y","server-fs"]}}}')
+        InModuleScope Shmuelie.Dsc -Parameters @{ SourceFile = $script:claudeSource; ConfigPath = $script:claudeConfig } {
+            param($SourceFile, $ConfigPath)
+            Mock Update-DscProcessPath { }
+            Mock Resolve-DscCliCommand {
+                Update-DscProcessPath
+                return $null
+            } -ParameterFilter { $Command -eq 'claude' }
+
+            $resource = [ClaudeMcpServers]@{ SourceFile = $SourceFile; ClaudeConfigPath = $ConfigPath }
+            $resource.Test() | Should -BeFalse
+            $resource.Get().InSync | Should -BeFalse
+
+            $failure = $null
+            try { $resource.Set() } catch { $failure = $_ }
+            $failure | Should -Not -BeNullOrEmpty
+            $failure.FullyQualifiedErrorId | Should -BeLike 'DscCliNotFound*'
+            $failure.Exception | Should -BeOfType ([System.Management.Automation.CommandNotFoundException])
+            Should -Invoke Update-DscProcessPath -Times 3 -Exactly
+        }
+    }
+
+    It 'returns false from Test() and throws in Set() when SourceFile is missing' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ SourceFile = (Join-Path $script:claudeFixture 'missing.json'); ConfigPath = $script:claudeConfig } {
+            param($SourceFile, $ConfigPath)
+            $resource = [ClaudeMcpServers]@{ SourceFile = $SourceFile; ClaudeConfigPath = $ConfigPath }
+            $resource.Test() | Should -BeFalse
+            $resource.Get().InSync | Should -BeFalse
+            { $resource.Set() } | Should -Throw '*does not exist*'
+        }
+    }
+
+    It 'matches equivalent server configs across key order, implicit stdio type, and empty args' {
+        [System.IO.File]::WriteAllText($script:claudeSource, @'
+{
+  "servers": {
+    "alpha": {
+      "env": { "B": "2", "A": "1" },
+      "command": "node",
+      "args": []
+    },
+    "beta": {
+      "url": "https://example.invalid/mcp",
+      "type": "http"
+    }
+  }
+}
+'@)
+        [System.IO.File]::WriteAllText($script:claudeConfig, @'
+{
+  "mcpServers": {
+    "alpha": {
+      "type": "stdio",
+      "command": "node",
+      "env": { "A": "1", "B": "2" }
+    },
+    "beta": {
+      "type": "http",
+      "url": "https://example.invalid/mcp"
+    }
+  }
+}
+'@)
+        InModuleScope Shmuelie.Dsc -Parameters @{ SourceFile = $script:claudeSource; ConfigPath = $script:claudeConfig } {
+            param($SourceFile, $ConfigPath)
+            Mock Invoke-DscClaude {
+                [pscustomobject]@{
+                    ExitCode = 0
+                    Output   = @(
+                        'Checking MCP server health...',
+                        'alpha: node - ✓ Connected',
+                        'beta: https://example.invalid/mcp (http) - ✓ Connected'
+                    )
+                }
+            } -ParameterFilter { ($Arguments -join ' ') -eq 'mcp list --scope user' }
+
+            $resource = [ClaudeMcpServers]@{ SourceFile = $SourceFile; ClaudeConfigPath = $ConfigPath }
+            $resource.Test() | Should -BeTrue
+            $state = $resource.Get()
+            $state.InSync | Should -BeTrue
+            $state.SourceFile | Should -Be $SourceFile
+            $state.ClaudeConfigPath | Should -Be $ConfigPath
+        }
+    }
+
+    It 'adds missing servers and replaces drifted servers cleanly via remove then add-json' {
+        [System.IO.File]::WriteAllText($script:claudeSource, @'
+{
+  "servers": {
+    "unchanged": { "command": "uvx", "args": ["tool-a"] },
+    "drifted":   { "command": "npx", "args": ["-y", "pkg@2"] },
+    "added":     { "type": "http", "url": "https://example.invalid/new" }
+  }
+}
+'@)
+        [System.IO.File]::WriteAllText($script:claudeConfig, @'
+{
+  "mcpServers": {
+    "unchanged": { "type": "stdio", "command": "uvx", "args": ["tool-a"] },
+    "drifted":   { "type": "stdio", "command": "npx", "args": ["-y", "pkg@1"] }
+  }
+}
+'@)
+        InModuleScope Shmuelie.Dsc -Parameters @{ SourceFile = $script:claudeSource; ConfigPath = $script:claudeConfig } {
+            param($SourceFile, $ConfigPath)
+            $script:calls = [System.Collections.Generic.List[string]]::new()
+            $script:listed = [System.Collections.Generic.HashSet[string]]::new([string[]]@('unchanged', 'drifted'), [System.StringComparer]::Ordinal)
+
+            Mock Invoke-DscClaude {
+                $joined = $Arguments -join ' '
+                $script:calls.Add($joined)
+                if ($Arguments[0] -eq 'mcp' -and $Arguments[1] -eq 'list') {
+                    return [pscustomobject]@{
+                        ExitCode = 0
+                        Output   = @($script:listed | ForEach-Object { "${_}: configured" })
+                    }
+                }
+                if ($Arguments[0] -eq 'mcp' -and $Arguments[1] -eq 'remove') {
+                    $null = $script:listed.Remove($Arguments[2])
+                    return [pscustomobject]@{ ExitCode = 0; Output = @('Removed') }
+                }
+                if ($Arguments[0] -eq 'mcp' -and $Arguments[1] -eq 'add-json') {
+                    $serverName = $Arguments[2]
+                    $serverJson = $Arguments[3]
+                    $null = $script:listed.Add($serverName)
+                    $doc = [System.Text.Json.Nodes.JsonNode]::Parse((Get-Content -LiteralPath $ConfigPath -Raw))
+                    $doc['mcpServers'][$serverName] = [System.Text.Json.Nodes.JsonNode]::Parse($serverJson)
+                    [System.IO.File]::WriteAllText($ConfigPath, $doc.ToJsonString())
+                    return [pscustomobject]@{ ExitCode = 0; Output = @('Added') }
+                }
+                throw "Unexpected claude invocation: $joined"
+            }
+
+            $resource = [ClaudeMcpServers]@{ SourceFile = $SourceFile; ClaudeConfigPath = $ConfigPath }
+            $resource.Test() | Should -BeFalse
+            $resource.Set()
+
+            # unchanged must NOT be removed or re-added; drifted must be removed before re-adding; added must only be added.
+            $nonListCalls = @($script:calls | Where-Object { $_ -ne 'mcp list --scope user' })
+            $nonListCalls.Count | Should -Be 3
+            $nonListCalls[0] | Should -Be 'mcp remove drifted --scope user'
+            $nonListCalls[1] | Should -BeLike 'mcp add-json drifted * --scope user'
+            $nonListCalls[2] | Should -BeLike 'mcp add-json added * --scope user'
+
+            $resource.Test() | Should -BeTrue
+            $resource.Get().InSync | Should -BeTrue
+
+            # Idempotent re-application performs no mutations.
+            $beforeCount = $script:calls.Count
+            $resource.Set()
+            @($script:calls[$beforeCount..($script:calls.Count - 1)] | Where-Object { $_ -ne 'mcp list --scope user' }).Count | Should -Be 0
+        }
+    }
+
+    It 'throws on non-zero CLI exit code from <Stage>' -ForEach @(
+        @{ Stage = 'list'; ExpectedError = '*discovery failed (exit 2)*auth error*' }
+        @{ Stage = 'remove'; ExpectedError = "*Removing drifted Claude MCP server 'demo' failed (exit 1)*remove failed*" }
+        @{ Stage = 'add-json'; ExpectedError = "*Adding Claude MCP server 'demo' failed (exit 3)*invalid json payload*" }
+    ) {
+        [System.IO.File]::WriteAllText($script:claudeSource, '{"servers":{"demo":{"command":"node","args":["a.js"]}}}')
+        [System.IO.File]::WriteAllText($script:claudeConfig, '{"mcpServers":{"demo":{"command":"node","args":["old.js"]}}}')
+        InModuleScope Shmuelie.Dsc -Parameters @{ SourceFile = $script:claudeSource; ConfigPath = $script:claudeConfig; Stage = $Stage; ExpectedError = $ExpectedError } {
+            param($SourceFile, $ConfigPath, $Stage, $ExpectedError)
+            $resource = [ClaudeMcpServers]@{ SourceFile = $SourceFile; ClaudeConfigPath = $ConfigPath }
+
+            switch ($Stage) {
+                'list' {
+                    Mock Invoke-DscClaude {
+                        [pscustomobject]@{ ExitCode = 2; Output = @('auth error') }
+                    } -ParameterFilter { ($Arguments -join ' ') -eq 'mcp list --scope user' }
+                    { $resource.Test() } | Should -Throw $ExpectedError
+                    { $resource.Get() } | Should -Throw $ExpectedError
+                }
+                'remove' {
+                    Mock Invoke-DscClaude {
+                        [pscustomobject]@{ ExitCode = 0; Output = @('demo: node old.js') }
+                    } -ParameterFilter { ($Arguments -join ' ') -eq 'mcp list --scope user' }
+                    Mock Invoke-DscClaude {
+                        [pscustomobject]@{ ExitCode = 1; Output = @('remove failed') }
+                    } -ParameterFilter { $Arguments[0] -eq 'mcp' -and $Arguments[1] -eq 'remove' }
+                    { $resource.Set() } | Should -Throw $ExpectedError
+                }
+                'add-json' {
+                    Mock Invoke-DscClaude {
+                        [pscustomobject]@{ ExitCode = 0; Output = @() }
+                    } -ParameterFilter { ($Arguments -join ' ') -eq 'mcp list --scope user' }
+                    Mock Invoke-DscClaude {
+                        [pscustomobject]@{ ExitCode = 3; Output = @('invalid json payload') }
+                    } -ParameterFilter { $Arguments[0] -eq 'mcp' -and $Arguments[1] -eq 'add-json' }
+                    { $resource.Set() } | Should -Throw $ExpectedError
+                }
+            }
         }
     }
 }
