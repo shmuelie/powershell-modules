@@ -171,6 +171,7 @@ function Repair-RepositoryLayout {
                             New-Item -ItemType Directory -Path $targetParent -Force | Out-Null
                         }
                         Move-Item -LiteralPath $tmp -Destination $target -ErrorAction Stop
+                        Reset-WorktreePredictionCache
                         New-Result $repoRel 'git-at-repo-level' 'moved' $repo.FullName $target 'Converted'
                     } catch {
                         New-Result $repoRel 'git-at-repo-level' 'move-failed' $repo.FullName $target "Error: $($_.Exception.Message)"
@@ -238,6 +239,7 @@ function Repair-RepositoryLayout {
                             if (-not (Test-Path $targetParent)) { New-Item -ItemType Directory -Path $targetParent -Force | Out-Null }
                             git -C $wt worktree move $wt $target 2>&1 | Out-Null
                             if ($LASTEXITCODE -eq 0) {
+                                Reset-WorktreePredictionCache
                                 New-Result $repoRel 'leaf-not-branch' 'worktree-move' $wt $target 'Converted'
                             } else {
                                 New-Result $repoRel 'leaf-not-branch' 'worktree-move-failed' $wt $target "git exit $LASTEXITCODE"
@@ -265,6 +267,7 @@ function Repair-RepositoryLayout {
                             if (-not (Test-Path -LiteralPath $targetParent)) { New-Item -ItemType Directory -Path $targetParent -Force -ErrorAction Stop | Out-Null }
                             # Unlike Move-Item, the move itself treats target as an exact path.
                             [System.IO.Directory]::Move($wt, $target)
+                            Reset-WorktreePredictionCache
                             New-Result $repoRel 'leaf-not-branch' 'renamed' $wt $target 'Converted'
                         } catch {
                             New-Result $repoRel 'leaf-not-branch' 'rename-failed' $wt $target "Error: $($_.Exception.Message)"

@@ -29,9 +29,9 @@ function Reset-WorktreePredictionCache {
 function Update-WorktreePrediction {
     <#
     .SYNOPSIS
-        Refresh the bundled PSReadLine worktree predictor for the current directory.
+        Refresh the bundled PSReadLine worktree and repository predictor for the current directory.
     .PARAMETER Force
-        Invalidate the cached branch predictions so the current directory is refreshed immediately.
+        Invalidate the cached branch and repository predictions so they are refreshed immediately.
     .EXAMPLE
         Update-WorktreePrediction
     #>
