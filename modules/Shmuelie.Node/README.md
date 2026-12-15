@@ -21,6 +21,7 @@ Import-Module Shmuelie.Node
 | nvm configuration (Windows/nvm-windows) | `Set-NvmProxy`, `Set-NvmNodeMirror`, `Set-NvmNpmMirror` |
 | npm packages | `Get-NpmPackage`, `Update-NpmPackage` |
 | ADO credentials | `Update-AdoNpmToken` |
+| PSReadLine predictor | Bundled `NodePredictor.dll` suggests fuzzy matches for `Set-NodeVersion`, `Uninstall-NodeVersion`, `Remove-NodeAlias`, and `Update-NpmPackage` value slots |
 
 ## nvm-windows commands
 
@@ -42,6 +43,21 @@ remain `NpmUpdateResult` objects with `Name`, `Global`, and `Success`.
 
 Pipelines remain streaming: an invalid later record does not roll back earlier
 updates. Use `-ErrorAction Stop` to prevent subsequent records after an error.
+
+## PSReadLine command prediction
+
+When `bin/NodePredictor.dll` is present, importing `Shmuelie.Node` registers the
+`Node` predictor and removes it when the module unloads. The predictor uses
+case-insensitive substring matching in the correct value slots only:
+
+- `Set-NodeVersion` and `Uninstall-NodeVersion`: installed versions + configured aliases.
+- `Remove-NodeAlias`: configured aliases.
+- `Update-NpmPackage`: globally installed package names.
+
+Suggestions are emitted as safe PowerShell literals. Scoped package names such
+as `@scope/pkg` are single-quoted automatically to avoid accidental splatting.
+The predictor refreshes in the background with a 30-second cache and never
+subscribes to `PowerShell.OnIdle`.
 
 ## Azure DevOps npm credentials
 

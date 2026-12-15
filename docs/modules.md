@@ -43,6 +43,8 @@ are:
 `Shmuelie.Git` still performs predictor registration during import when the
 bundled `WorktreePredictor.dll` is present in the built module artifact, but it
 no longer eagerly imports PSReadLine before registering the predictor.
+`Shmuelie.Node` follows the same bundled-binary pattern for
+`NodePredictor.dll`, without `PowerShell.OnIdle` subscriptions.
 
 ## Shmuelie.Git
 
@@ -140,6 +142,9 @@ Highlights:
 - Node version management via nvm-windows.
 - `Get-NpmPackage` / `Update-NpmPackage` for global packages.
 - `Update-AdoNpmToken` refreshes a token for an explicit Azure DevOps feed URL.
+- Bundled `NodePredictor.dll` adds fuzzy PSReadLine command prediction for
+  `Set-NodeVersion`, `Uninstall-NodeVersion`, `Remove-NodeAlias`, and
+  `Update-NpmPackage` value slots, with safe quoting for scoped package names.
 
 ## Shmuelie.DotNet
 
