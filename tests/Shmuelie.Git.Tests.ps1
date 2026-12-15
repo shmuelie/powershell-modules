@@ -980,7 +980,139 @@ Describe 'Worktree predictor literal arguments' -Tag 'PredictorLiteralArguments'
         $result.Failed | Should -Be 0
         $result.LiteralCases | Should -Be 175
         $result.CompatibilityCases | Should -Be 17
-        $result.Passed | Should -Be 192
+        $result.RepositoryCases | Should -Be 119
+        $result.AstBranchCases | Should -Be 31
+        $result.Passed | Should -Be 342
+    }
+
+    It 'discovers local repositories for Set-Repository without Git, respects explicit Root, and honors cache invalidation' {
+        $discoveryRoot = (New-Item -ItemType Directory -Path (
+            Join-Path $predictionRoot 'repo-discovery'
+        ) -ErrorAction Stop).FullName
+        $sourceRepos = (New-Item -ItemType Directory -Path (Join-Path $discoveryRoot 'source-repos')).FullName
+        $altRepos = (New-Item -ItemType Directory -Path (Join-Path $discoveryRoot 'alt-repos')).FullName
+        $outside = (New-Item -ItemType Directory -Path (Join-Path $discoveryRoot 'outside')).FullName
+        $externalTarget = (New-Item -ItemType Directory -Path (Join-Path $discoveryRoot 'external-target')).FullName
+        foreach ($rel in @(
+            'microsoft/terminal/main'
+            'microsoft/SEnglard/main'
+            'shmuelie/powershell-modules/main'
+            'shmuelie/widget/main'
+            'other/widget/main'
+            '.git/ignored'
+            'microsoft/.git/ignored'
+        )) {
+            $null = New-Item -ItemType Directory -Path (Join-Path $sourceRepos $rel) -Force -ErrorAction Stop
+        }
+        $null = New-Item -ItemType Directory -Path (Join-Path $altRepos 'altorg/alt-repo/main') -Force -ErrorAction Stop
+        $linkKind = if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }
+        $null = New-Item -ItemType $linkKind -Path (Join-Path $sourceRepos 'linked-org') -Target $externalTarget -ErrorAction Stop
+        $null = New-Item -ItemType $linkKind -Path (Join-Path $sourceRepos 'microsoft' 'linked-repo') -Target $externalTarget -ErrorAction Stop
+        $null = New-Item -ItemType Directory -Path (Join-Path $externalTarget 'hidden-repo') -Force -ErrorAction Stop
+
+        $childScript = Join-Path $discoveryRoot 'test-repo-discovery.ps1'
+        Set-Content -LiteralPath $childScript -Encoding utf8 -Value @'
+param(
+    [Parameter(Mandatory)][string]$AssemblyPath,
+    [Parameter(Mandatory)][string]$SourceRepos,
+    [Parameter(Mandatory)][string]$AltRepos,
+    [Parameter(Mandatory)][string]$Outside
+)
+$ErrorActionPreference = 'Stop'
+# Empty PATH guarantees zero external git invocations succeed or are needed.
+$env:PATH = ''
+$env:SOURCE_REPOS = $SourceRepos
+$module = Import-Module $AssemblyPath -Force -PassThru -ErrorAction Stop
+try {
+    $predictorType = [WorktreePredictor.WorktreeCommandPredictor]
+    $flags = [Reflection.BindingFlags]'Instance,NonPublic'
+    $instance = $predictorType.GetProperty('Instance', [Reflection.BindingFlags]'Static,NonPublic').GetValue($null)
+    $client = [System.Management.Automation.Subsystem.Prediction.PredictionClient]::new(
+        'DiscoveryFixture', [System.Management.Automation.Subsystem.Prediction.PredictionClientKind]::Terminal)
+
+    function Wait-RepoCache([string]$ExpectedRoot) {
+        $deadline = [datetime]::UtcNow.AddSeconds(5)
+        while ([datetime]::UtcNow -lt $deadline) {
+            $refreshing = $predictorType.GetField('_refreshingRepos', $flags).GetValue($instance)
+            $cachedRoot = $predictorType.GetField('_cachedRepoRoot', $flags).GetValue($instance)
+            $ticks = $predictorType.GetField('_repoCacheTimeTicks', $flags).GetValue($instance)
+            if ($refreshing -eq 0 -and $ticks -gt [datetime]::MinValue.Ticks -and
+                [string]::Equals($cachedRoot, $ExpectedRoot, $(if ([IO.Path]::DirectorySeparatorChar -eq '\') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }))) {
+                return
+            }
+            Start-Sleep -Milliseconds 25
+        }
+        throw "Timed out waiting for repository cache refresh for '$ExpectedRoot'."
+    }
+
+    function Get-Suggestions([string]$Line) {
+        $tokens = $null; $errors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Line, [ref]$tokens, [ref]$errors)
+        $context = [System.Management.Automation.Subsystem.Prediction.PredictionContext]::new($ast, $tokens)
+        $pkg = $instance.GetSuggestion($client, $context, [Threading.CancellationToken]::None)
+        @($pkg.SuggestionEntries | ForEach-Object SuggestionText)
+    }
+
+    $predictorType::UpdateWorkingDirectory($Outside)
+    Wait-RepoCache $SourceRepos
+
+    $s1 = Get-Suggestions 'Set-Repository seng'
+    if (($s1 -join ',') -cne 'Set-Repository SEnglard') { throw "Expected SEnglard, got: $($s1 -join ',')" }
+
+    $s2 = Get-Suggestions 'Set-Repository wid'
+    if (($s2 -join ',') -cne 'Set-Repository other/widget,Set-Repository shmuelie/widget') { throw "Expected qualified widget matches, got: $($s2 -join ',')" }
+
+    $s3 = Get-Suggestions 'Set-Repository -Org shmuelie wid'
+    if (($s3 -join ',') -cne 'Set-Repository -Org shmuelie widget') { throw "Expected org-scoped bare widget, got: $($s3 -join ',')" }
+
+    $sOrg = Get-Suggestions 'Set-Repository -Org mic'
+    if (($sOrg -join ',') -cne 'Set-Repository -Org microsoft') { throw "Expected microsoft org, got: $($sOrg -join ',')" }
+
+    $sUpd = Get-Suggestions 'Update-AllWorktrees -Organization shmuelie -Name mod'
+    if (($sUpd -join ',') -cne 'Update-AllWorktrees -Organization shmuelie -Name powershell-modules') { throw "Expected powershell-modules for Update-AllWorktrees, got: $($sUpd -join ',')" }
+
+    $sRep = Get-Suggestions 'Repair-RepositoryLayout -Organization oth'
+    if (($sRep -join ',') -cne 'Repair-RepositoryLayout -Organization other') { throw "Expected other for Repair-RepositoryLayout, got: $($sRep -join ',')" }
+
+    foreach ($excluded in 'ignored', 'linked', 'hidden') {
+        $bad = Get-Suggestions "Set-Repository $excluded"
+        if ($bad.Count -ne 0) { throw "Excluded path leaked for '$excluded': $($bad -join ',')" }
+    }
+
+    # Relative -Root resolves against PowerShell CWD tracked via UpdateWorkingDirectory,
+    # never leaking SOURCE_REPOS entries while switching roots.
+    $relAlt = [IO.Path]::GetRelativePath($Outside, $AltRepos)
+    $initialAlt = Get-Suggestions "Set-Repository -Root '$relAlt' term"
+    if ($initialAlt.Count -ne 0) { throw "SOURCE_REPOS leaked into explicit -Root: $($initialAlt -join ',')" }
+    Wait-RepoCache $AltRepos
+    $sAlt = Get-Suggestions "Set-Repository -Root '$relAlt' alt"
+    if (($sAlt -join ',') -cne "Set-Repository -Root '$relAlt' alt-repo") { throw "Expected alt-repo, got: $($sAlt -join ',')" }
+
+    # InvalidateCache refreshes newly added repositories.
+    $null = New-Item -ItemType Directory -Path (Join-Path $SourceRepos 'shmuelie/brand-new-repo/main') -Force -ErrorAction Stop
+    $predictorType::InvalidateCache()
+    $predictorType::UpdateWorkingDirectory($Outside)
+    Wait-RepoCache $SourceRepos
+    $sNew = Get-Suggestions 'Set-Repository brand'
+    if (($sNew -join ',') -cne 'Set-Repository brand-new-repo') { throw "Expected brand-new-repo after invalidation, got: $($sNew -join ',')" }
+
+    # Unsetting SOURCE_REPOS fails closed instead of serving stale cached entries.
+    $env:SOURCE_REPOS = $null
+    $sUnset = Get-Suggestions 'Set-Repository brand'
+    if ($sUnset.Count -ne 0) { throw "Unset SOURCE_REPOS leaked cached repo: $($sUnset -join ',')" }
+
+    'OK'
+} finally {
+    Remove-Module $module -Force -ErrorAction Ignore
+}
+'@
+        $output = & $predictionPwsh -NoProfile -NonInteractive -File $childScript `
+            -AssemblyPath (Join-Path $predictionBin 'WorktreePredictor.dll') `
+            -SourceRepos $sourceRepos -AltRepos $altRepos -Outside $outside 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated repository discovery test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        ($output -join "`n").Trim() | Should -BeExactly 'OK'
     }
 }
 

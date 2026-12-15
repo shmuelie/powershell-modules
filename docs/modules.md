@@ -65,7 +65,12 @@ Highlights:
 - `Restore-Items` preserves staged changes unless `-IncludeIndex` is specified.
 - `Set-Config` writes literal local, global or system settings with confirmation.
 - `Update-Worktrees -ChangedOnly` limits output to actionable worktree results.
-- A bundled `WorktreePredictor.dll` suggests branch names for worktree commands.
+- A bundled `WorktreePredictor.dll` suggests worktree branches, checkoutable
+  local branches, and local repository/organization names for `Shmuelie.Git`
+  commands (`Set-Worktree`, `Remove-Worktree`, `Move-Worktree`, `Lock-Worktree`,
+  `Unlock-Worktree`, `Get-WorktreePath`, `Add-Worktree`, `Set-Branch`,
+  `Remove-Branch`, `Set-Repository`, `Update-AllWorktrees`, and
+  `Repair-RepositoryLayout`) using substring matching.
 
 **Worktree navigation change:** `New-Worktree` and `Add-Worktree` now enter the
 created worktree by default, like `New-Repository`, even with an explicit `-Path`.
