@@ -7,6 +7,13 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- PowerShell wrapper cmdlets for Microsoft DSC v3 (`Get-DscConfig`,
+  `Test-DscConfig`, `Set-DscConfig`, `Export-DscConfig`, `Resolve-DscConfig`,
+  `Find-DscResource`, `Get-DscResourceState`, `Test-DscResourceState`, and
+  `Set-DscResourceState`) that invoke `dsc --progress-format json` with
+  real-time native `Write-Progress` streaming and guaranteed `-Completed`
+  cleanup, clean stderr passthrough, `-WhatIf`/`-Confirm` support, and
+  fail-closed structured JSON results. (Fixes #421.)
 - `PSResourceRepository` DSC resource to register and verify
   `Microsoft.PowerShell.PSResourceGet` repositories on PowerShell 7.4+ with URI
   normalization (`file://`, UNC, and trailing slashes), `Trusted`/`Priority`

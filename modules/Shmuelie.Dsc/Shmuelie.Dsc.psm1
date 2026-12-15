@@ -3561,3 +3561,19 @@ class PSResourceRepository {
         Set-DscPSResourceRepository -Name $this.Name -Uri $this.Uri -Trusted $this.Trusted -Priority $this.Priority
     }
 }
+
+Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' -File | ForEach-Object {
+    . $_.FullName
+}
+
+Export-ModuleMember -Function @(
+    'Get-DscConfig',
+    'Test-DscConfig',
+    'Set-DscConfig',
+    'Export-DscConfig',
+    'Resolve-DscConfig',
+    'Find-DscResource',
+    'Get-DscResourceState',
+    'Test-DscResourceState',
+    'Set-DscResourceState'
+)

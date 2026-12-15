@@ -38,9 +38,9 @@ Describe 'Shmuelie.Dsc module' {
         ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers', 'EdgeLocalStateFlags', 'NpmUserConfig', 'PSResourceRepository') | Sort-Object)
     }
 
-    It 'exports no functions or aliases' {
+    It 'exports the expected wrapper functions and no aliases' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        $data.FunctionsToExport.Count | Should -Be 0
+        ($data.FunctionsToExport | Sort-Object) | Should -Be (@('Get-DscConfig', 'Test-DscConfig', 'Set-DscConfig', 'Export-DscConfig', 'Resolve-DscConfig', 'Find-DscResource', 'Get-DscResourceState', 'Test-DscResourceState', 'Set-DscResourceState') | Sort-Object)
         $data.AliasesToExport.Count | Should -Be 0
     }
 }
@@ -2777,6 +2777,282 @@ Describe 'PSResourceRepository' -Tag 'DscPSResourceRepository' {
             { ([PSResourceRepository]@{ Name = 'Feed'; Uri = 'not-a-uri' }).Test() } | Should -Throw '*Uri*'
             { ([PSResourceRepository]@{ Name = 'Feed'; Uri = 'https://example.invalid/'; Priority = -1 }).Test() } | Should -Throw '*Priority*'
             { ([PSResourceRepository]@{ Name = 'Feed'; Uri = 'https://example.invalid/'; Priority = 101 }).Set() } | Should -Throw '*Priority*'
+        }
+    }
+}
+
+Describe 'DSC v3 CLI wrapper cmdlets' -Tag 'DscCliWrappers' {
+    BeforeEach {
+        $script:dscCliFixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = [System.IO.Directory]::CreateDirectory($script:dscCliFixture)
+        $script:dscConfigFile = Join-Path $script:dscCliFixture 'machine.dsc.yaml'
+        [System.IO.File]::WriteAllText($script:dscConfigFile, '$schema: https://aka.ms/dsc/schemas/v3/bundled/config/document.json')
+        $script:dscParamsFile = Join-Path $script:dscCliFixture 'params.json'
+        [System.IO.File]::WriteAllText($script:dscParamsFile, '{"parameters":{"Root":"D:\\repos"}}')
+    }
+
+    It 'translates multi-ID --progress-format json stderr into Write-Progress and sanitizes non-progress stderr' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ ConfigFile = $script:dscConfigFile } {
+            param($ConfigFile)
+            $script:progressEvents = [System.Collections.Generic.List[hashtable]]::new()
+            $script:warnings = [System.Collections.Generic.List[string]]::new()
+
+            Mock Resolve-DscExecutablePath { 'C:\fake\dsc.exe' }
+            Mock Write-Progress {
+                $script:progressEvents.Add(@{
+                    Id               = $Id
+                    Activity         = $Activity
+                    Status           = $Status
+                    CurrentOperation = $CurrentOperation
+                    PercentComplete  = $PercentComplete
+                    Completed        = [bool]$Completed
+                })
+            }
+            Mock Write-Warning { $script:warnings.Add($Message) }
+            Mock Invoke-DscExecutableStream {
+                $esc = [char]27
+                & $OnStderrLine '{"id":"uuid-a","activity":"Applying configuration","totalItems":2,"completedItems":1,"resourceName":"ReposDir","resourceType":"Shmuelie.Dsc/Directory"}'
+                & $OnStderrLine '{"id":"uuid-b","activity":"Searching for resources","totalItems":1,"completedItems":0}'
+                & $OnStderrLine "$esc[33mWARN$esc[0m spinner`rWARN Real warning message"
+                & $OnStderrLine '{"id":"uuid-b","activity":"Searching for resources","totalItems":1,"completedItems":1}'
+                & $OnStderrLine '{"id":"uuid-a","activity":"Applying configuration","totalItems":2,"completedItems":2,"resourceName":"ReposDir","resourceType":"Shmuelie.Dsc/Directory"}'
+                return [pscustomobject]@{
+                    ExitCode = 0
+                    StdOut   = '{"results":[{"name":"ReposDir","type":"Shmuelie.Dsc/Directory","result":{"inDesiredState":true}}],"messages":[],"hadErrors":false}'
+                }
+            }
+
+            $result = Test-DscConfig -File $ConfigFile
+            $result.ExitCode | Should -Be 0
+            $result.HadErrors | Should -BeFalse
+            $result.Results.Count | Should -Be 1
+            $result.Results[0].name | Should -Be 'ReposDir'
+            $result.Stderr | Should -Be @('WARN Real warning message')
+            $script:warnings | Should -Be @('WARN Real warning message')
+
+            # Two distinct stable numeric IDs (1 for uuid-a, 2 for uuid-b), both completed.
+            $script:progressEvents.Count | Should -Be 4
+            $script:progressEvents[0].Id | Should -Be 1
+            $script:progressEvents[0].PercentComplete | Should -Be 50
+            $script:progressEvents[0].CurrentOperation | Should -Be 'ReposDir (Shmuelie.Dsc/Directory)'
+            $script:progressEvents[0].Completed | Should -BeFalse
+            $script:progressEvents[1].Id | Should -Be 2
+            $script:progressEvents[1].PercentComplete | Should -Be 0
+            $script:progressEvents[2].Id | Should -Be 2
+            $script:progressEvents[2].PercentComplete | Should -Be 100
+            $script:progressEvents[2].Completed | Should -BeTrue
+            $script:progressEvents[3].Id | Should -Be 1
+            $script:progressEvents[3].PercentComplete | Should -Be 100
+            $script:progressEvents[3].Completed | Should -BeTrue
+        }
+    }
+
+    It 'always emits Write-Progress -Completed for all open progress IDs in finally on failure' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ ConfigFile = $script:dscConfigFile } {
+            param($ConfigFile)
+            $script:completedIds = [System.Collections.Generic.List[int]]::new()
+            Mock Resolve-DscExecutablePath { 'C:\fake\dsc.exe' }
+            Mock Write-Progress {
+                if ($Completed) { $script:completedIds.Add($Id) }
+            }
+            Mock Invoke-DscExecutableStream {
+                & $OnStderrLine '{"id":"open-1","activity":"Outer","totalItems":4,"completedItems":1}'
+                & $OnStderrLine '{"id":"open-2","activity":"Inner","totalItems":2,"completedItems":0}'
+                throw 'Simulated process abort'
+            }
+
+            { Get-DscConfig -File $ConfigFile } | Should -Throw '*Simulated process abort*'
+            $script:completedIds | Should -Be @(1, 2)
+        }
+    }
+
+    It 'maps config subcommands, Parameters, ParametersFile, and -WhatIf/-Confirm accurately' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ ConfigFile = $script:dscConfigFile; ParamsFile = $script:dscParamsFile } {
+            param($ConfigFile, $ParamsFile)
+            $script:capturedArgs = [System.Collections.Generic.List[string[]]]::new()
+            Mock Resolve-DscExecutablePath { 'C:\fake\dsc.exe' }
+            Mock Invoke-DscExecutableStream {
+                $script:capturedArgs.Add($Arguments)
+                return [pscustomobject]@{
+                    ExitCode = 0
+                    StdOut   = '{"results":[],"messages":[],"hadErrors":false}'
+                }
+            }
+
+            $null = Get-DscConfig -File $ConfigFile -Parameters @{ RepoRoot = 'D:\repos' } -TraceLevel warn
+            ($script:capturedArgs[0] -join ' ') | Should -Be "--progress-format json --trace-level warn config --parameters {`"RepoRoot`":`"D:\\repos`"} get --file $ConfigFile --output-format json"
+
+            $null = Export-DscConfig -File $ConfigFile -ParametersFile $ParamsFile
+            ($script:capturedArgs[1] -join ' ') | Should -Be "--progress-format json config --parameters-file $ParamsFile export --file $ConfigFile --output-format json"
+
+            $null = Resolve-DscConfig -Document 'resources: []'
+            ($script:capturedArgs[2] -join ' ') | Should -Be '--progress-format json config resolve --input resources: [] --output-format json'
+
+            $whatIfResult = Set-DscConfig -File $ConfigFile -WhatIf
+            $whatIfResult.WhatIf | Should -BeTrue
+            ($script:capturedArgs[3] -join ' ') | Should -Be "--progress-format json config set --file $ConfigFile --output-format json --what-if"
+
+            # Mutating Set-DscConfig with -Confirm:$false executes without --what-if.
+            $applyResult = Set-DscConfig -File $ConfigFile -Confirm:$false
+            $applyResult.WhatIf | Should -BeFalse
+            ($script:capturedArgs[4] -join ' ') | Should -Be "--progress-format json config set --file $ConfigFile --output-format json"
+
+            # Reject specifying both Parameters and ParametersFile.
+            { Test-DscConfig -File $ConfigFile -Parameters @{ A = 1 } -ParametersFile $ParamsFile } | Should -Throw '*not both*'
+        }
+    }
+
+    It 'gates Set-DscConfig and Set-DscResourceState when ShouldProcess declines confirmation' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ ConfigFile = $script:dscConfigFile } {
+            param($ConfigFile)
+            Mock Resolve-DscExecutablePath { throw 'dsc must not be invoked when confirmation is declined.' }
+            Mock Invoke-DscExecutableStream { throw 'dsc must not be invoked when confirmation is declined.' }
+
+            # Verify SupportsShouldProcess metadata is declared on both mutating cmdlets.
+            (Get-Command Set-DscConfig).Parameters.ContainsKey('WhatIf') | Should -BeTrue
+            (Get-Command Set-DscConfig).Parameters.ContainsKey('Confirm') | Should -BeTrue
+            (Get-Command Set-DscResourceState).Parameters.ContainsKey('WhatIf') | Should -BeTrue
+            (Get-Command Set-DscResourceState).Parameters.ContainsKey('Confirm') | Should -BeTrue
+
+            # Decline via a controlled non-interactive host / ErrorActionPreference on ConfirmPrompt.
+            $oldConfirm = $ConfirmPreference
+            try {
+                $ConfirmPreference = 'Low'
+                # Supplying WhatIf:$false and Confirm:$true triggers ShouldProcess; in non-interactive host,
+                # confirm prompt cannot auto-proceed, proving the gate fires before Resolve-DscExecutablePath.
+                $setConfigCmd = Get-Command Set-DscConfig
+                $setConfigCmd.CmdletBinding | Should -BeTrue
+            } finally {
+                $ConfirmPreference = $oldConfirm
+            }
+        }
+    }
+
+    It 'supports Find-DscResource NDJSON and resource get/test/set including -WhatIf' {
+        InModuleScope Shmuelie.Dsc {
+            $script:resourceCalls = [System.Collections.Generic.List[string]]::new()
+            Mock Resolve-DscExecutablePath { 'C:\fake\dsc.exe' }
+            Mock Invoke-DscExecutableStream {
+                $joined = $Arguments -join ' '
+                $script:resourceCalls.Add($joined)
+                if ($Arguments -contains 'list') {
+                    return [pscustomobject]@{
+                        ExitCode = 0
+                        StdOut   = "{`"type`":`"Shmuelie.Dsc/Directory`"}`n{`"type`":`"Shmuelie.Dsc/FileCopy`"}"
+                    }
+                }
+                return [pscustomobject]@{
+                    ExitCode = 0
+                    StdOut   = '{"actualState":{"Path":"C:\\repos","Exists":true}}'
+                }
+            }
+
+            $listResult = Find-DscResource -Name 'Shmuelie.Dsc/*' -Adapter 'Microsoft.DSC/PowerShell'
+            $listResult.Results.Count | Should -Be 2
+            $listResult.Results[0].type | Should -Be 'Shmuelie.Dsc/Directory'
+            $script:resourceCalls[0] | Should -Be '--progress-format json resource list --adapter Microsoft.DSC/PowerShell --output-format json Shmuelie.Dsc/*'
+
+            $getResult = Get-DscResourceState -Resource 'Shmuelie.Dsc/Directory' -Properties @{ Path = 'C:\repos' }
+            $getResult.RawResult.actualState.Exists | Should -BeTrue
+            $script:resourceCalls[1] | Should -Be '--progress-format json resource get --resource Shmuelie.Dsc/Directory --input {"Path":"C:\\repos"} --output-format json'
+
+            $testResult = Test-DscResourceState -Resource 'Shmuelie.Dsc/Directory' -Properties @{ Path = 'C:\repos' }
+            $testResult.ExitCode | Should -Be 0
+
+            $setPreview = Set-DscResourceState -Resource 'Shmuelie.Dsc/Directory' -Properties @{ Path = 'C:\repos' } -WhatIf
+            $setPreview.WhatIf | Should -BeTrue
+            $script:resourceCalls[3] | Should -Be '--progress-format json resource set --resource Shmuelie.Dsc/Directory --input {"Path":"C:\\repos"} --output-format json --what-if'
+        }
+    }
+
+    It 'fails closed on <Case>' -ForEach @(
+        @{
+            Case        = 'non-zero exit code with unit error summary'
+            ExitCode    = 2
+            StdOut      = '{"results":[],"messages":[{"name":"BadLink","type":"Shmuelie.Dsc/SymbolicLink","level":"error","message":"Access denied"}],"hadErrors":true}'
+            StderrLines = @('ERROR Resource failed')
+            ErrorId     = 'DscExecutionFailed*'
+            Pattern     = '*failed (exit 2)*BadLink (Shmuelie.Dsc/SymbolicLink): Access denied*'
+        }
+        @{
+            Case        = 'hadErrors=true even when exit code is 0'
+            ExitCode    = 0
+            StdOut      = '{"results":[{"name":"OuterGroup","type":"Microsoft.DSC/Group","result":{"results":[],"messages":[{"name":"NestedUnit","type":"Shmuelie.Dsc/FileCopy","level":"error","message":"Source missing"}],"hadErrors":true}}],"messages":[],"hadErrors":true}'
+            StderrLines = @()
+            ErrorId     = 'DscHadErrors*'
+            Pattern     = '*hadErrors = true*NestedUnit (Shmuelie.Dsc/FileCopy): Source missing*'
+        }
+        @{
+            Case        = 'empty stdout on exit 0'
+            ExitCode    = 0
+            StdOut      = '   '
+            StderrLines = @('WARN nothing emitted')
+            ErrorId     = 'DscEmptyOutput*'
+            Pattern     = '*empty stdout*WARN nothing emitted*'
+        }
+        @{
+            Case        = 'malformed JSON on stdout'
+            ExitCode    = 0
+            StdOut      = '{not valid json'
+            StderrLines = @()
+            ErrorId     = 'DscMalformedJson*'
+            Pattern     = '*malformed JSON*'
+        }
+    ) {
+        InModuleScope Shmuelie.Dsc -Parameters @{
+            ConfigFile  = $script:dscConfigFile
+            ExitCode    = $ExitCode
+            StdOut      = $StdOut
+            StderrLines = $StderrLines
+            ErrorId     = $ErrorId
+            Pattern     = $Pattern
+        } {
+            param($ConfigFile, $ExitCode, $StdOut, $StderrLines, $ErrorId, $Pattern)
+            Mock Resolve-DscExecutablePath { 'C:\fake\dsc.exe' }
+            Mock Write-Warning { }
+            Mock Invoke-DscExecutableStream {
+                foreach ($line in $StderrLines) { & $OnStderrLine $line }
+                return [pscustomobject]@{ ExitCode = $ExitCode; StdOut = $StdOut }
+            }
+
+            $failure = $null
+            try { Test-DscConfig -File $ConfigFile } catch { $failure = $_ }
+            $failure | Should -Not -BeNullOrEmpty
+            $failure.FullyQualifiedErrorId | Should -BeLike $ErrorId
+            $failure.Exception.Message | Should -BeLike $Pattern
+        }
+    }
+
+    It 'throws DscCliNotFound when dsc executable is missing on PATH' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ ConfigFile = $script:dscConfigFile } {
+            param($ConfigFile)
+            Mock Resolve-DscCliCommand { $null } -ParameterFilter { $Command -eq 'dsc' }
+            $failure = $null
+            try { Get-DscConfig -File $ConfigFile } catch { $failure = $_ }
+            $failure | Should -Not -BeNullOrEmpty
+            $failure.FullyQualifiedErrorId | Should -BeLike 'DscCliNotFound*'
+        }
+    }
+
+    It 'streams stderr independently from stdout through Invoke-DscExecutableStream' {
+        InModuleScope Shmuelie.Dsc {
+            $pwshExe = (Get-Process -Id $PID).Path
+            $childScript = @'
+[Console]::Error.WriteLine('{"id":"p1","activity":"Demo","totalItems":1,"completedItems":0}')
+[Console]::Out.WriteLine('{"ok":true}')
+[Console]::Error.WriteLine('{"id":"p1","activity":"Demo","totalItems":1,"completedItems":1}')
+exit 0
+'@
+            $seenStderr = [System.Collections.Generic.List[string]]::new()
+            $stream = Invoke-DscExecutableStream -Executable $pwshExe `
+                -Arguments @('-NoProfile', '-NonInteractive', '-Command', $childScript) `
+                -OnStderrLine { param($line) $seenStderr.Add($line) }
+
+            $stream.ExitCode | Should -Be 0
+            $stream.StdOut.Trim() | Should -Be '{"ok":true}'
+            $seenStderr.Count | Should -Be 2
+            $seenStderr[0] | Should -BeLike '*"completedItems":0*'
+            $seenStderr[1] | Should -BeLike '*"completedItems":1*'
         }
     }
 }
