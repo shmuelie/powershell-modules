@@ -34,6 +34,7 @@ Install-PSResource Shmuelie.Dsc
 | `VsCodeUserProfile` | `Name` | Manage a named VS Code user data profile in `storage.json` and symlink its config files. |
 | `ClaudeMcpServers` | `SourceFile` | Synchronize MCP server definitions from a shared JSON file into Claude Code user scope via `claude mcp`. |
 | `EdgeLocalStateFlags` | `LocalStatePath` | Manage `browser.enabled_labs_experiments` flags in Microsoft Edge's `Local State` JSON file. |
+| `NpmUserConfig` | `Path` | Manage a user's `.npmrc` default `registry` and required feed/auth configuration lines. |
 
 ## Usage
 
@@ -137,6 +138,14 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
   properties:
     LocalStatePath: C:\Users\me\AppData\Local\Microsoft\Edge\User Data\Local State
     FlagsFile: C:\dotfiles\edge-flags.json
+
+- name: Configure user .npmrc
+  type: Shmuelie.Dsc/NpmUserConfig
+  properties:
+    Path: C:\Users\me\.npmrc
+    Registry: https://registry.npmjs.org/
+    AuthLines:
+      - '//pkgs.example.invalid/npm/registry/:_authToken=${NPM_TOKEN}'
 ```
 
 ## Notes
