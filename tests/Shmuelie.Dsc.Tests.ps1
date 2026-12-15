@@ -35,7 +35,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers', 'EdgeLocalStateFlags', 'NpmUserConfig', 'PSResourceRepository') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers', 'EdgeLocalStateFlags', 'NpmUserConfig', 'PSResourceRepository', 'VsSettings') | Sort-Object)
     }
 
     It 'exports the expected wrapper functions and no aliases' {
@@ -3053,6 +3053,217 @@ exit 0
             $seenStderr.Count | Should -Be 2
             $seenStderr[0] | Should -BeLike '*"completedItems":0*'
             $seenStderr[1] | Should -BeLike '*"completedItems":1*'
+        }
+    }
+}
+
+Describe 'VsSettings' -Tag 'DscVsSettings' {
+    BeforeEach {
+        $script:vsFixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $script:vsLocalAppData = Join-Path $script:vsFixture 'LocalAppData'
+        $script:vsInstallDir = Join-Path $script:vsFixture 'VS18'
+        $script:vsDevenvPath = [System.IO.Path]::Combine($script:vsInstallDir, 'Common7', 'IDE', 'devenv.exe')
+        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($script:vsDevenvPath))
+        [System.IO.File]::WriteAllText($script:vsDevenvPath, 'stub')
+        $script:vsSettingsSource = Join-Path $script:vsFixture 'custom.vssettings'
+        [System.IO.File]::WriteAllText($script:vsSettingsSource, '<UserSettings version="1" />')
+    }
+
+    It 'imports settings via devenv.exe, writes SHA-256 stamp, converges idempotently, and re-imports on source change' {
+        InModuleScope Shmuelie.Dsc -Parameters @{
+            LocalAppData = $script:vsLocalAppData
+            InstallDir   = $script:vsInstallDir
+            DevenvPath   = $script:vsDevenvPath
+            SettingsFile = $script:vsSettingsSource
+        } {
+            param($LocalAppData, $InstallDir, $DevenvPath, $SettingsFile)
+            Mock Assert-DscWindowsPlatform { }
+            Mock Invoke-DscVsWhere {
+                @(
+                    [pscustomobject]@{
+                        instanceId          = 'a1b2c3d4'
+                        installationPath    = $InstallDir
+                        installationVersion = '18.0.35100.12'
+                        channelId           = 'VisualStudio.18.Release'
+                        productPath         = $DevenvPath
+                    }
+                )
+            } -ParameterFilter { $ProductId -eq 'Microsoft.VisualStudio.Product.Enterprise' }
+            Mock Test-DscVsDevenvRunning { $false }
+            Mock Invoke-DscVsDevenvImport {
+                $settingsDir = [System.IO.Path]::Combine($LocalAppData, 'Microsoft', 'VisualStudio', '18.0_a1b2c3d4', 'Settings')
+                $null = [System.IO.Directory]::CreateDirectory($settingsDir)
+                [System.IO.File]::WriteAllText((Join-Path $settingsDir 'CurrentSettings.vssettings'), '<UserSettings runtime="rewritten" />')
+                return 0
+            }
+
+            $resource = [VsSettings]@{
+                ProductId       = 'Microsoft.VisualStudio.Product.Enterprise'
+                ChannelId       = 'VisualStudio.18.Release'
+                SettingsFile    = $SettingsFile
+                LocalAppDataDir = $LocalAppData
+            }
+            $resource.Test() | Should -BeFalse
+            $before = $resource.Get()
+            $before.ProductId | Should -Be 'Microsoft.VisualStudio.Product.Enterprise'
+            $before.ChannelId | Should -Be 'VisualStudio.18.Release'
+            $before.SettingsFile | Should -Be $SettingsFile
+            $before.InSync | Should -BeFalse
+
+            $resource.Set()
+            Should -Invoke Invoke-DscVsDevenvImport -Times 1 -Exactly
+            $resource.Test() | Should -BeTrue
+            $resource.Get().InSync | Should -BeTrue
+
+            # Visual Studio rewriting CurrentSettings.vssettings does NOT cause false drift, and Set() is a no-op.
+            $currentPath = [System.IO.Path]::Combine($LocalAppData, 'Microsoft', 'VisualStudio', '18.0_a1b2c3d4', 'Settings', 'CurrentSettings.vssettings')
+            [System.IO.File]::WriteAllText($currentPath, '<UserSettings runtime="changed-by-ide" />')
+            $resource.Test() | Should -BeTrue
+            $resource.Set()
+            Should -Invoke Invoke-DscVsDevenvImport -Times 1 -Exactly
+
+            # Updating source .vssettings triggers drift and re-import.
+            [System.IO.File]::WriteAllText($SettingsFile, '<UserSettings version="2" />')
+            $resource.Test() | Should -BeFalse
+            $resource.Set()
+            Should -Invoke Invoke-DscVsDevenvImport -Times 2 -Exactly
+            $resource.Test() | Should -BeTrue
+        }
+    }
+
+    It 'matches instances by major-version prefix as well as exact ChannelId' {
+        InModuleScope Shmuelie.Dsc -Parameters @{
+            LocalAppData = $script:vsLocalAppData
+            InstallDir   = $script:vsInstallDir
+            DevenvPath   = $script:vsDevenvPath
+            SettingsFile = $script:vsSettingsSource
+        } {
+            param($LocalAppData, $InstallDir, $DevenvPath, $SettingsFile)
+            Mock Assert-DscWindowsPlatform { }
+            Mock Invoke-DscVsWhere {
+                @(
+                    [pscustomobject]@{
+                        instanceId          = 'deadbeef'
+                        installationPath    = $InstallDir
+                        installationVersion = '18.2.100.1'
+                        channelId           = 'VisualStudio.18.Preview'
+                        productPath         = $DevenvPath
+                    }
+                )
+            }
+            Mock Test-DscVsDevenvRunning { $false }
+            Mock Invoke-DscVsDevenvImport {
+                $settingsDir = [System.IO.Path]::Combine($LocalAppData, 'Microsoft', 'VisualStudio', '18.0_deadbeef', 'Settings')
+                $null = [System.IO.Directory]::CreateDirectory($settingsDir)
+                [System.IO.File]::WriteAllText((Join-Path $settingsDir 'CurrentSettings.vssettings'), '<UserSettings />')
+                return 0
+            }
+
+            $resource = [VsSettings]@{
+                ProductId       = 'Microsoft.VisualStudio.Product.Enterprise'
+                ChannelId       = '18'
+                SettingsFile    = $SettingsFile
+                LocalAppDataDir = $LocalAppData
+            }
+            $resource.Set()
+            $resource.Test() | Should -BeTrue
+        }
+    }
+
+    It 'refuses to import when devenv.exe is running and does not write a stamp' {
+        InModuleScope Shmuelie.Dsc -Parameters @{
+            LocalAppData = $script:vsLocalAppData
+            InstallDir   = $script:vsInstallDir
+            DevenvPath   = $script:vsDevenvPath
+            SettingsFile = $script:vsSettingsSource
+        } {
+            param($LocalAppData, $InstallDir, $DevenvPath, $SettingsFile)
+            Mock Assert-DscWindowsPlatform { }
+            Mock Invoke-DscVsWhere {
+                @([pscustomobject]@{
+                    instanceId          = 'a1b2c3d4'
+                    installationPath    = $InstallDir
+                    installationVersion = '18.0.1.0'
+                    channelId           = 'VisualStudio.18.Release'
+                    productPath         = $DevenvPath
+                })
+            }
+            Mock Test-DscVsDevenvRunning { $true }
+            Mock Invoke-DscVsDevenvImport { throw 'devenv must not be invoked when already running.' }
+
+            $resource = [VsSettings]@{
+                ProductId       = 'Microsoft.VisualStudio.Product.Enterprise'
+                ChannelId       = 'VisualStudio.18.Release'
+                SettingsFile    = $SettingsFile
+                LocalAppDataDir = $LocalAppData
+            }
+            { $resource.Set() } | Should -Throw '*devenv.exe is running*'
+            $stampPath = [System.IO.Path]::Combine($LocalAppData, 'Microsoft', 'VisualStudio', '18.0_a1b2c3d4', 'Settings', 'Shmuelie.Dsc.vssettings.sha256')
+            Test-Path -LiteralPath $stampPath | Should -BeFalse
+        }
+    }
+
+    It 'fails cleanly when SettingsFile or target VS instance is missing' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ LocalAppData = $script:vsLocalAppData; SettingsFile = $script:vsSettingsSource; Root = $script:vsFixture } {
+            param($LocalAppData, $SettingsFile, $Root)
+            Mock Assert-DscWindowsPlatform { }
+            Mock Invoke-DscVsWhere { @() }
+
+            $missingFile = [VsSettings]@{
+                ProductId       = 'Microsoft.VisualStudio.Product.Enterprise'
+                ChannelId       = 'VisualStudio.18.Release'
+                SettingsFile    = (Join-Path $Root 'missing.vssettings')
+                LocalAppDataDir = $LocalAppData
+            }
+            $missingFile.Test() | Should -BeFalse
+            { $missingFile.Set() } | Should -Throw '*does not exist*'
+
+            $missingInstance = [VsSettings]@{
+                ProductId       = 'Microsoft.VisualStudio.Product.Enterprise'
+                ChannelId       = 'VisualStudio.18.Release'
+                SettingsFile    = $SettingsFile
+                LocalAppDataDir = $LocalAppData
+            }
+            $missingInstance.Test() | Should -BeFalse
+            { $missingInstance.Set() } | Should -Throw '*No installed Visual Studio instance matched*'
+        }
+    }
+
+    It 'does not write the stamp when devenv.exe exits non-zero or times out' {
+        InModuleScope Shmuelie.Dsc -Parameters @{
+            LocalAppData = $script:vsLocalAppData
+            InstallDir   = $script:vsInstallDir
+            DevenvPath   = $script:vsDevenvPath
+            SettingsFile = $script:vsSettingsSource
+        } {
+            param($LocalAppData, $InstallDir, $DevenvPath, $SettingsFile)
+            Mock Assert-DscWindowsPlatform { }
+            Mock Invoke-DscVsWhere {
+                @([pscustomobject]@{
+                    instanceId          = 'a1b2c3d4'
+                    installationPath    = $InstallDir
+                    installationVersion = '18.0.1.0'
+                    channelId           = 'VisualStudio.18.Release'
+                    productPath         = $DevenvPath
+                })
+            }
+            Mock Test-DscVsDevenvRunning { $false }
+            Mock Invoke-DscVsDevenvImport { return 5 }
+
+            $resource = [VsSettings]@{
+                ProductId       = 'Microsoft.VisualStudio.Product.Enterprise'
+                ChannelId       = 'VisualStudio.18.Release'
+                SettingsFile    = $SettingsFile
+                LocalAppDataDir = $LocalAppData
+            }
+            { $resource.Set() } | Should -Throw '*exit 5*'
+            $stampPath = [System.IO.Path]::Combine($LocalAppData, 'Microsoft', 'VisualStudio', '18.0_a1b2c3d4', 'Settings', 'Shmuelie.Dsc.vssettings.sha256')
+            Test-Path -LiteralPath $stampPath | Should -BeFalse
+            $resource.Test() | Should -BeFalse
+
+            Mock Invoke-DscVsDevenvImport { throw [System.TimeoutException]::new('timed out') }
+            { $resource.Set() } | Should -Throw '*timed out*'
+            Test-Path -LiteralPath $stampPath | Should -BeFalse
         }
     }
 }

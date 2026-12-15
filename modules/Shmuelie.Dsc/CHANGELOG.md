@@ -7,6 +7,11 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `VsSettings` DSC resource (Windows-only) to idempotently import Visual Studio
+  `.vssettings` files for a target product/channel instance via `vswhere.exe`
+  and `devenv.exe /NoSplash /ResetSettings ... /Command "File.Exit"`, with
+  per-instance SHA-256 stamp tracking, running-IDE refusal, and bounded
+  timeout. (Fixes #423.)
 - PowerShell wrapper cmdlets for Microsoft DSC v3 (`Get-DscConfig`,
   `Test-DscConfig`, `Set-DscConfig`, `Export-DscConfig`, `Resolve-DscConfig`,
   `Find-DscResource`, `Get-DscResourceState`, `Test-DscResourceState`, and
