@@ -1,10 +1,12 @@
 # Shmuelie.Dsc
 
 Class-based [DSC v3](https://learn.microsoft.com/powershell/dsc/overview)
-resources for developer machine setup. Each resource is a PowerShell class
-implementing `Get()`, `Test()`, and `Set()`, exported via
-`DscResourcesToExport`. External-CLI resources wrap `copilot`, `uv`, `dotnet`, `pymanager`, and
-`claude`; the others use built-in PowerShell and .NET APIs.
+resources for developer machine setup, plus PowerShell wrapper cmdlets for
+invoking `dsc` with native `Write-Progress` reporting and structured JSON
+results. Each resource is a PowerShell class implementing `Get()`, `Test()`,
+and `Set()`, exported via `DscResourcesToExport`. External-CLI resources wrap
+`copilot`, `uv`, `dotnet`, `pymanager`, and `claude`; the wrapper cmdlets wrap
+`dsc`; the others use built-in PowerShell and .NET APIs.
 
 **Version:** 0.2.1
 
@@ -36,6 +38,20 @@ Install-PSResource Shmuelie.Dsc
 | `EdgeLocalStateFlags` | `LocalStatePath` | Manage `browser.enabled_labs_experiments` flags in Microsoft Edge's `Local State` JSON file. |
 | `NpmUserConfig` | `Path` | Manage a user's `.npmrc` default `registry` and required feed/auth configuration lines. |
 | `PSResourceRepository` | `Name` | Register and verify a `PSResourceGet` repository with URI normalization, trust, priority, and API version. |
+
+## Wrapper Cmdlets
+
+| Command | Wraps | Purpose |
+|---|---|---|
+| `Get-DscConfig` | `dsc config get` | Retrieve current state for a DSC v3 configuration document with native `Write-Progress`. |
+| `Test-DscConfig` | `dsc config test` | Test compliance against a DSC v3 configuration document with native `Write-Progress`. |
+| `Set-DscConfig` | `dsc config set` | Apply a DSC v3 configuration document (`-WhatIf` maps to `--what-if`; `-Confirm` gates mutation). |
+| `Export-DscConfig` | `dsc config export` | Export resources defined in a DSC v3 configuration document. |
+| `Resolve-DscConfig` | `dsc config resolve` | Resolve includes, parameters, and expressions in a DSC v3 configuration document. |
+| `Find-DscResource` | `dsc resource list` | List or filter available DSC v3 resources from NDJSON output. |
+| `Get-DscResourceState` | `dsc resource get` | Invoke `get` on a single DSC v3 resource (supports `-Properties`, `-File`, or `-All`). |
+| `Test-DscResourceState` | `dsc resource test` | Invoke `test` on a single DSC v3 resource. |
+| `Set-DscResourceState` | `dsc resource set` | Invoke `set` on a single DSC v3 resource (`-WhatIf` maps to `--what-if`; `-Confirm` gates mutation). |
 
 ## Usage
 
@@ -252,6 +268,7 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
 - `NuGetSource` requires the .NET SDK CLI (`dotnet`) on `PATH`.
 - `PythonRuntime` requires Python Install Manager (`pymanager`) on `PATH`.
 - `ClaudeMcpServers` requires the Claude Code CLI (`claude`) on `PATH`.
+- Wrapper cmdlets (`*-DscConfig`, `Find-DscResource`, `*-DscResourceState`) require the Microsoft DSC v3 CLI (`dsc`) on `PATH`.
 - `SymbolicLink` and `VsCodeUserProfile` on Windows require Developer Mode or an elevated session.
 - `ScheduledTask`, `LocalGroupMember`, `ChocoInstaller`, and `RegistryJsonString` are Windows-only.
 
