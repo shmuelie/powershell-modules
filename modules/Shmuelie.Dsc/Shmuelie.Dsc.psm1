@@ -1409,6 +1409,131 @@ function Read-DscTextLines {
     return [pscustomobject]@{ Lines = [string[]]$split; NewLine = $newline }
 }
 
+function ConvertTo-DscNormalizedRepositoryUri {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Uri
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Uri)) {
+        throw [System.ArgumentException]::new('Repository Uri must not be empty.', 'Uri')
+    }
+    $trimmed = $Uri.Trim()
+    $candidate = $trimmed
+    if ($candidate -match '^\\\\([^\\\/]+)(?:[\\\/](.*))?$') {
+        $hostPart = $Matches[1]
+        $restPart = if ($Matches[2]) { ($Matches[2] -replace '\\', '/').TrimStart('/') } else { '' }
+        $candidate = if ($restPart) { "file://$hostPart/$restPart" } else { "file://$hostPart" }
+    } elseif ($candidate -match '^([A-Za-z]):[\\\/](.*)$') {
+        $driveLetter = $Matches[1].ToUpperInvariant()
+        $restPart = ($Matches[2] -replace '\\', '/').TrimStart('/')
+        $candidate = "file:///${driveLetter}:/$restPart"
+    }
+
+    $parsed = $null
+    if (-not [System.Uri]::TryCreate($candidate, [System.UriKind]::Absolute, [ref]$parsed)) {
+        throw [System.ArgumentException]::new("Repository Uri '$Uri' is not a valid absolute URI or path.", 'Uri')
+    }
+
+    $normalized = $parsed.GetComponents(
+        [System.UriComponents]::SchemeAndServer -bor [System.UriComponents]::Path -bor [System.UriComponents]::Query,
+        [System.UriFormat]::Unescaped)
+    if ($parsed.Scheme -eq 'file' -and $normalized -match '^file:///([a-z]):/') {
+        $normalized = 'file:///' + $Matches[1].ToUpperInvariant() + $normalized.Substring(9)
+    }
+    while ($normalized.EndsWith('/') -and $normalized -notmatch '^[a-zA-Z][a-zA-Z0-9+.-]*:///?$' -and $normalized -notmatch '^file:///[A-Za-z]:/$') {
+        $normalized = $normalized.Substring(0, $normalized.Length - 1)
+    }
+    return $normalized
+}
+
+function Test-DscRepositoryUriEqual {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Actual,
+
+        [Parameter(Mandatory)]
+        [string]$Desired
+    )
+
+    $normActual = ConvertTo-DscNormalizedRepositoryUri -Uri $Actual
+    $normDesired = ConvertTo-DscNormalizedRepositoryUri -Uri $Desired
+    $comparison = if ($normActual.StartsWith('file://', [System.StringComparison]::OrdinalIgnoreCase) -and
+        $normDesired.StartsWith('file://', [System.StringComparison]::OrdinalIgnoreCase)) {
+        [System.StringComparison]::OrdinalIgnoreCase
+    } else {
+        [System.StringComparison]::Ordinal
+    }
+    return [string]::Equals($normActual, $normDesired, $comparison)
+}
+
+function Get-DscPSResourceRepository {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name
+    )
+
+    Get-PSResourceRepository -Name $Name -ErrorAction SilentlyContinue | Select-Object -First 1
+}
+
+function Register-DscPSResourceRepository {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name,
+
+        [Parameter(Mandatory)]
+        [string]$Uri,
+
+        [bool]$Trusted = $true,
+
+        [int]$Priority = 50,
+
+        [AllowEmptyString()]
+        [string]$ApiVersion = '',
+
+        [switch]$Force
+    )
+
+    $params = @{
+        Name        = $Name
+        Uri         = $Uri
+        Trusted     = $Trusted
+        Priority    = $Priority
+        ErrorAction = 'Stop'
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ApiVersion)) {
+        $params['ApiVersion'] = $ApiVersion
+    }
+    if ($Force) {
+        $params['Force'] = $true
+    }
+    Register-PSResourceRepository @params | Out-Null
+}
+
+function Set-DscPSResourceRepository {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name,
+
+        [Parameter(Mandatory)]
+        [string]$Uri,
+
+        [bool]$Trusted = $true,
+
+        [int]$Priority = 50
+    )
+
+    Set-PSResourceRepository -Name $Name -Uri $Uri -Trusted:$Trusted -Priority $Priority -ErrorAction Stop | Out-Null
+}
+
 # Resources -------------------------------------------------------------------
 
 <#
@@ -3290,5 +3415,149 @@ class NpmUserConfig {
 
         $content = ($output -join $newline) + $newline
         Write-DscUtf8NoBomFile -Path $resolvedPath -Content $content
+    }
+}
+
+<#
+.SYNOPSIS
+    Registers and verifies a Microsoft.PowerShell.PSResourceGet repository.
+
+.DESCRIPTION
+    Class-based DSC v3 resource that ensures a named PSResourceGet repository
+    is registered with the desired Uri, Trusted flag, Priority (0..100), and
+    optional ApiVersion on PowerShell 7.4+.
+
+    Normalizes equivalent URIs (such as UNC paths vs file:// URIs and trailing
+    slashes) to avoid false drift. Registers missing repositories via
+    Register-PSResourceRepository, updates drifted Uri/Trusted/Priority via
+    Set-PSResourceRepository, and re-registers with -Force when ApiVersion
+    drifts.
+
+.PROPERTY Name
+    The repository name. This is the key property.
+
+.PROPERTY Uri
+    The repository URI (https://, file://, local path, or UNC path).
+
+.PROPERTY Trusted
+    Whether the repository should be trusted. Defaults to $true.
+
+.PROPERTY Priority
+    Repository priority between 0 and 100. Defaults to 50.
+
+.PROPERTY ApiVersion
+    Optional PSResourceGet API version (for example, Local, V2, or V3).
+
+.PROPERTY Configured
+    Read-only. Reports whether the repository currently exists with all
+    desired properties matching.
+
+.EXAMPLE
+    - name: Register internal PSResourceGet feed
+      type: Shmuelie.Dsc/PSResourceRepository
+      properties:
+        Name: ContosoModules
+        Uri: https://pkgs.example.invalid/nuget/v3/index.json
+        Trusted: true
+        Priority: 50
+        ApiVersion: V3
+#>
+[DscResource()]
+class PSResourceRepository {
+    [DscProperty(Key)]
+    [string] $Name
+
+    [DscProperty(Mandatory)]
+    [string] $Uri
+
+    [DscProperty()]
+    [bool] $Trusted = $true
+
+    [DscProperty()]
+    [int] $Priority = 50
+
+    [DscProperty()]
+    [string] $ApiVersion = ''
+
+    [DscProperty(NotConfigurable)]
+    [bool] $Configured
+
+    hidden [void] ValidateArguments() {
+        if ([string]::IsNullOrWhiteSpace($this.Name)) {
+            throw [System.ArgumentException]::new('Repository Name must not be empty.', 'Name')
+        }
+        $null = ConvertTo-DscNormalizedRepositoryUri -Uri $this.Uri
+        if ($this.Priority -lt 0 -or $this.Priority -gt 100) {
+            throw [System.ArgumentOutOfRangeException]::new('Priority', 'Priority must be between 0 and 100.')
+        }
+    }
+
+    hidden [bool] TestRepositoryMatch([object]$Existing) {
+        if ($null -eq $Existing) {
+            return $false
+        }
+        if ([string]::IsNullOrWhiteSpace([string]$Existing.Uri) -or
+            -not (Test-DscRepositoryUriEqual -Actual ([string]$Existing.Uri) -Desired $this.Uri)) {
+            return $false
+        }
+        if ([bool]$Existing.Trusted -ne $this.Trusted) {
+            return $false
+        }
+        if ([int]$Existing.Priority -ne $this.Priority) {
+            return $false
+        }
+        if (-not [string]::IsNullOrWhiteSpace($this.ApiVersion) -and
+            -not [string]::Equals([string]$Existing.ApiVersion, $this.ApiVersion, [System.StringComparison]::OrdinalIgnoreCase)) {
+            return $false
+        }
+        return $true
+    }
+
+    [PSResourceRepository] Get() {
+        $this.ValidateArguments()
+        $existing = Get-DscPSResourceRepository -Name $this.Name
+        if ($null -eq $existing) {
+            return [PSResourceRepository]@{
+                Name       = $this.Name
+                Uri        = ''
+                Trusted    = $false
+                Priority   = 0
+                ApiVersion = ''
+                Configured = $false
+            }
+        }
+        return [PSResourceRepository]@{
+            Name       = [string]$existing.Name
+            Uri        = [string]$existing.Uri
+            Trusted    = [bool]$existing.Trusted
+            Priority   = [int]$existing.Priority
+            ApiVersion = [string]$existing.ApiVersion
+            Configured = $this.TestRepositoryMatch($existing)
+        }
+    }
+
+    [bool] Test() {
+        $this.ValidateArguments()
+        $existing = Get-DscPSResourceRepository -Name $this.Name
+        return $this.TestRepositoryMatch($existing)
+    }
+
+    [void] Set() {
+        $this.ValidateArguments()
+        $existing = Get-DscPSResourceRepository -Name $this.Name
+        if ($null -eq $existing) {
+            Register-DscPSResourceRepository -Name $this.Name -Uri $this.Uri -Trusted $this.Trusted -Priority $this.Priority -ApiVersion $this.ApiVersion
+            return
+        }
+        if ($this.TestRepositoryMatch($existing)) {
+            return
+        }
+        $apiVersionDrifted = -not [string]::IsNullOrWhiteSpace($this.ApiVersion) -and
+            -not [string]::Equals([string]$existing.ApiVersion, $this.ApiVersion, [System.StringComparison]::OrdinalIgnoreCase)
+        if ($apiVersionDrifted) {
+            Register-DscPSResourceRepository -Name $this.Name -Uri $this.Uri -Trusted $this.Trusted -Priority $this.Priority -ApiVersion $this.ApiVersion -Force
+            return
+        }
+        Set-DscPSResourceRepository -Name $this.Name -Uri $this.Uri -Trusted $this.Trusted -Priority $this.Priority
     }
 }

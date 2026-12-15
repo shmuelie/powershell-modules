@@ -35,6 +35,7 @@ Install-PSResource Shmuelie.Dsc
 | `ClaudeMcpServers` | `SourceFile` | Synchronize MCP server definitions from a shared JSON file into Claude Code user scope via `claude mcp`. |
 | `EdgeLocalStateFlags` | `LocalStatePath` | Manage `browser.enabled_labs_experiments` flags in Microsoft Edge's `Local State` JSON file. |
 | `NpmUserConfig` | `Path` | Manage a user's `.npmrc` default `registry` and required feed/auth configuration lines. |
+| `PSResourceRepository` | `Name` | Register and verify a `PSResourceGet` repository with URI normalization, trust, priority, and API version. |
 
 ## Usage
 
@@ -146,6 +147,15 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
     Registry: https://registry.npmjs.org/
     AuthLines:
       - '//pkgs.example.invalid/npm/registry/:_authToken=${NPM_TOKEN}'
+
+- name: Register a PSResourceGet repository
+  type: Shmuelie.Dsc/PSResourceRepository
+  properties:
+    Name: ContosoModules
+    Uri: https://pkgs.example.invalid/nuget/v3/index.json
+    Trusted: true
+    Priority: 50
+    ApiVersion: V3
 ```
 
 ## Notes
@@ -236,7 +246,7 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
 ## Requirements
 
 - PowerShell 7.4 or later.
-- `SavePSResource` requires `Microsoft.PowerShell.PSResourceGet` (`Save-PSResource`).
+- `SavePSResource` and `PSResourceRepository` require `Microsoft.PowerShell.PSResourceGet`.
 - `CopilotPlugin` / `CopilotMarketplace` require the GitHub Copilot CLI (`copilot`) on `PATH`.
 - `UvTool` requires the `uv` CLI on `PATH`.
 - `NuGetSource` requires the .NET SDK CLI (`dotnet`) on `PATH`.

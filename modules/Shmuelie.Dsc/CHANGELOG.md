@@ -7,6 +7,10 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `PSResourceRepository` DSC resource to register and verify
+  `Microsoft.PowerShell.PSResourceGet` repositories on PowerShell 7.4+ with URI
+  normalization (`file://`, UNC, and trailing slashes), `Trusted`/`Priority`
+  updates, and `-Force` re-registration on `ApiVersion` drift. (Fixes #418.)
 - `NpmUserConfig` DSC resource to manage a user's `.npmrc` default `registry`
   and required feed/auth lines while preserving unrelated entries and writing
   UTF-8 without BOM. (Fixes #417.)
