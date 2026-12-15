@@ -38,6 +38,7 @@ Install-PSResource Shmuelie.Dsc
 | `EdgeLocalStateFlags` | `LocalStatePath` | Manage `browser.enabled_labs_experiments` flags in Microsoft Edge's `Local State` JSON file. |
 | `NpmUserConfig` | `Path` | Manage a user's `.npmrc` default `registry` and required feed/auth configuration lines. |
 | `PSResourceRepository` | `Name` | Register and verify a `PSResourceGet` repository with URI normalization, trust, priority, and API version. |
+| `VsSettings` | `ProductId`, `ChannelId` | Idempotently import a Visual Studio `.vssettings` file via `devenv.exe` with per-instance SHA-256 stamp tracking. |
 
 ## Wrapper Cmdlets
 
@@ -172,6 +173,13 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
     Trusted: true
     Priority: 50
     ApiVersion: V3
+
+- name: Import Visual Studio settings (Windows)
+  type: Shmuelie.Dsc/VsSettings
+  properties:
+    ProductId: Microsoft.VisualStudio.Product.Enterprise
+    ChannelId: VisualStudio.18.Release
+    SettingsFile: C:\dotfiles\vs\settings.vssettings
 ```
 
 ## Notes
@@ -270,7 +278,7 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
 - `ClaudeMcpServers` requires the Claude Code CLI (`claude`) on `PATH`.
 - Wrapper cmdlets (`*-DscConfig`, `Find-DscResource`, `*-DscResourceState`) require the Microsoft DSC v3 CLI (`dsc`) on `PATH`.
 - `SymbolicLink` and `VsCodeUserProfile` on Windows require Developer Mode or an elevated session.
-- `ScheduledTask`, `LocalGroupMember`, `ChocoInstaller`, and `RegistryJsonString` are Windows-only.
+- `ScheduledTask`, `LocalGroupMember`, `ChocoInstaller`, `RegistryJsonString`, and `VsSettings` are Windows-only.
 
 ## Changelog
 

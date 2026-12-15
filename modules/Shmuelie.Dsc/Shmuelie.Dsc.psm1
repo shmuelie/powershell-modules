@@ -1534,6 +1534,216 @@ function Set-DscPSResourceRepository {
     Set-PSResourceRepository -Name $Name -Uri $Uri -Trusted:$Trusted -Priority $Priority -ErrorAction Stop | Out-Null
 }
 
+function Get-DscVsWherePath {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    $programFilesX86 = ${env:ProgramFiles(x86)}
+    if (-not [string]::IsNullOrWhiteSpace($programFilesX86)) {
+        $candidate = [System.IO.Path]::Combine($programFilesX86, 'Microsoft Visual Studio', 'Installer', 'vswhere.exe')
+        if (Test-Path -LiteralPath $candidate -PathType Leaf -ErrorAction SilentlyContinue) {
+            return $candidate
+        }
+    }
+    $resolved = Resolve-DscCliCommand -Command 'vswhere'
+    if ($null -ne $resolved) {
+        return $resolved.Source
+    }
+    return $null
+}
+
+function Invoke-DscVsWhere {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$ProductId
+    )
+
+    Assert-DscWindowsPlatform -ResourceName 'VsSettings'
+    Assert-DscSafeArgument -Value $ProductId -Name 'ProductId'
+    $vsWhere = Get-DscVsWherePath
+    if ([string]::IsNullOrWhiteSpace($vsWhere)) {
+        $PSCmdlet.WriteObject([object[]]@(), $false)
+        return
+    }
+
+    $previousExitCode = Get-Variable LASTEXITCODE -Scope Global -ErrorAction Ignore
+    $previousValue = if ($previousExitCode) { $previousExitCode.Value } else { $null }
+    $PSNativeCommandUseErrorActionPreference = $false
+    try {
+        $global:LASTEXITCODE = $null
+        $raw = @(& $vsWhere -products $ProductId -prerelease -format json -utf8 2>&1)
+        $exitCode = $global:LASTEXITCODE
+    } finally {
+        if ($previousExitCode) { $global:LASTEXITCODE = $previousValue }
+        else { Remove-Variable LASTEXITCODE -Scope Global -ErrorAction Ignore -WhatIf:$false -Confirm:$false }
+    }
+    $result = [pscustomobject]@{
+        Output   = @($raw | ForEach-Object { Remove-DscAnsiEscape ([string]$_) })
+        ExitCode = $exitCode
+    }
+    Assert-DscCliResult -Result $result -Operation 'Visual Studio instance discovery'
+
+    $jsonText = ($result.Output -join "`n").Trim()
+    if ([string]::IsNullOrWhiteSpace($jsonText)) {
+        $PSCmdlet.WriteObject([object[]]@(), $false)
+        return
+    }
+    $parsed = ConvertFrom-Json -InputObject $jsonText -NoEnumerate -ErrorAction Stop
+    $PSCmdlet.WriteObject(@($parsed), $false)
+}
+
+function Find-DscVsInstance {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$ProductId,
+
+        [Parameter(Mandatory)]
+        [string]$ChannelId
+    )
+
+    $instances = @(Invoke-DscVsWhere -ProductId $ProductId)
+    $isVersionPrefix = $ChannelId -match '^(\d+)(?:\.(\d+))?$'
+    $matchesList = [System.Collections.Generic.List[pscustomobject]]::new()
+
+    foreach ($inst in $instances) {
+        if ($null -eq $inst) { continue }
+        $instanceId = [string]$inst.instanceId
+        $installPath = [string]$inst.installationPath
+        $installVerText = [string]$inst.installationVersion
+        $parsedVer = $null
+        if ([string]::IsNullOrWhiteSpace($instanceId) -or
+            [string]::IsNullOrWhiteSpace($installPath) -or
+            -not [version]::TryParse($installVerText, [ref]$parsedVer)) {
+            continue
+        }
+
+        $instChannel = [string]$inst.channelId
+        $matched = [string]::Equals($instChannel, $ChannelId, [System.StringComparison]::OrdinalIgnoreCase)
+        if (-not $matched -and $isVersionPrefix) {
+            $prefixPattern = "^$([regex]::Escape($ChannelId))(?:\.|$)"
+            $matched = $installVerText -match $prefixPattern
+        }
+        if (-not $matched) { continue }
+
+        $productPath = [string]$inst.productPath
+        if ([string]::IsNullOrWhiteSpace($productPath)) {
+            $productPath = [System.IO.Path]::Combine($installPath, 'Common7', 'IDE', 'devenv.exe')
+        }
+        $matchesList.Add([pscustomobject]@{
+            InstanceId          = $instanceId
+            InstallationPath    = $installPath
+            InstallationVersion = $parsedVer
+            MajorVersion        = $parsedVer.Major
+            ChannelId           = $instChannel
+            ProductPath         = $productPath
+        })
+    }
+
+    if ($matchesList.Count -eq 0) {
+        return $null
+    }
+    return ($matchesList | Sort-Object -Property InstallationVersion -Descending | Select-Object -First 1)
+}
+
+function Get-DscVsSettingsPaths {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [pscustomobject]$Instance,
+
+        [AllowEmptyString()]
+        [string]$LocalAppDataDir = ''
+    )
+
+    $localAppData = if (-not [string]::IsNullOrWhiteSpace($LocalAppDataDir)) {
+        Resolve-DscFileSystemPath -Path $LocalAppDataDir -Name 'LocalAppDataDir'
+    } else {
+        if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+            $env:LOCALAPPDATA
+        } else {
+            [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::LocalApplicationData)
+        }
+    }
+    $settingsDir = [System.IO.Path]::Combine($localAppData, 'Microsoft', 'VisualStudio', "$($Instance.MajorVersion).0_$($Instance.InstanceId)", 'Settings')
+    return [pscustomobject]@{
+        SettingsDir         = $settingsDir
+        CurrentSettingsPath = Join-Path $settingsDir 'CurrentSettings.vssettings'
+        StampPath           = Join-Path $settingsDir 'Shmuelie.Dsc.vssettings.sha256'
+    }
+}
+
+function Test-DscVsDevenvRunning {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$DevenvPath
+    )
+
+    $targetFull = [System.IO.Path]::GetFullPath($DevenvPath)
+    foreach ($proc in @(Get-Process -Name 'devenv' -ErrorAction SilentlyContinue)) {
+        try {
+            $procPath = $proc.Path
+            if (-not [string]::IsNullOrWhiteSpace($procPath) -and
+                [string]::Equals([System.IO.Path]::GetFullPath($procPath), $targetFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+                return $true
+            }
+        } catch {
+            # Ignore inaccessible processes owned by other sessions.
+        }
+    }
+    return $false
+}
+
+function Invoke-DscVsDevenvImport {
+    [CmdletBinding()]
+    [OutputType([int])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$DevenvPath,
+
+        [Parameter(Mandatory)]
+        [string]$SettingsFile,
+
+        [Parameter(Mandatory)]
+        [int]$TimeoutSeconds
+    )
+
+    $psi = [System.Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $DevenvPath
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    foreach ($arg in @('/NoSplash', '/ResetSettings', $SettingsFile, '/Command', 'File.Exit')) {
+        $null = $psi.ArgumentList.Add($arg)
+    }
+
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $psi
+    $started = $false
+    try {
+        $started = $process.Start()
+        if (-not $started) {
+            throw [System.InvalidOperationException]::new("Failed to start Visual Studio executable '$DevenvPath'.")
+        }
+        $exited = $process.WaitForExit($TimeoutSeconds * 1000)
+        if (-not $exited) {
+            try {
+                $process.Kill($true)
+                $process.WaitForExit(5000) | Out-Null
+            } catch {
+                # Best-effort termination after timeout.
+            }
+            throw [System.TimeoutException]::new("Visual Studio settings import timed out after $TimeoutSeconds seconds for '$SettingsFile'.")
+        }
+        return [int]$process.ExitCode
+    } finally {
+        $process.Dispose()
+    }
+}
+
 # Resources -------------------------------------------------------------------
 
 <#
@@ -3559,6 +3769,165 @@ class PSResourceRepository {
             return
         }
         Set-DscPSResourceRepository -Name $this.Name -Uri $this.Uri -Trusted $this.Trusted -Priority $this.Priority
+    }
+}
+
+<#
+.SYNOPSIS
+    Idempotently imports a Visual Studio .vssettings file for a target instance.
+
+.DESCRIPTION
+    Class-based DSC v3 resource (Windows-only) that locates a Visual Studio
+    installation via vswhere.exe using ProductId and ChannelId (or major-version
+    prefix), verifies whether CurrentSettings.vssettings exists and matches a
+    per-instance SHA-256 stamp of SettingsFile, refuses to disrupt a running
+    devenv.exe for that installation, and imports settings via
+    'devenv.exe /NoSplash /ResetSettings "<SettingsFile>" /Command "File.Exit"'
+    with a bounded timeout.
+
+    Writes the per-instance SHA-256 stamp only after devenv.exe exits cleanly
+    with code 0.
+
+.PROPERTY ProductId
+    Visual Studio product ID passed to vswhere -products (for example,
+    Microsoft.VisualStudio.Product.Enterprise). Part of the composite key.
+
+.PROPERTY ChannelId
+    Visual Studio channel ID (for example, VisualStudio.18.Release) or
+    major-version prefix (for example, 18 or 18.0). Part of the composite key.
+
+.PROPERTY SettingsFile
+    Path to the source .vssettings file to import.
+
+.PROPERTY TimeoutSeconds
+    Maximum number of seconds to wait for devenv.exe to finish importing and
+    exiting. Defaults to 180.
+
+.PROPERTY LocalAppDataDir
+    Optional override for the LOCALAPPDATA directory used to locate the target
+    instance's Settings folder. Defaults to $env:LOCALAPPDATA.
+
+.PROPERTY InSync
+    Read-only. Reports whether CurrentSettings.vssettings exists for the target
+    instance and its recorded SHA-256 stamp matches SettingsFile.
+
+.EXAMPLE
+    - name: Import Visual Studio Enterprise settings
+      type: Shmuelie.Dsc/VsSettings
+      properties:
+        ProductId: Microsoft.VisualStudio.Product.Enterprise
+        ChannelId: VisualStudio.18.Release
+        SettingsFile: C:\dotfiles\vs\settings.vssettings
+#>
+[DscResource()]
+class VsSettings {
+    [DscProperty(Key)]
+    [string] $ProductId
+
+    [DscProperty(Key)]
+    [string] $ChannelId
+
+    [DscProperty(Mandatory)]
+    [string] $SettingsFile
+
+    [DscProperty()]
+    [int] $TimeoutSeconds = 180
+
+    [DscProperty()]
+    [string] $LocalAppDataDir = ''
+
+    [DscProperty(NotConfigurable)]
+    [bool] $InSync
+
+    hidden [void] ValidateArguments() {
+        if ([string]::IsNullOrWhiteSpace($this.ProductId)) {
+            throw [System.ArgumentException]::new('ProductId must not be empty.', 'ProductId')
+        }
+        if ([string]::IsNullOrWhiteSpace($this.ChannelId)) {
+            throw [System.ArgumentException]::new('ChannelId must not be empty.', 'ChannelId')
+        }
+        $null = Resolve-DscFileSystemPath -Path $this.SettingsFile -Name 'SettingsFile'
+        if ($this.TimeoutSeconds -le 0) {
+            throw [System.ArgumentOutOfRangeException]::new('TimeoutSeconds', 'TimeoutSeconds must be greater than zero.')
+        }
+    }
+
+    [VsSettings] Get() {
+        return [VsSettings]@{
+            ProductId       = $this.ProductId
+            ChannelId       = $this.ChannelId
+            SettingsFile    = $this.SettingsFile
+            TimeoutSeconds  = $this.TimeoutSeconds
+            LocalAppDataDir = $this.LocalAppDataDir
+            InSync          = $this.Test()
+        }
+    }
+
+    [bool] Test() {
+        Assert-DscWindowsPlatform -ResourceName 'VsSettings'
+        $this.ValidateArguments()
+
+        $resolvedSettings = Resolve-DscFileSystemPath -Path $this.SettingsFile -Name 'SettingsFile'
+        if (-not (Test-Path -LiteralPath $resolvedSettings -PathType Leaf -ErrorAction Stop)) {
+            return $false
+        }
+
+        $instance = Find-DscVsInstance -ProductId $this.ProductId -ChannelId $this.ChannelId
+        if ($null -eq $instance) {
+            return $false
+        }
+
+        $paths = Get-DscVsSettingsPaths -Instance $instance -LocalAppDataDir $this.LocalAppDataDir
+        if (-not (Test-Path -LiteralPath $paths.CurrentSettingsPath -PathType Leaf -ErrorAction Stop)) {
+            return $false
+        }
+        if (-not (Test-Path -LiteralPath $paths.StampPath -PathType Leaf -ErrorAction Stop)) {
+            return $false
+        }
+
+        $expectedHash = (Get-FileHash -LiteralPath $resolvedSettings -Algorithm SHA256 -ErrorAction Stop).Hash
+        $recordedHash = (Get-Content -LiteralPath $paths.StampPath -Raw -ErrorAction Stop).Trim()
+        return [string]::Equals($recordedHash, $expectedHash, [System.StringComparison]::OrdinalIgnoreCase)
+    }
+
+    [void] Set() {
+        Assert-DscWindowsPlatform -ResourceName 'VsSettings'
+        $this.ValidateArguments()
+
+        $resolvedSettings = Resolve-DscFileSystemPath -Path $this.SettingsFile -Name 'SettingsFile'
+        if (-not (Test-Path -LiteralPath $resolvedSettings -PathType Leaf -ErrorAction Stop)) {
+            throw [System.IO.FileNotFoundException]::new("Visual Studio settings file '$($this.SettingsFile)' does not exist.", $resolvedSettings)
+        }
+
+        $instance = Find-DscVsInstance -ProductId $this.ProductId -ChannelId $this.ChannelId
+        if ($null -eq $instance) {
+            throw [System.InvalidOperationException]::new("No installed Visual Studio instance matched ProductId '$($this.ProductId)' and ChannelId '$($this.ChannelId)'.")
+        }
+
+        $paths = Get-DscVsSettingsPaths -Instance $instance -LocalAppDataDir $this.LocalAppDataDir
+        $expectedHash = (Get-FileHash -LiteralPath $resolvedSettings -Algorithm SHA256 -ErrorAction Stop).Hash
+        if ((Test-Path -LiteralPath $paths.CurrentSettingsPath -PathType Leaf -ErrorAction Stop) -and
+            (Test-Path -LiteralPath $paths.StampPath -PathType Leaf -ErrorAction Stop)) {
+            $recordedHash = (Get-Content -LiteralPath $paths.StampPath -Raw -ErrorAction Stop).Trim()
+            if ([string]::Equals($recordedHash, $expectedHash, [System.StringComparison]::OrdinalIgnoreCase)) {
+                return
+            }
+        }
+
+        if (-not (Test-Path -LiteralPath $instance.ProductPath -PathType Leaf -ErrorAction Stop)) {
+            throw [System.IO.FileNotFoundException]::new("Visual Studio executable '$($instance.ProductPath)' was not found.", $instance.ProductPath)
+        }
+
+        if (Test-DscVsDevenvRunning -DevenvPath $instance.ProductPath) {
+            throw [System.InvalidOperationException]::new("Cannot import Visual Studio settings while devenv.exe is running for '$($instance.InstallationPath)'. Close Visual Studio and retry.")
+        }
+
+        $exitCode = Invoke-DscVsDevenvImport -DevenvPath $instance.ProductPath -SettingsFile $resolvedSettings -TimeoutSeconds $this.TimeoutSeconds
+        if ($exitCode -ne 0) {
+            throw [System.InvalidOperationException]::new("Visual Studio devenv.exe failed to import '$($this.SettingsFile)' (exit $exitCode).")
+        }
+
+        Write-DscUtf8NoBomFile -Path $paths.StampPath -Content ($expectedHash + "`n")
     }
 }
 
