@@ -35,7 +35,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers', 'EdgeLocalStateFlags', 'NpmUserConfig') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers', 'EdgeLocalStateFlags', 'NpmUserConfig', 'PSResourceRepository') | Sort-Object)
     }
 
     It 'exports no functions or aliases' {
@@ -2606,6 +2606,177 @@ Describe 'NpmUserConfig' -Tag 'DscNpmUserConfig' {
             { ([NpmUserConfig]@{ Path = $Npmrc; Registry = '' }).Test() } | Should -Throw '*Registry*'
             { ([NpmUserConfig]@{ Path = $Npmrc; Registry = "https://example.invalid/`ninjected=1" }).Set() } | Should -Throw '*line breaks*'
             { ([NpmUserConfig]@{ Path = $Npmrc; Registry = 'https://registry.npmjs.org/'; AuthLines = @("a=1`nb=2") }).Test() } | Should -Throw '*line breaks*'
+        }
+    }
+}
+
+Describe 'PSResourceRepository' -Tag 'DscPSResourceRepository' {
+    BeforeEach {
+        Mock -ModuleName Shmuelie.Dsc Get-PSResourceRepository { throw 'Unexpected real repository read.' }
+        Mock -ModuleName Shmuelie.Dsc Register-PSResourceRepository { throw 'Unexpected real repository registration.' }
+        Mock -ModuleName Shmuelie.Dsc Set-PSResourceRepository { throw 'Unexpected real repository update.' }
+    }
+
+    It 'registers a missing repository with defaults and reports Configured afterward' {
+        InModuleScope Shmuelie.Dsc {
+            $script:repoStore = @{}
+            Mock Get-DscPSResourceRepository { $script:repoStore[$Name] }
+            Mock Register-DscPSResourceRepository {
+                $script:lastForce = [bool]$Force
+                $script:repoStore[$Name] = [pscustomobject]@{
+                    Name       = $Name
+                    Uri        = $Uri
+                    Trusted    = $Trusted
+                    Priority   = $Priority
+                    ApiVersion = if ($ApiVersion) { $ApiVersion } else { 'V3' }
+                }
+            }
+            Mock Set-DscPSResourceRepository { throw 'Set should not be called for a missing repository.' }
+
+            $resource = [PSResourceRepository]@{
+                Name = 'ContosoFeed'
+                Uri  = 'https://pkgs.example.invalid/nuget/v3/index.json'
+            }
+            $resource.Trusted | Should -BeTrue
+            $resource.Priority | Should -Be 50
+            $resource.Test() | Should -BeFalse
+            $before = $resource.Get()
+            $before.Configured | Should -BeFalse
+            $before.Uri | Should -Be ''
+
+            $resource.Set()
+
+            $script:lastForce | Should -BeFalse
+            Should -Invoke Register-DscPSResourceRepository -Times 1 -Exactly
+            $resource.Test() | Should -BeTrue
+            $after = $resource.Get()
+            $after.Configured | Should -BeTrue
+            $after.Trusted | Should -BeTrue
+            $after.Priority | Should -Be 50
+        }
+    }
+
+    It 'treats equivalent URIs as in sync without false drift: <Case>' -ForEach @(
+        @{ Case = 'UNC vs file URI'; Existing = '\\SERVER\Share\Modules\'; Desired = 'file://server/share/modules' }
+        @{ Case = 'file URI vs UNC'; Existing = 'file://server/share/modules/'; Desired = '\\server\share\modules' }
+        @{ Case = 'HTTPS trailing slash and default port'; Existing = 'https://PKGS.EXAMPLE.INVALID:443/v3/index.json/'; Desired = 'https://pkgs.example.invalid/v3/index.json' }
+        @{ Case = 'Windows drive path vs file URI'; Existing = 'C:\Modules\Feed\'; Desired = 'file:///c:/Modules/Feed' }
+    ) {
+        InModuleScope Shmuelie.Dsc -Parameters @{ ExistingUri = $Existing; DesiredUri = $Desired } {
+            param($ExistingUri, $DesiredUri)
+            Mock Get-DscPSResourceRepository {
+                [pscustomobject]@{
+                    Name       = 'LocalFeed'
+                    Uri        = $ExistingUri
+                    Trusted    = $true
+                    Priority   = 50
+                    ApiVersion = 'Local'
+                }
+            }
+            Mock Register-DscPSResourceRepository { throw 'Unexpected register on equivalent URI.' }
+            Mock Set-DscPSResourceRepository { throw 'Unexpected update on equivalent URI.' }
+
+            $resource = [PSResourceRepository]@{
+                Name       = 'LocalFeed'
+                Uri        = $DesiredUri
+                Trusted    = $true
+                Priority   = 50
+                ApiVersion = 'Local'
+            }
+            $resource.Test() | Should -BeTrue
+            $resource.Get().Configured | Should -BeTrue
+            $resource.Set()
+        }
+    }
+
+    It 'updates drifted Uri, Trusted, or Priority via Set-PSResourceRepository' {
+        InModuleScope Shmuelie.Dsc {
+            $script:repo = [pscustomobject]@{
+                Name       = 'ContosoFeed'
+                Uri        = 'https://old.example.invalid/v3/index.json'
+                Trusted    = $false
+                Priority   = 80
+                ApiVersion = 'V3'
+            }
+            Mock Get-DscPSResourceRepository { $script:repo }
+            Mock Register-DscPSResourceRepository { throw 'Register should not be called when ApiVersion matches.' }
+            Mock Set-DscPSResourceRepository {
+                $script:repo = [pscustomobject]@{
+                    Name       = $Name
+                    Uri        = $Uri
+                    Trusted    = $Trusted
+                    Priority   = $Priority
+                    ApiVersion = 'V3'
+                }
+            }
+
+            $resource = [PSResourceRepository]@{
+                Name       = 'ContosoFeed'
+                Uri        = 'https://new.example.invalid/v3/index.json'
+                Trusted    = $true
+                Priority   = 25
+                ApiVersion = 'V3'
+            }
+            $resource.Test() | Should -BeFalse
+            $resource.Get().Configured | Should -BeFalse
+            $resource.Set()
+
+            Should -Invoke Set-DscPSResourceRepository -Times 1 -Exactly
+            $resource.Test() | Should -BeTrue
+            $state = $resource.Get()
+            $state.Configured | Should -BeTrue
+            $state.Uri | Should -Be 'https://new.example.invalid/v3/index.json'
+            $state.Trusted | Should -BeTrue
+            $state.Priority | Should -Be 25
+        }
+    }
+
+    It 're-registers with -Force when ApiVersion drifts' {
+        InModuleScope Shmuelie.Dsc {
+            $script:repo = [pscustomobject]@{
+                Name       = 'ContosoFeed'
+                Uri        = 'https://pkgs.example.invalid/v3/index.json'
+                Trusted    = $true
+                Priority   = 50
+                ApiVersion = 'V2'
+            }
+            $script:forced = $false
+            Mock Get-DscPSResourceRepository { $script:repo }
+            Mock Set-DscPSResourceRepository { throw 'Set should not be used when ApiVersion drifts.' }
+            Mock Register-DscPSResourceRepository {
+                $script:forced = [bool]$Force
+                $script:repo = [pscustomobject]@{
+                    Name       = $Name
+                    Uri        = $Uri
+                    Trusted    = $Trusted
+                    Priority   = $Priority
+                    ApiVersion = $ApiVersion
+                }
+            }
+
+            $resource = [PSResourceRepository]@{
+                Name       = 'ContosoFeed'
+                Uri        = 'https://pkgs.example.invalid/v3/index.json'
+                Trusted    = $true
+                Priority   = 50
+                ApiVersion = 'V3'
+            }
+            $resource.Test() | Should -BeFalse
+            $resource.Set()
+
+            $script:forced | Should -BeTrue
+            Should -Invoke Register-DscPSResourceRepository -Times 1 -Exactly
+            $resource.Test() | Should -BeTrue
+            $resource.Get().ApiVersion | Should -Be 'V3'
+        }
+    }
+
+    It 'validates Name, Uri, and Priority bounds' {
+        InModuleScope Shmuelie.Dsc {
+            { ([PSResourceRepository]@{ Name = ''; Uri = 'https://example.invalid/' }).Test() } | Should -Throw '*Name*'
+            { ([PSResourceRepository]@{ Name = 'Feed'; Uri = 'not-a-uri' }).Test() } | Should -Throw '*Uri*'
+            { ([PSResourceRepository]@{ Name = 'Feed'; Uri = 'https://example.invalid/'; Priority = -1 }).Test() } | Should -Throw '*Priority*'
+            { ([PSResourceRepository]@{ Name = 'Feed'; Uri = 'https://example.invalid/'; Priority = 101 }).Set() } | Should -Throw '*Priority*'
         }
     }
 }
