@@ -20,6 +20,11 @@ BeforeAll {
         }
 
     }
+    $predictorProject = Join-Path $repoRoot 'modules' 'Shmuelie.Windows' 'Predictor' 'WindowsTerminalPredictor.csproj'
+    dotnet build $predictorProject --configuration Release --output $cmdletsBin --nologo "-bl:$(Join-Path $binlogRoot "windows-predictor-$([guid]::NewGuid()).binlog")"
+    if ($LASTEXITCODE -ne 0) {
+        throw 'WindowsTerminalPredictor build failed; cannot run Shmuelie.Windows tests.'
+    }
     Import-Module (Join-Path $repoRoot 'modules' 'Shmuelie.Windows' 'Shmuelie.Windows.psd1') -Force
 
     function Get-FreeSubstDriveLetter {
@@ -173,6 +178,67 @@ Describe 'WPR native errors (hermetic)' -Skip:(-not $IsWindows) {
         $result.Passed | Should -Be 91
         $result.Failed | Should -Be 0
         @($result.Cases | Where-Object { -not $_.Passed }) | Should -HaveCount 0
+    }
+}
+
+Describe 'Windows Terminal predictor suggestions (hermetic)' -Skip:(-not $IsWindows) {
+    It 'supports fuzzy Name matching, literal quoting, fragment scoping, and fail-closed behavior' {
+        $fixture = Join-Path $PSScriptRoot 'fixtures' 'Test-WindowsTerminalPrediction.ps1'
+        $fixtureRoot = Join-Path $TestDrive "windows-predictor-$([guid]::NewGuid().ToString('N'))"
+        $output = & pwsh -NoProfile -NonInteractive -File $fixture `
+            -AssemblyPath (Join-Path $repoRoot 'modules' 'Shmuelie.Windows' 'bin' 'WindowsTerminalPredictor.dll') `
+            -RootPath $fixtureRoot
+        $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
+        $result = ($output -join "`n") | ConvertFrom-Json -ErrorAction Stop
+        $result.Failed | Should -Be 0
+        $result.Passed | Should -Be 21
+        $result.ProfilesWithoutFragments | Should -Be 4
+        $result.ProfilesWithFragments | Should -Be 6
+    }
+
+    It 'registers and unregisters module-owned predictor instances without OnIdle subscriptions' {
+        $manifestPath = Join-Path $repoRoot 'modules' 'Shmuelie.Windows' 'Shmuelie.Windows.psd1'
+        $lifecycleScript = Join-Path $TestDrive ("windows-predictor-lifecycle-{0}.ps1" -f ([guid]::NewGuid().ToString('N')))
+        Set-Content -LiteralPath $lifecycleScript -Value @'
+param([Parameter(Mandatory)][string]$ManifestPath)
+$ErrorActionPreference = 'Stop'
+$beforeOnIdle = @(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -ErrorAction SilentlyContinue).Count
+$external = Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -Action { }
+$module = $null
+try {
+    $beforeWindowsTerminal = @((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name | Where-Object { $_ -eq 'WindowsTerminal' }).Count
+    $module = Import-Module $ManifestPath -PassThru -Force -ErrorAction Stop
+    $duringWindowsTerminal = @((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name | Where-Object { $_ -eq 'WindowsTerminal' }).Count
+    $duringOnIdle = @(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -ErrorAction SilentlyContinue).Count
+    Remove-Module $module -Force -ErrorAction Stop
+    $module = $null
+    $afterWindowsTerminal = @((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name | Where-Object { $_ -eq 'WindowsTerminal' }).Count
+    $afterOnIdle = @(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -ErrorAction SilentlyContinue).Count
+    [pscustomobject]@{
+        BeforeWindowsTerminal = $beforeWindowsTerminal
+        DuringWindowsTerminal = $duringWindowsTerminal
+        AfterWindowsTerminal = $afterWindowsTerminal
+        BeforeOnIdle = $beforeOnIdle
+        DuringOnIdle = $duringOnIdle
+        AfterOnIdle = $afterOnIdle
+    } | ConvertTo-Json -Compress
+}
+finally {
+    if ($module) { Remove-Module $module -Force -ErrorAction SilentlyContinue }
+    if ($external -and $external.PSObject.Properties.Name -contains 'PSEventSubscriber' -and $external.PSEventSubscriber) {
+        Unregister-Event -SubscriptionId $external.PSEventSubscriber.SubscriptionId -ErrorAction SilentlyContinue
+    }
+}
+'@
+
+        $output = & pwsh -NoProfile -NonInteractive -File $lifecycleScript -ManifestPath $manifestPath
+        $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
+        $result = ($output -join "`n") | ConvertFrom-Json -ErrorAction Stop
+        $result.BeforeWindowsTerminal | Should -Be 0
+        $result.DuringWindowsTerminal | Should -Be 1
+        $result.AfterWindowsTerminal | Should -Be 0
+        $result.DuringOnIdle | Should -Be ($result.BeforeOnIdle + 1)
+        $result.AfterOnIdle | Should -Be ($result.BeforeOnIdle + 1)
     }
 }
 

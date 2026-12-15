@@ -20,6 +20,22 @@ if ($IsWindows) {
     }
 }
 
+$script:predictorModule = $null
+$predictorPath = Join-Path $PSScriptRoot 'bin' 'WindowsTerminalPredictor.dll'
+if (Test-Path $predictorPath) {
+    $predictorRegistered = (Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'WindowsTerminal'
+    if (-not $predictorRegistered) {
+        $script:predictorModule = Import-Module $predictorPath -Force -PassThru -ErrorAction Stop
+    }
+}
+
+$ExecutionContext.SessionState.Module.OnRemove = {
+    if ($script:predictorModule) {
+        Remove-Module $script:predictorModule -Force -ErrorAction Ignore
+        $script:predictorModule = $null
+    }
+}
+
 $exportParams = @{
     Function = @(
         'Get-WindowsTerminalSettings', 'Get-WindowsTerminalProfile',
