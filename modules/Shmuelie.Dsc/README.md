@@ -8,7 +8,7 @@ and `Set()`, exported via `DscResourcesToExport`. External-CLI resources wrap
 `copilot`, `uv`, `dotnet`, `pymanager`, and `claude`; the wrapper cmdlets wrap
 `dsc`; the others use built-in PowerShell and .NET APIs.
 
-**Version:** 0.2.1
+**Version:** 0.3.0
 
 ## Install
 
