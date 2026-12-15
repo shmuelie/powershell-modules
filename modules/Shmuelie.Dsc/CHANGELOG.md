@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 ### Added
 - `VsSettings` DSC resource (Windows-only) to idempotently import Visual Studio
   `.vssettings` files for a target product/channel instance via `vswhere.exe`

@@ -1,11 +1,11 @@
 @{
     RootModule           = 'Shmuelie.Dsc.psm1'
-    ModuleVersion        = '0.2.1'
+    ModuleVersion        = '0.3.0'
     GUID                 = 'd4406e2b-fd8f-4311-aa4e-178d2794102a'
     Author               = 'Shmueli Englard'
     CompanyName          = 'Shmuelie'
     Copyright            = '(c) Shmueli Englard. All rights reserved.'
-    Description          = 'Class-based DSC v3 resources for developer machine setup: directories, file copies, symbolic links, PowerShell modules, Copilot plugins/marketplaces, uv/Python/NuGet tooling, Chocolatey, scheduled tasks, local groups, and registry JSON.'
+    Description          = 'Class-based DSC v3 resources for developer machine setup (directories, file copies, symlinks, PowerShell modules/repositories, VS Code/Visual Studio/Edge/npm/Claude/Copilot/uv/Python/NuGet tooling, Chocolatey, scheduled tasks, local groups, registry JSON) plus dsc CLI wrapper cmdlets with native Write-Progress.'
     PowerShellVersion    = '7.4'
     CompatiblePSEditions = @('Core')
     FunctionsToExport    = @('Get-DscConfig', 'Test-DscConfig', 'Set-DscConfig', 'Export-DscConfig', 'Resolve-DscConfig', 'Find-DscResource', 'Get-DscResourceState', 'Test-DscResourceState', 'Set-DscResourceState')
