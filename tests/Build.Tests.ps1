@@ -287,6 +287,15 @@ if ((Get-Module -Name Issue257FixtureDependency).Version -ne [version]'1.2.3') {
     It 'rebuilds an isolated binary fixture without locking the literal stage or deleting predictor neighbors' {
         $fixture = New-LiteralBuildFixture -Module Shmuelie.Git
         $binaryOutput = Join-Path $script:caseRoot 'output-[ab]'
+        $predictorSource = Join-Path $fixture.Source 'Predictor'
+        $null = [System.IO.Directory]::CreateDirectory($predictorSource)
+        Set-Content -LiteralPath (Join-Path $predictorSource 'WorktreePredictor.csproj') -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+'@
         $binaryProject = Join-Path $fixture.Source 'Predictor' 'WorktreePredictor.csproj'
         $binarySeed = Join-Path $script:caseRoot 'Fixture.dll'
         Add-Type -OutputAssembly $binarySeed -TypeDefinition @'

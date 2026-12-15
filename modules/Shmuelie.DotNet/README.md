@@ -27,6 +27,14 @@ Import-Module Shmuelie.DotNet
 objects with `PackageId`, `Version`, and `Updated`. Tool install and uninstall emit
 no success-stream objects. Mutating commands support `-WhatIf` and `-Confirm`.
 
+When the built `bin\DotNetToolPredictor.dll` is present, module import registers
+the bundled `DotNetTool` PSReadLine predictor. It offers fuzzy (case-insensitive
+substring) package-ID suggestions only for the package argument slots of
+`Update-DotNetTool` and `Uninstall-DotNetTool`, preserves already typed flags and
+parameter casing, and safely single-quotes package IDs when needed. Local
+`Update-DotNetTool -Local` suggestions track the current filesystem directory and
+refresh in the background with a short cache TTL.
+
 ## Examples
 
 ```powershell
