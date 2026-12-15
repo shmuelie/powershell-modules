@@ -40,9 +40,9 @@ are:
 | Shmuelie.VisualStudio | Not yet measured |
 | **Combined** | **1981.0 ms** |
 
-`Shmuelie.Git` still performs predictor registration during import when the
-bundled `WorktreePredictor.dll` is present in the built module artifact, but it
-no longer eagerly imports PSReadLine before registering the predictor.
+`Shmuelie.Git` and `Shmuelie.Utilities` perform predictor registration during
+import when their bundled predictor DLLs are present in the built module
+artifacts, and neither module eagerly imports PSReadLine before registering.
 
 ## Shmuelie.Git
 
@@ -180,6 +180,8 @@ Highlights:
 - Core helpers: `Test-IsElevated`, `Invoke-InLocation`, `Reset-TerminalModes`.
 - Tool management for `pip`, `uv`, and VS Code extensions, plus legacy .NET tool
   entry points; `Shmuelie.DotNet` is the canonical owner of .NET tool management.
+- A bundled `VsCodePredictor.dll` offers fuzzy profile/extension predictions for
+  VS Code profile and extension commands without subscribing to `PowerShell.OnIdle`.
 
 ## Shmuelie.Windows
 

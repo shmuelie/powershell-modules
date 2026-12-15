@@ -287,6 +287,15 @@ if ((Get-Module -Name Issue257FixtureDependency).Version -ne [version]'1.2.3') {
     It 'rebuilds an isolated binary fixture without locking the literal stage or deleting predictor neighbors' {
         $fixture = New-LiteralBuildFixture -Module Shmuelie.Git
         $binaryOutput = Join-Path $script:caseRoot 'output-[ab]'
+        $predictorRoot = Join-Path $fixture.Source 'Predictor'
+        $null = [System.IO.Directory]::CreateDirectory($predictorRoot)
+        Set-Content -LiteralPath (Join-Path $predictorRoot 'WorktreePredictor.csproj') -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+'@
         $binaryProject = Join-Path $fixture.Source 'Predictor' 'WorktreePredictor.csproj'
         $binarySeed = Join-Path $script:caseRoot 'Fixture.dll'
         Add-Type -OutputAssembly $binarySeed -TypeDefinition @'
@@ -332,6 +341,59 @@ $ExecutionContext.SessionState.Module.OnRemove = {
             }
         }
         $binaryCalls.Count | Should -Be 2
+    }
+
+    It 'builds predictor projects for non-Git modules into bin using assembly names' {
+        $fixture = New-LiteralBuildFixture -Module Shmuelie.Utilities
+        $predictorRoot = Join-Path $fixture.Source 'Predictor'
+        $null = [System.IO.Directory]::CreateDirectory($predictorRoot)
+        Set-Content -LiteralPath (Join-Path $predictorRoot 'VsCodePredictor.csproj') -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+'@
+        Set-Content -LiteralPath (Join-Path $predictorRoot 'VsCodePredictor.cs') -Value @'
+namespace VsCodePredictor;
+public sealed class Fixture { }
+'@
+        Add-Content -LiteralPath $fixture.Loader -Value @'
+$script:binaryFixture = Import-Module -Name (Join-Path $PSScriptRoot 'bin' 'VsCodePredictor.dll') -Force -PassThru -ErrorAction Stop
+Set-Content -LiteralPath (Join-Path $PSScriptRoot 'binary-path.txt') -Value $script:binaryFixture.Path
+$ExecutionContext.SessionState.Module.OnRemove = {
+    Remove-Module -ModuleInfo $script:binaryFixture -Force -ErrorAction Stop
+}
+'@
+        $binaryOutput = Join-Path $script:caseRoot 'output-[ab]'
+        $binaryProject = Join-Path $predictorRoot 'VsCodePredictor.csproj'
+        $binarySeed = Join-Path $script:caseRoot 'VsCodePredictor.dll'
+        Add-Type -OutputAssembly $binarySeed -TypeDefinition @'
+using System.Management.Automation;
+[Cmdlet(VerbsCommon.Get, "Issue431Fixture")]
+public sealed class Issue431FixtureCommand : PSCmdlet { }
+'@
+        $buildCalls = [System.Collections.Generic.List[string]]::new()
+        function dotnet {
+            if ($args[0] -ne 'build' -or $args[1] -ne $binaryProject -or
+                $args[2] -ne '--configuration' -or $args[3] -ne 'Release' -or
+                $args[4] -ne '--output' -or $args[5] -ne (Join-Path $binaryOutput '.predictor-build') -or
+                $args[6] -ne '--nologo' -or $args.Count -ne 7) {
+                throw "Unexpected fixture build arguments: $args"
+            }
+            $null = [System.IO.Directory]::CreateDirectory($args[5])
+            Copy-Item -LiteralPath $binarySeed -Destination (Join-Path $args[5] 'VsCodePredictor.dll')
+            $buildCalls.Add($args[1])
+            $global:LASTEXITCODE = 0
+        }
+        $function:dotnet = ${function:dotnet}.GetNewClosure()
+        foreach ($iteration in 1, 2) {
+            $artifact = & $fixture.Build -Module Shmuelie.Utilities -OutputPath $binaryOutput
+            (Get-Content -LiteralPath (Join-Path $artifact.FullName 'binary-path.txt') -Raw).Trim() |
+                Should -BeExactly (Join-Path $artifact.FullName 'bin' 'VsCodePredictor.dll')
+            Test-Path -LiteralPath (Join-Path $binaryOutput '.predictor-build') | Should -BeFalse
+        }
+        $buildCalls.Count | Should -Be 2
     }
 
     It 'stages only supported Windows outputs with stale experimental assets = <Stale>' -ForEach @(

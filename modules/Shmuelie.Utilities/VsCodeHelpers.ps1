@@ -60,6 +60,80 @@ function Assert-VsCodeGotoArgument {
     }
 }
 
+function Get-VsCodeStorageJsonPath {
+    if ($IsWindows) {
+        $appData = if ($env:APPDATA) {
+            $env:APPDATA
+        } else {
+            [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)
+        }
+
+        if ($appData) {
+            return Join-Path $appData 'Code\User\globalStorage\storage.json'
+        }
+
+        return $null
+    }
+
+    $home = if ($env:HOME) { $env:HOME } else { [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile) }
+    if (-not $home) {
+        return $null
+    }
+
+    if ($IsMacOS) {
+        return Join-Path $home 'Library/Application Support/Code/User/globalStorage/storage.json'
+    }
+
+    $configRoot = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $home '.config' }
+    return Join-Path $configRoot 'Code/User/globalStorage/storage.json'
+}
+
+function Get-VsCodeProfileNames {
+    try {
+        $storageFile = Get-VsCodeStorageJsonPath
+        if (-not $storageFile -or -not (Test-Path -LiteralPath $storageFile)) {
+            return @()
+        }
+
+        $storage = Get-Content -LiteralPath $storageFile -Raw | ConvertFrom-Json
+        if ($null -eq $storage -or $null -eq $storage.userDataProfiles) {
+            return @()
+        }
+
+        $profilesNode = $storage.userDataProfiles
+        $profiles = if ($profilesNode -is [array]) {
+            $profilesNode
+        } elseif ($profilesNode.PSObject.Properties.Name -contains 'profiles' -and $profilesNode.profiles -is [array]) {
+            $profilesNode.profiles
+        } else {
+            @()
+        }
+
+        return @(
+            $profiles |
+                ForEach-Object { $_.name } |
+                Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+                Sort-Object -Unique
+        )
+    } catch {
+        return @()
+    }
+}
+
+function Invoke-VsCodePredictorCacheInvalidation {
+    $predictorType = 'VsCodePredictor.VsCodeCommandPredictor' -as [type]
+    if ($null -eq $predictorType) {
+        return
+    }
+
+    $invalidateMethod = $predictorType.GetMethod('InvalidateCache', [Type]::EmptyTypes)
+    if ($null -eq $invalidateMethod) {
+        return
+    }
+
+    $predictorType::InvalidateCache()
+}
+
 function Start-VsCode {
     <#
     .SYNOPSIS
@@ -131,13 +205,9 @@ function Start-VsCode {
 
         [ArgumentCompleter({
             param($commandName, $parameterName, $wordToComplete)
-            $storageFile = Join-Path $env:APPDATA 'Code\User\globalStorage\storage.json'
-            if (Test-Path $storageFile) {
-                $profiles = (Get-Content $storageFile -Raw | ConvertFrom-Json).userDataProfiles
-                @($profiles | ForEach-Object { $_.name }) |
-                    Where-Object { $_ -like "$wordToComplete*" } |
-                    ForEach-Object { if ($_ -match '\s') { "'$_'" } else { $_ } }
-            }
+            Get-VsCodeProfileNames |
+                Where-Object { $_ -like "$wordToComplete*" } |
+                ForEach-Object { if ($_ -match '\s') { "'$_'" } else { $_ } }
         })]
         [string]$Profile,
 
@@ -271,13 +341,9 @@ function Start-VsCodeChat {
 
         [ArgumentCompleter({
             param($commandName, $parameterName, $wordToComplete)
-            $storageFile = Join-Path $env:APPDATA 'Code\User\globalStorage\storage.json'
-            if (Test-Path $storageFile) {
-                $profiles = (Get-Content $storageFile -Raw | ConvertFrom-Json).userDataProfiles
-                @($profiles | ForEach-Object { $_.name }) |
-                    Where-Object { $_ -like "$wordToComplete*" } |
-                    ForEach-Object { if ($_ -match '\s') { "'$_'" } else { $_ } }
-            }
+            Get-VsCodeProfileNames |
+                Where-Object { $_ -like "$wordToComplete*" } |
+                ForEach-Object { if ($_ -match '\s') { "'$_'" } else { $_ } }
         })]
         [string]$Profile,
 
@@ -410,6 +476,9 @@ function Install-VsCodeExtension {
             if ($PreRelease) { $installArgs += '--pre-release' }
             if ($Profile) { $installArgs += '--profile', $Profile }
             & $codeExe @installArgs 2>&1 | ForEach-Object { Write-Verbose $_ }
+            if ($LASTEXITCODE -eq 0) {
+                Invoke-VsCodePredictorCacheInvalidation
+            }
         }
     }
 }
@@ -432,6 +501,7 @@ function Uninstall-VsCodeExtension {
     [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject')]
     param(
         [Parameter(ParameterSetName = 'ById', Position = 0, Mandatory)]
+        [Alias('Name')]
         [string]$Id,
 
         [Parameter(ParameterSetName = 'ByObject', Mandatory, ValueFromPipeline)]
@@ -444,6 +514,9 @@ function Uninstall-VsCodeExtension {
         $codeExe = (Get-Command code -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
         if ($PSCmdlet.ShouldProcess($extId, 'code --uninstall-extension')) {
             & $codeExe '--uninstall-extension' $extId 2>&1 | ForEach-Object { Write-Verbose $_ }
+            if ($LASTEXITCODE -eq 0) {
+                Invoke-VsCodePredictorCacheInvalidation
+            }
         }
     }
 }
@@ -453,8 +526,13 @@ function Update-VsCodeExtension {
     .SYNOPSIS
         Update all installed VS Code extensions to the latest version.
     .DESCRIPTION
-        Wraps 'code --update-extensions'. VS Code's CLI only supports bulk update,
-        not per-extension update.
+        Wraps VS Code extension update operations.
+        If -Id is omitted, runs the bulk 'code --update-extensions' operation.
+        If -Id is provided, each extension is refreshed using
+        'code --install-extension' (which updates existing installs).
+    .PARAMETER Id
+        One or more extension IDs (publisher.name) to update explicitly.
+        Alias: Name.
     .PARAMETER Profile
         Update extensions in a specific VS Code profile. Omit to use the default
         profile. Profile names must not contain cmd.exe metacharacters.
@@ -464,23 +542,65 @@ function Update-VsCodeExtension {
     .EXAMPLE
         Update-VsCodeExtension -Profile 'Backend'
         Updates all extensions in the Backend profile.
+    .EXAMPLE
+        Update-VsCodeExtension -Id ms-dotnettools.csharp -Profile 'Backend'
+        Updates the csharp extension in the Backend profile.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param(
+        [Alias('Name')]
+        [string[]]$Id,
+
         [ValidateNotNullOrEmpty()]
         [string]$Profile
     )
+
+    if ($Id) {
+        foreach ($extensionId in $Id) {
+            Assert-VsCodeIdentifierArgument -Value $extensionId -ParameterName 'Id'
+        }
+    }
+
     if ($PSBoundParameters.ContainsKey('Profile')) {
         Assert-VsCodeShimArgument -Value $Profile -ParameterName 'Profile'
         if ([string]::IsNullOrWhiteSpace($Profile) -or $Profile.StartsWith('-') -or $Profile -match '[\x00-\x1f\x7f]') {
             throw [System.ArgumentException]::new('Unsafe Profile value. Use a nonempty profile name without leading hyphens or control characters.', 'Profile')
         }
     }
+
     $codeExe = (Get-Command code -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-    $target = if ($Profile) { "all extensions in profile '$Profile'" } else { 'all extensions' }
-    if ($PSCmdlet.ShouldProcess($target, 'code --update-extensions')) {
-        $updateArgs = @('--update-extensions')
-        if ($Profile) { $updateArgs += '--profile', $Profile }
-        & $codeExe @updateArgs 2>&1 | ForEach-Object { Write-Verbose $_ }
+    $didMutate = $false
+
+    if ($Id) {
+        foreach ($extensionId in $Id) {
+            $target = if ($Profile) {
+                "$extensionId in profile '$Profile'"
+            } else {
+                $extensionId
+            }
+
+            if ($PSCmdlet.ShouldProcess($target, 'code --install-extension (update)')) {
+                $updateArgs = @('--install-extension', $extensionId)
+                if ($Profile) { $updateArgs += '--profile', $Profile }
+                & $codeExe @updateArgs 2>&1 | ForEach-Object { Write-Verbose $_ }
+                if ($LASTEXITCODE -eq 0) {
+                    $didMutate = $true
+                }
+            }
+        }
+    } else {
+        $target = if ($Profile) { "all extensions in profile '$Profile'" } else { 'all extensions' }
+        if ($PSCmdlet.ShouldProcess($target, 'code --update-extensions')) {
+            $updateArgs = @('--update-extensions')
+            if ($Profile) { $updateArgs += '--profile', $Profile }
+            & $codeExe @updateArgs 2>&1 | ForEach-Object { Write-Verbose $_ }
+            if ($LASTEXITCODE -eq 0) {
+                $didMutate = $true
+            }
+        }
+    }
+
+    if ($didMutate) {
+        Invoke-VsCodePredictorCacheInvalidation
     }
 }

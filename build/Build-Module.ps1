@@ -148,22 +148,34 @@ foreach ($format in Get-ChildItem -LiteralPath $source -Filter '*.format.ps1xml'
     Copy-Item -LiteralPath $format.FullName -Destination (Join-Path $stage $format.Name)
 }
 
-if ($Module -eq 'Shmuelie.Git') {
-    $bin = Join-Path $stage 'bin'
-    $predictorBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.predictor-build'
-    if (Test-Path -LiteralPath $predictorBuild) {
+if (Test-Path -LiteralPath (Join-Path $source 'Predictor')) {
+    $predictorProjects = @(Get-ChildItem -LiteralPath (Join-Path $source 'Predictor') -Filter '*.csproj' -File)
+    if ($predictorProjects.Count -gt 0) {
+        $bin = Join-Path $stage 'bin'
+        $predictorBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.predictor-build'
+        if (Test-Path -LiteralPath $predictorBuild) {
+            Remove-Item -LiteralPath $predictorBuild -Recurse -Force
+        }
+        New-Item -Path $bin -ItemType Directory -Force | Out-Null
+        foreach ($project in $predictorProjects) {
+            dotnet build $project.FullName `
+                --configuration Release `
+                --output $predictorBuild `
+                --nologo
+            if ($LASTEXITCODE -ne 0) {
+                throw "$($project.BaseName) build failed."
+            }
+
+            $assemblyName = [System.IO.Path]::GetFileNameWithoutExtension($project.Name)
+            $predictorDll = Join-Path $predictorBuild "$assemblyName.dll"
+            if (-not (Test-Path -LiteralPath $predictorDll)) {
+                throw "Predictor build output missing '$predictorDll'."
+            }
+
+            Copy-Item -LiteralPath $predictorDll -Destination (Join-Path $bin "$assemblyName.dll")
+        }
         Remove-Item -LiteralPath $predictorBuild -Recurse -Force
     }
-    New-Item -Path $bin -ItemType Directory -Force | Out-Null
-    dotnet build (Join-Path $source 'Predictor' 'WorktreePredictor.csproj') `
-        --configuration Release `
-        --output $predictorBuild `
-        --nologo
-    if ($LASTEXITCODE -ne 0) {
-        throw 'WorktreePredictor build failed.'
-    }
-    Copy-Item -LiteralPath (Join-Path $predictorBuild 'WorktreePredictor.dll') -Destination (Join-Path $bin 'WorktreePredictor.dll')
-    Remove-Item -LiteralPath $predictorBuild -Recurse -Force
 }
 
 if ($Module -eq 'Shmuelie.Windows') {
