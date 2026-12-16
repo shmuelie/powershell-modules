@@ -97,6 +97,7 @@ function Update-DotNetTool {
             $previousVersion = if ($PSCmdlet.ParameterSetName -eq 'ByObject') { $InputObject.Version } else { $null }
             $completion = Invoke-DotNetToolCommand -Arguments @('tool', 'update', $toolName, $scope)
             if ($null -eq $completion) { return }
+            Reset-DotNetToolPredictionCache
             $output = $completion.Output
             $output | ForEach-Object { Write-Verbose $_ }
             $outputText = $output -join "`n"
@@ -144,7 +145,9 @@ function Install-DotNetTool {
         dotnet tool install -g $Name 2>&1 | ForEach-Object { Write-Verbose $_ }
         if ($LASTEXITCODE -ne 0) {
             Write-Error "Failed to install tool: $Name"
+            return
         }
+        Reset-DotNetToolPredictionCache
     }
 }
 
@@ -179,7 +182,9 @@ function Uninstall-DotNetTool {
             dotnet tool uninstall -g $toolName 2>&1 | ForEach-Object { Write-Verbose $_ }
             if ($LASTEXITCODE -ne 0) {
                 Write-Error "Failed to uninstall tool: $toolName"
+                return
             }
+            Reset-DotNetToolPredictionCache
         }
     }
 }

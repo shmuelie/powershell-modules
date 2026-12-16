@@ -169,6 +169,9 @@ Highlights:
 - `Get-DotNetTool` returns typed tool records with wildcard package filtering.
 - `Install-DotNetTool` and `Uninstall-DotNetTool` manage global tools.
 - `Update-DotNetTool` accepts names or pipeline objects and supports local tools.
+- Bundled `DotNetToolPredictor.dll` provides fuzzy package-ID suggestions for
+  `Update-DotNetTool` and `Uninstall-DotNetTool`, including local-manifest
+  awareness for `Update-DotNetTool -Local`.
 - Import requires no SDK invocation and does not load Utilities.
 
 The four Utilities entry points forward lazily to DotNet and remain available
