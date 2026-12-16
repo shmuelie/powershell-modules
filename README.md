@@ -16,6 +16,11 @@ Install-PSResource Shmuelie.PackageManagement
 Install-PSResource Shmuelie.DevTunnel
 ```
 
+Released modules are also mirrored to the GitHub Packages NuGet feed
+(`https://nuget.pkg.github.com/shmuelie/index.json`); see
+[Installation & build](docs/installation.md#github-packages-nuget-feed) for
+setup instructions.
+
 ## Modules
 
 | Module | Focus |

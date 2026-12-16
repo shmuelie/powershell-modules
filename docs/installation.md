@@ -32,6 +32,22 @@ for provider availability and optional dependencies. Unavailable integrations
 report explicit skipped outcomes; installing the module does not install or
 update provider tools.
 
+## GitHub Packages (NuGet feed)
+
+Released modules are also published to the GitHub Packages NuGet v3 feed at
+`https://nuget.pkg.github.com/shmuelie/index.json`. GitHub Packages requires
+authentication with a GitHub token that has `read:packages` scope:
+
+```powershell
+Register-PSResourceRepository -Name GitHubShmuelie `
+    -Uri 'https://nuget.pkg.github.com/shmuelie/index.json' `
+    -ApiVersion v3 `
+    -Trusted
+
+$credential = [pscredential]::new('<github-username>', (ConvertTo-SecureString '<github-token>' -AsPlainText -Force))
+Install-PSResource Shmuelie.Git -Repository GitHubShmuelie -Credential $credential
+```
+
 ## Update and remove
 
 ```powershell
