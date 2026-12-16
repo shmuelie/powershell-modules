@@ -35,6 +35,16 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('modules/**/*.csproj', 'tests/**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+      - uses: actions/cache@v4
+        with:
+          path: ~/Documents/PowerShell/Modules/Pester
+          key: ${{ runner.os }}-pester-6-v1
       - name: Resolve module
         id: module
         shell: pwsh

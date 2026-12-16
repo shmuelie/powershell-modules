@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  validate:
+  build-modules:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: windows-latest
     steps:
@@ -15,12 +15,72 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.x
-      - name: Build and import modules
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('modules/**/*.csproj', 'tests/**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+      - name: Build and validate modules
         shell: pwsh
         run: ./build/Test-Modules.ps1
-      - name: Run unit tests
+
+  test-windows:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: git-shard-1
+            args: -Path ./tests/Shmuelie.Git.Tests.ps1 -ShardIndex 1 -ShardCount 4
+          - name: git-shard-2
+            args: -Path ./tests/Shmuelie.Git.Tests.ps1 -ShardIndex 2 -ShardCount 4
+          - name: git-shard-3
+            args: -Path ./tests/Shmuelie.Git.Tests.ps1 -ShardIndex 3 -ShardCount 4
+          - name: git-shard-4
+            args: -Path ./tests/Shmuelie.Git.Tests.ps1 -ShardIndex 4 -ShardCount 4
+          - name: copilot
+            args: -Path ./tests/Shmuelie.Copilot.Tests.ps1
+          - name: build
+            args: -Path ./tests/Build.Tests.ps1
+          - name: windows-dsc-vs-node
+            args: -Path ./tests/Shmuelie.Windows.Tests.ps1, ./tests/Shmuelie.Dsc.Tests.ps1, ./tests/Shmuelie.VisualStudio.Tests.ps1, ./tests/Shmuelie.Node.Tests.ps1
+          - name: remaining-suites
+            args: -ExcludePath Shmuelie.Git.Tests.ps1, Shmuelie.Copilot.Tests.ps1, Build.Tests.ps1, Shmuelie.Windows.Tests.ps1, Shmuelie.Dsc.Tests.ps1, Shmuelie.VisualStudio.Tests.ps1, Shmuelie.Node.Tests.ps1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('modules/**/*.csproj', 'tests/**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+      - uses: actions/cache@v4
+        with:
+          path: ~/Documents/PowerShell/Modules/Pester
+          key: ${{ runner.os }}-pester-6-v1
+      - name: Run unit tests (${{ matrix.name }})
         shell: pwsh
-        run: ./build/Invoke-Tests.ps1
+        run: ./build/Invoke-Tests.ps1 ${{ matrix.args }}
+
+  validate:
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    needs: [build-modules, test-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify required Windows build and test jobs succeeded
+        shell: pwsh
+        env:
+          BUILD_RESULT: ${{ needs.build-modules.result }}
+          TEST_RESULT: ${{ needs.test-windows.result }}
+        run: |
+          if ($env:BUILD_RESULT -ne 'success' -or $env:TEST_RESULT -ne 'success') {
+            throw "Required validation failed (build-modules=$env:BUILD_RESULT, test-windows=$env:TEST_RESULT)."
+          }
 
   validate-portable:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
@@ -30,29 +90,42 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('modules/**/*.csproj', 'tests/**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/powershell/Modules/Pester
+          key: ${{ runner.os }}-pester-6-v1
       - name: Build and import portable modules
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          # Build and import each portable module (Windows module is excluded; it
-          # contains WinRT-only assemblies that cannot load on Linux).
-          foreach ($module in @('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel')) {
-              Write-Host "::group::Building $module"
-              & ./build/Build-Module.ps1 -Module $module | Out-Null
-              Write-Host "::endgroup::"
+          New-Item -Path ./artifacts -ItemType Directory -Force | Out-Null
+          $buildScript = (Resolve-Path ./build/Build-Module.ps1).Path
+          # Build and import each portable module in parallel (Windows module is
+          # excluded; it contains WinRT-only assemblies that cannot load on Linux).
+          $modules = @('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel')
+          $built = @($modules | ForEach-Object -ThrottleLimit 4 -Parallel {
+              $ErrorActionPreference = 'Stop'
+              Write-Information "Building $_" -InformationAction Continue
+              $staged = & $using:buildScript -Module $_ |
+                  Where-Object { $_ -is [System.IO.DirectoryInfo] } |
+                  Select-Object -Last 1
+              if ($null -eq $staged) {
+                  throw "Build-Module.ps1 did not return a staged directory for $_."
+              }
+              $staged
+          })
+          if ($built.Count -ne $modules.Count) {
+              throw "Expected $($modules.Count) built portable modules, got $($built.Count)."
           }
-      - name: Run repeat-build tests
+      - name: Run portable unit tests
         shell: pwsh
-        run: ./build/Invoke-Tests.ps1 -Path ./tests/Build.Tests.ps1
-      - name: Run package orchestration tests
-        shell: pwsh
-        run: ./build/Invoke-Tests.ps1 -Path ./tests/Shmuelie.PackageManagement.Tests.ps1
-      - name: Run portable .NET tool tests
-        shell: pwsh
-        run: ./build/Invoke-Tests.ps1 -Path ./tests/Shmuelie.DotNet.Tests.ps1
-      - name: Run portable DevTunnel tests
-        shell: pwsh
-        run: ./build/Invoke-Tests.ps1 -Path ./tests/Shmuelie.DevTunnel.Tests.ps1
+        run: ./build/Invoke-Tests.ps1 -Path ./tests/Build.Tests.ps1, ./tests/Shmuelie.PackageManagement.Tests.ps1, ./tests/Shmuelie.DotNet.Tests.ps1, ./tests/Shmuelie.DevTunnel.Tests.ps1
       - name: Verify symbolic links on a case-sensitive filesystem
         shell: pwsh
         run: |
