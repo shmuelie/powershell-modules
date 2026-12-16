@@ -630,7 +630,10 @@ Describe 'Module layout and DSC resource assembly' {
             (Join-Path $staged.FullName 'Shmuelie.Dsc.psm1'), [ref]$null, [ref]$null
         )
         $definedClasses = @($psm1Ast.EndBlock.Statements |
-            Where-Object { $_ -is [System.Management.Automation.Language.TypeDefinitionAst] } |
+            Where-Object {
+                $_ -is [System.Management.Automation.Language.TypeDefinitionAst] -and
+                @($_.Attributes | Where-Object { $_.TypeName.Name -eq 'DscResource' }).Count -gt 0
+            } |
             ForEach-Object { $_.Name })
         ($definedClasses | Sort-Object) | Should -Be ($expectedResources | Sort-Object)
 
