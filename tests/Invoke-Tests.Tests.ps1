@@ -188,4 +188,91 @@ Describe 'Invoke-Tests runner policy' {
 
         $script:runnerConfiguration.Run.Throw.Value | Should -BeTrue
     }
+
+    It 'rejects invalid shard parameters before discovering or running tests' -ForEach @(
+        @{ ShardArgs = @{ ShardIndex = 1 }; Pattern = '*both -ShardIndex and -ShardCount*' }
+        @{ ShardArgs = @{ ShardCount = 4 }; Pattern = '*both -ShardIndex and -ShardCount*' }
+        @{ ShardArgs = @{ ShardIndex = 0; ShardCount = 4 }; Pattern = '*both -ShardIndex and -ShardCount*' }
+        @{ ShardArgs = @{ ShardIndex = 5; ShardCount = 4 }; Pattern = '*must be between 1 and ShardCount*' }
+        @{ ShardArgs = @{ ShardIndex = -1; ShardCount = 4 }; Pattern = '*positive integers*' }
+    ) {
+        $script:availableModules = @(New-RunnerTestPesterModule '6.9.0')
+
+        { . $script:runnerPath @ShardArgs } | Should -Throw $Pattern
+
+        Should -Invoke Invoke-Pester -Times 0
+    }
+
+    It 'expands Path directories and excludes files listed in ExcludePath' {
+        $script:availableModules = @(New-RunnerTestPesterModule '6.9.0')
+        $dir = Join-Path $TestDrive ('exclude-' + [guid]::NewGuid().ToString('N'))
+        $null = New-Item -Path $dir -ItemType Directory
+        $alpha = Join-Path $dir 'Alpha.Tests.ps1'
+        $beta = Join-Path $dir 'Beta.Tests.ps1'
+        $gamma = Join-Path $dir 'Gamma.Tests.ps1'
+        Set-Content -LiteralPath $alpha, $beta, $gamma -Value '# fixture'
+
+        . $script:runnerPath -Path $dir -ExcludePath @('Beta.Tests.ps1')
+
+        $script:runnerConfiguration.Run.Path.Value | Should -Be @($alpha, $gamma)
+        Should -Invoke Invoke-Pester -Exactly -Times 1
+    }
+
+    It 'fails closed when ExcludePath removes every test file' {
+        $script:availableModules = @(New-RunnerTestPesterModule '6.9.0')
+        $dir = Join-Path $TestDrive ('exclude-all-' + [guid]::NewGuid().ToString('N'))
+        $null = New-Item -Path $dir -ItemType Directory
+        Set-Content -LiteralPath (Join-Path $dir 'Only.Tests.ps1') -Value '# fixture'
+
+        { . $script:runnerPath -Path $dir -ExcludePath @('Only.Tests.ps1') } |
+            Should -Throw '*No test files remained*'
+
+        Should -Invoke Invoke-Pester -Times 0
+    }
+
+    It 'partitions discovered top-level Describe blocks across shards without overlap or omission, keeping -ForEach expansions together' {
+        $script:availableModules = @(New-RunnerTestPesterModule '6.9.0')
+        $fakeDiscovery = [pscustomobject]@{
+            Containers = @(
+                [pscustomobject]@{
+                    Blocks = @(
+                        [pscustomobject]@{ ScriptBlock = [pscustomobject]@{ File = 'A.Tests.ps1' }; StartLine = 10; Tests = @(1..10); Blocks = @() }
+                        # Two expanded blocks sharing the same File:StartLine (Describe -ForEach)
+                        [pscustomobject]@{ ScriptBlock = [pscustomobject]@{ File = 'A.Tests.ps1' }; StartLine = 30; Tests = @(1..4); Blocks = @() }
+                        [pscustomobject]@{ ScriptBlock = [pscustomobject]@{ File = 'A.Tests.ps1' }; StartLine = 30; Tests = @(1..4); Blocks = @() }
+                        [pscustomobject]@{ ScriptBlock = [pscustomobject]@{ File = 'A.Tests.ps1' }; StartLine = 50; Tests = @(1..6); Blocks = @() }
+                        [pscustomobject]@{ ScriptBlock = [pscustomobject]@{ File = 'A.Tests.ps1' }; StartLine = 70; Tests = @(1..3); Blocks = @() }
+                        [pscustomobject]@{ ScriptBlock = [pscustomobject]@{ File = 'A.Tests.ps1' }; StartLine = 90; Tests = @(1..2); Blocks = @() }
+                    )
+                }
+            )
+        }
+
+        $selectedByShard = @{}
+        foreach ($shard in 1..3) {
+            $script:configs = [System.Collections.Generic.List[object]]::new()
+            Mock New-PesterConfiguration {
+                $c = [pscustomobject]@{
+                    Run        = [pscustomobject]@{ Path = $null; SkipRun = $false; PassThru = $false; Throw = $false }
+                    Output     = [pscustomobject]@{ Verbosity = '' }
+                    TestResult = [pscustomobject]@{ Enabled = $true }
+                    Filter     = [pscustomobject]@{ Line = $null }
+                }
+                $script:configs.Add($c)
+                $c
+            }
+            Mock Invoke-Pester {
+                if ($Configuration.Run.SkipRun) { return $fakeDiscovery }
+            }
+
+            . $script:runnerPath -Path 'A.Tests.ps1' -ShardIndex $shard -ShardCount 3
+            $runConfig = $script:configs | Where-Object { -not $_.Run.SkipRun } | Select-Object -First 1
+            $selectedByShard[$shard] = @($runConfig.Filter.Line)
+        }
+
+        $allAssigned = @($selectedByShard.Values | ForEach-Object { $_ })
+        $expectedKeys = @('A.Tests.ps1:10', 'A.Tests.ps1:30', 'A.Tests.ps1:50', 'A.Tests.ps1:70', 'A.Tests.ps1:90')
+        ($allAssigned | Sort-Object) | Should -Be ($expectedKeys | Sort-Object)
+        ($allAssigned | Select-Object -Unique).Count | Should -Be $expectedKeys.Count
+    }
 }

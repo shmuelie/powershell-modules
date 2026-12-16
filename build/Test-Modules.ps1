@@ -5,9 +5,24 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $modules = @('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.VisualStudio', 'Shmuelie.Windows', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel')
 
-foreach ($module in $modules) {
+$buildScript = Join-Path $PSScriptRoot 'Build-Module.ps1'
+$artifactsRoot = Join-Path $repoRoot 'artifacts'
+New-Item -Path $artifactsRoot -ItemType Directory -Force | Out-Null
+$stalePredictorBuild = Join-Path $artifactsRoot '.predictor-build'
+if (Test-Path -LiteralPath $stalePredictorBuild) {
+    Remove-Item -LiteralPath $stalePredictorBuild -Recurse -Force
+}
+
+$stagedModules = @($modules | ForEach-Object -ThrottleLimit 4 -Parallel {
+    $ErrorActionPreference = 'Stop'
+    $module = $_
     Write-Information "Building $module" -InformationAction Continue
-    $staged = & (Join-Path $PSScriptRoot 'Build-Module.ps1') -Module $module
+    $staged = & $using:buildScript -Module $module |
+        Where-Object { $_ -is [System.IO.DirectoryInfo] } |
+        Select-Object -Last 1
+    if ($null -eq $staged) {
+        throw "Build-Module.ps1 did not return a staged directory for $module."
+    }
 
     # Verify assembled class-based DSC resources are exposed via `using module`
     # on the staged artifact.
@@ -23,6 +38,10 @@ foreach ($module in $modules) {
             throw "Staged DSC resource visibility check failed for ${module}:`n$($probeOut -join [System.Environment]::NewLine)"
         }
     }
+    $staged
+})
+if ($stagedModules.Count -ne $modules.Count) {
+    throw "Expected $($modules.Count) built modules, got $($stagedModules.Count)."
 }
 
 # ---------------------------------------------------------------------------
