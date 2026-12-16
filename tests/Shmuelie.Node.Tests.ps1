@@ -18,6 +18,228 @@ BeforeAll {
     }
 }
 
+Describe 'Node predictor literal arguments' -Tag 'PredictorLiteralArguments' {
+        BeforeAll {
+            $script:predictionRoot = (New-Item -ItemType Directory -Path (
+                Join-Path $TestDrive "node-predictor-literals-$([guid]::NewGuid().ToString('N'))"
+            ) -ErrorAction Stop).FullName
+            $sourceRoot = Split-Path (Split-Path $PSCommandPath -Parent) -Parent
+            $predictionSource = Join-Path $sourceRoot 'modules' 'Shmuelie.Node' 'Predictor'
+            Copy-Item -LiteralPath @(
+                Join-Path $predictionSource 'NodePredictor.cs'
+                Join-Path $predictionSource 'NodePredictor.csproj'
+            ) -Destination $script:predictionRoot -ErrorAction Stop
+            $script:predictionBin = Join-Path $script:predictionRoot 'bin'
+            $script:predictionPwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+            $dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+            $previousBuildLogPath = $env:MSBUILDDEBUGPATH
+            try {
+                $env:MSBUILDDEBUGPATH = Join-Path $script:predictionRoot 'build-logs'
+                $buildOutput = & $dotnet build (Join-Path $script:predictionRoot 'NodePredictor.csproj') `
+                    -c Release -o $script:predictionBin --nologo -v q --disable-build-servers -p:UseSharedCompilation=false 2>&1
+                $buildExitCode = $LASTEXITCODE
+            } finally {
+                $env:MSBUILDDEBUGPATH = $previousBuildLogPath
+            }
+            if ($buildExitCode -ne 0) {
+                throw "Node predictor source build failed (exit $buildExitCode): $($buildOutput -join [Environment]::NewLine)"
+            }
+        }
+
+        AfterAll {
+            if ($script:predictionRoot -and (Test-Path -LiteralPath $script:predictionRoot)) {
+                if ((Split-Path $script:predictionRoot -Parent) -cne $TestDrive) {
+                    throw 'Refusing cleanup outside the owned prediction TestDrive.'
+                }
+                Remove-Item -LiteralPath $script:predictionRoot -Recurse -Force -ErrorAction Stop
+            }
+        }
+
+        It 'parses real cached Node predictions as unchanged literal arguments and fails closed for invalid slots' {
+            $output = & $script:predictionPwsh -NoProfile -NonInteractive -File (
+                Join-Path $PSScriptRoot 'fixtures' 'Test-NodePrediction.ps1'
+            ) -AssemblyPath (Join-Path $script:predictionBin 'NodePredictor.dll') 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                throw "Isolated Node prediction test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+            }
+
+            $result = ($output -join "`n") | ConvertFrom-Json
+            $result.Failed | Should -Be 0
+            $result.PositiveCases | Should -Be 10
+            $result.NegativeCases | Should -Be 10
+            $result.Passed | Should -Be 20
+        }
+    }
+
+    Describe 'Node predictor lifecycle ownership' -Tag 'PredictorLifecycle' {
+        BeforeAll {
+            $script:lifecycleRoot = (New-Item -ItemType Directory -Path (
+                Join-Path $TestDrive "node-predictor-lifecycle-$([guid]::NewGuid().ToString('N'))"
+            ) -ErrorAction Stop).FullName
+            $script:lifecyclePwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+            $script:lifecycleSource = Join-Path (Split-Path (Split-Path $PSCommandPath -Parent) -Parent) 'modules' 'Shmuelie.Node'
+            $script:lifecycleScript = Join-Path $script:lifecycleRoot 'lifecycle.ps1'
+                Set-Content -LiteralPath $script:lifecycleScript -Encoding utf8 -Value @'
+    param(
+        [Parameter(Mandatory)][string]$Source,
+        [Parameter(Mandatory)][string]$Root
+    )
+    $ErrorActionPreference = 'Stop'
+    $module = $null
+    $originalLocation = Get-Location
+    try {
+        $null = New-Item -ItemType Directory -Path $Root -ErrorAction Stop
+        $staged = Join-Path $Root 'Shmuelie.Node'
+        $null = New-Item -ItemType Directory -Path $staged -ErrorAction Stop
+        Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $staged -ErrorAction Stop
+        Copy-Item -LiteralPath (Join-Path $Source 'Predictor') -Destination (Join-Path $staged 'Predictor') -Recurse -ErrorAction Stop
+        $bin = Join-Path $staged 'bin'
+        $dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        $buildOutput = & $dotnet build (Join-Path $staged 'Predictor' 'NodePredictor.csproj') -c Release -o $bin --nologo -v q --disable-build-servers -p:UseSharedCompilation=false 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "NodePredictor build failed: $($buildOutput -join [Environment]::NewLine)"
+        }
+
+        $beforeSubscribers = @(Get-EventSubscriber -Force)
+        $beforeJobs = @(Get-Job)
+        $beforeOnIdle = @(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -ErrorAction SilentlyContinue).Count
+        $beforeIds = @($beforeSubscribers | Select-Object -ExpandProperty SubscriptionId)
+        $beforeJobIds = @($beforeJobs | Select-Object -ExpandProperty Id)
+
+        $module = Import-Module (Join-Path $staged 'Shmuelie.Node.psd1') -Force -PassThru -ErrorAction Stop
+        if ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -notcontains 'Node') {
+            throw 'Node predictor must be registered while the module is loaded.'
+        }
+        if (-not ('NodePredictor.NodeCommandPredictor' -as [type])) {
+            throw 'Node predictor type was not loaded.'
+        }
+
+        $afterImportSubscribers = @(Get-EventSubscriber -Force)
+        $afterImportJobs = @(Get-Job)
+        if (@($afterImportSubscribers | Where-Object SubscriptionId -NotIn $beforeIds).Count -ne 0) {
+            throw 'Module created unexpected event subscribers during import.'
+        }
+        if (@($afterImportJobs | Where-Object Id -NotIn $beforeJobIds).Count -ne 0) {
+            throw 'Module created unexpected jobs during import.'
+        }
+        if (@(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -ErrorAction SilentlyContinue).Count -ne $beforeOnIdle) {
+            throw 'Module subscribed to PowerShell.OnIdle during import.'
+        }
+
+        Remove-Module -ModuleInfo $module -Force -ErrorAction Stop
+        $module = $null
+
+        if ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'Node') {
+            throw 'Node predictor registration leaked after module removal.'
+        }
+        if (Get-Module NodePredictor) {
+            throw 'Loader-owned NodePredictor binary module leaked after removal.'
+        }
+        if (@(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -ErrorAction SilentlyContinue).Count -ne $beforeOnIdle) {
+            throw 'Module modified PowerShell.OnIdle subscriptions during cleanup.'
+        }
+        if (@(Get-EventSubscriber -Force | Where-Object SubscriptionId -NotIn $beforeIds).Count -ne 0) {
+            throw 'Module leaked event subscribers after removal.'
+        }
+        if (@(Get-Job | Where-Object Id -NotIn $beforeJobIds).Count -ne 0) {
+            throw 'Module leaked jobs after removal.'
+        }
+
+        [pscustomobject]@{
+            SubscribersPreserved = $beforeIds.Count
+            JobsPreserved = $beforeJobIds.Count
+            OnIdlePreserved = $beforeOnIdle
+        } | ConvertTo-Json -Compress
+    } finally {
+        if ($module) { Remove-Module -ModuleInfo $module -Force -ErrorAction SilentlyContinue }
+        Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -ErrorAction SilentlyContinue | Out-Null
+        Set-Location -LiteralPath $originalLocation.ProviderPath -ErrorAction Stop
+    }
+'@
+        }
+
+        AfterAll {
+            if ($script:lifecycleRoot -and (Test-Path -LiteralPath $script:lifecycleRoot)) {
+                if ((Split-Path $script:lifecycleRoot -Parent) -cne $TestDrive) {
+                    throw 'Refusing cleanup outside the owned lifecycle TestDrive.'
+                }
+                Remove-Item -LiteralPath $script:lifecycleRoot -Recurse -Force -ErrorAction Stop
+            }
+        }
+
+        It 'keeps PowerShell.OnIdle and other session-owned resources untouched while registering and removing the predictor' {
+            $scenarioRoot = Join-Path $script:lifecycleRoot ([guid]::NewGuid().ToString('N'))
+            $output = & $script:lifecyclePwsh -NoProfile -NonInteractive -File $script:lifecycleScript `
+                -Source $script:lifecycleSource `
+                -Root $scenarioRoot 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                throw "Isolated lifecycle test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+            }
+
+            $result = ($output -join "`n") | ConvertFrom-Json
+            $result.SubscribersPreserved | Should -BeGreaterOrEqual 0
+            $result.JobsPreserved | Should -BeGreaterOrEqual 0
+            $result.OnIdlePreserved | Should -BeGreaterOrEqual 0
+        }
+    }
+
+    Describe 'Node predictor cache invalidation hooks' {
+        BeforeAll {
+            if (-not ('NodePredictor.NodeCommandPredictor' -as [type])) {
+                Add-Type -TypeDefinition @'
+namespace NodePredictor {
+    public static class NodeCommandPredictor {
+        public static int Invalidations;
+        public static void InvalidateCache() {
+            Invalidations++;
+        }
+
+        public static void Reset() {
+            Invalidations = 0;
+        }
+    }
+}
+'@
+            }
+        }
+
+        BeforeEach {
+            [NodePredictor.NodeCommandPredictor]::Reset()
+            $script:NvmExitCode = 0
+            $script:NpmExitCode = 0
+            Mock -CommandName Test-IsWindowsPlatform -ModuleName Shmuelie.Node -MockWith { $true }
+            Mock -CommandName nvm -ModuleName Shmuelie.Node -MockWith {
+                $global:LASTEXITCODE = $script:NvmExitCode
+            }
+            Mock -CommandName npm -ModuleName Shmuelie.Node -MockWith {
+                $global:LASTEXITCODE = $script:NpmExitCode
+            }
+        }
+
+        It 'invalidates the predictor cache after successful node and npm mutations' {
+            $script:NvmExitCode = 0
+            Install-NodeVersion -Version '20.11.1' -Confirm:$false
+            Set-NodeAlias -Name default -Version '20.11.1' -Confirm:$false
+            Remove-NodeAlias -Name default -Confirm:$false
+            $script:NpmExitCode = 0
+            $result = Update-NpmPackage -Name typescript -Confirm:$false
+
+            [NodePredictor.NodeCommandPredictor]::Invalidations | Should -Be 4
+            $result.Success | Should -BeTrue
+        }
+
+        It 'does not invalidate the predictor cache when native commands fail or are skipped' {
+            $script:NvmExitCode = 1
+            Uninstall-NodeVersion -Version '18.19.1' -Confirm:$false
+            $script:NpmExitCode = 2
+            $result = Update-NpmPackage -Name '@scope/tool' -Global -Confirm:$false
+            Install-NodeVersion -Version '20.11.1' -WhatIf
+
+            [NodePredictor.NodeCommandPredictor]::Invalidations | Should -Be 0
+            $result.Success | Should -BeFalse
+        }
+    }
+
 AfterAll {
     Remove-Item -Path Function:\nvm -ErrorAction SilentlyContinue
     Remove-Item -Path Function:\npm -ErrorAction SilentlyContinue

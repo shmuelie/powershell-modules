@@ -81,6 +81,9 @@ function Install-NodeVersion {
     
     if ($PSCmdlet.ShouldProcess("Node.js version $Version", 'Install')) {
         & nvm @arguments
+        if ($LASTEXITCODE -eq 0) {
+            Reset-NodePredictorCache
+        }
     }
 }
 
@@ -105,7 +108,10 @@ function Uninstall-NodeVersion {
 
     Assert-WindowsOnly -CommandName $MyInvocation.MyCommand.Name
     if ($PSCmdlet.ShouldProcess("Node.js version $Version", "Uninstall")) {
-        nvm uninstall $Version
+        & nvm uninstall $Version
+        if ($LASTEXITCODE -eq 0) {
+            Reset-NodePredictorCache
+        }
     }
 }
 
@@ -154,6 +160,9 @@ function Set-NodeVersion {
     
     if ($PSCmdlet.ShouldProcess("Node.js version $Version", 'Use')) {
         & nvm @arguments
+        if ($LASTEXITCODE -eq 0) {
+            Reset-NodePredictorCache
+        }
     }
 }
 
@@ -183,7 +192,10 @@ function Set-NodeAlias {
 
     Assert-WindowsOnly -CommandName $MyInvocation.MyCommand.Name
     if ($PSCmdlet.ShouldProcess("Alias '$Name' -> $Version", 'Set')) {
-        nvm alias $Name $Version
+        & nvm alias $Name $Version
+        if ($LASTEXITCODE -eq 0) {
+            Reset-NodePredictorCache
+        }
     }
 }
 
@@ -208,7 +220,10 @@ function Remove-NodeAlias {
 
     Assert-WindowsOnly -CommandName $MyInvocation.MyCommand.Name
     if ($PSCmdlet.ShouldProcess("Alias '$Name'", "Remove")) {
-        nvm unalias $Name
+        & nvm unalias $Name
+        if ($LASTEXITCODE -eq 0) {
+            Reset-NodePredictorCache
+        }
     }
 }
 

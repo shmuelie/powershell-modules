@@ -43,7 +43,7 @@ Import-Module Shmuelie.Git
 | `Restore-GitStash` | Pop the newest stash or an exact `-Stash 'stash@{n}'` entry with native conflict preservation; supports repository `-Path`, `-WhatIf` and `-Confirm` |
 | `Restore-Items` | Restore explicit literal `-Files` from the index (unstaged changes only); `-IncludeIndex` restores index and working tree from HEAD, `-Source` overrides the source; high-impact `-WhatIf`/`-Confirm` protection |
 | `Format-GitStatusSegment` | Render a `GitStatusSummary` as a colored posh-git-style prompt segment (`$PSStyle` string; `-ShowChangeCounts` toggles the change counts) |
-| `Update-WorktreePrediction` | Refresh the bundled predictor for the current directory |
+| `Update-WorktreePrediction` | Refresh the bundled worktree and repository predictor for the current directory |
 
 ## Navigate between local repositories
 
@@ -104,12 +104,22 @@ location change.
 ## Worktree predictor
 
 The module ships a compiled PSReadLine command predictor
-(`WorktreePredictor.dll`) that suggests branch names for the worktree commands.
+(`WorktreePredictor.dll`) that provides case-insensitive substring suggestions
+for `Shmuelie.Git` worktree, branch, and repository commands:
+
+- **Worktree branches**: `Set-Worktree` (`cw`), `Remove-Worktree` (`rw`),
+  `Move-Worktree`, `Lock-Worktree`, `Unlock-Worktree`, and `Get-WorktreePath`.
+- **Checkoutable local branches**: `Add-Worktree`, `Set-Branch` (local switch),
+  and `Remove-Branch` (local delete).
+- **Local repositories & organizations**: `Set-Repository` (`-Name` and `-Org`),
+  `Update-AllWorktrees` (`-Organization`, `-Name`, `-Exclude`), and
+  `Repair-RepositoryLayout` (`-Organization`, `-Name`).
+
 It registers on import, tracks working-directory changes through PowerShell's
 `LocationChangedAction` hook without registering a `PowerShell.OnIdle` engine
 event subscription, refreshes expired 30-second caches lazily during prediction,
-and invalidates the cache on worktree or branch mutations. Enable plugin
-prediction to use it:
+and invalidates the cache on worktree, branch, or repository layout mutations.
+Enable plugin prediction to use it:
 
 ```powershell
 Set-PSReadLineOption -PredictionSource HistoryAndPlugin -PredictionViewStyle ListView
@@ -120,14 +130,24 @@ Removing or force-reimporting the module removes only its own
 handlers, event subscribers, and jobs. A predictor binary imported by this
 module is removed with it; an already registered predictor owned by the caller
 is left loaded and registered. Pass `-Force` to `Update-WorktreePrediction` to
-invalidate and refresh the cache immediately for the current directory.
+invalidate and refresh the branch and repository caches immediately for the
+current directory.
 
 Suggestions use substring (not prefix) matching, so a middle fragment like `wim`
-surfaces `user/alex/wim-work`. The typed command, flags and casing are preserved.
-Branch names are emitted as one literal PowerShell argument: ordinary bare names
-stay unchanged, while names needing quotes are single-quoted with embedded quotes
+surfaces `user/alex/wim-work` for worktree commands and `mod` surfaces
+`powershell-modules` for `Set-Repository` (including qualified `org/name`
+fragments such as `micro/term` -> `microsoft/terminal`). Repository discovery
+reads `<root>/<org>/<repo>` directories from `-Root`/`-Path` or
+`$env:SOURCE_REPOS` without invoking Git, skips `.git` and directory links,
+qualifies duplicate repository names as `org/name` for `Set-Repository` when
+`-Org` is omitted, supports comma-separated lists on `Update-AllWorktrees` and
+`Repair-RepositoryLayout`, and fails closed for non-literal context arguments,
+unrelated parameter slots, or remote/new-branch modes (`-CreateNew`, `-Track`,
+`-Remote`). The typed command, flags and casing are preserved. Suggested names
+are emitted as one literal PowerShell argument: ordinary bare names stay
+unchanged, while names needing quotes are single-quoted with embedded quotes
 escaped. For example, `feature/quote'branch` is suggested as
-`'feature/quote''branch'`, and `$` in a branch name stays literal.
+`'feature/quote''branch'`, and `$` in a branch or repository name stays literal.
 
 ## Native Git tab completion
 

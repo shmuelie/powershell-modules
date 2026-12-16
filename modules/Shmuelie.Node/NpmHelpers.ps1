@@ -152,11 +152,15 @@ function Update-NpmPackage {
         if ($PSCmdlet.ShouldProcess("$Name", "npm update")) {
             Write-Verbose "Updating $Name"
             & npm @arguments 2>&1 | ForEach-Object { Write-Verbose $_ }
+            $success = ($LASTEXITCODE -eq 0)
+            if ($success) {
+                Reset-NodePredictorCache
+            }
             [PSCustomObject]@{
                 PSTypeName = 'NpmUpdateResult'
                 Name       = $Name
                 Global     = [bool]$Global
-                Success    = ($LASTEXITCODE -eq 0)
+                Success    = $success
             }
         }
     }
