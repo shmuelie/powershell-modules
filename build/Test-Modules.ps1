@@ -26,7 +26,11 @@ if (Get-ChildItem (Join-Path $repoRoot 'docs') -Filter '*.html' -File -ErrorActi
 
 $markdownFiles = @()
 $markdownFiles += Get-Item (Join-Path $repoRoot 'README.md')
-$markdownFiles += Get-ChildItem (Join-Path $repoRoot 'modules') -Recurse -Filter '*.md' -File
+$generatedDirPattern = '(?:^|[/\\])(?:\.nuget|bin|obj)(?:[/\\]|$)'
+$markdownFiles += Get-ChildItem (Join-Path $repoRoot 'modules') -Recurse -Filter '*.md' -File |
+    Where-Object {
+        [System.IO.Path]::GetRelativePath((Join-Path $repoRoot 'modules'), $_.FullName) -notmatch $generatedDirPattern
+    }
 $markdownFiles += Get-ChildItem (Join-Path $repoRoot 'docs') -Filter '*.md' -File
 foreach ($markdown in $markdownFiles) {
     $content = Get-Content $markdown.FullName -Raw

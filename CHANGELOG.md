@@ -7,6 +7,13 @@ between releases this file tracks catalog-level changes under `[Unreleased]`.
 ## [Unreleased]
 
 ### Fixed
+- Harden Windows CI validation against transient file locks and generated build
+  artifacts: `build/Test-Modules.ps1` ignores `.nuget`, `bin`, and `obj`
+  subdirectories during Markdown link checks, `build/Build-Module.ps1` removes
+  previously unset `PSMOD_VALIDATE_MANIFEST` entries instead of leaving empty
+  strings and retries temporary predictor-build cleanup, and
+  `tests/Shmuelie.Git.Tests.ps1` retries transient Windows file-lock errors
+  during `TestDrive` repository teardown. (Fixes #454.)
 - DevTunnel's synthetic capture-timeout test separates owned-child readiness
   failures from timeout assertions, removes JSON-module startup from PID
   publication, and covers delayed startup with exact-PID cleanup. (Fixes #371.)

@@ -1158,13 +1158,14 @@ Describe 'Update-InstalledPSResource' {
         $script:PSResourceStub = New-Module -Name Microsoft.PowerShell.PSResourceGet -ScriptBlock {
             function Find-PSResource {
                 [CmdletBinding()]
-                param($Name, $Repository, [switch]$Prerelease)
+                param($Name, $Repository, [switch]$Prerelease, [System.Management.Automation.PSCredential]$Credential)
                 throw 'Unmocked Find-PSResource.'
             }
             function Save-PSResource {
                 [CmdletBinding(SupportsShouldProcess)]
                 param($Name, $Version, $Path, $Repository, [switch]$TrustRepository,
-                    [switch]$IncludeXml, [switch]$AcceptLicense, [switch]$SkipDependencyCheck)
+                    [switch]$IncludeXml, [switch]$AcceptLicense, [switch]$SkipDependencyCheck,
+                    [System.Management.Automation.PSCredential]$Credential)
                 throw 'Unmocked Save-PSResource.'
             }
             function Get-PSResourceRepository {
@@ -2004,5 +2005,69 @@ Describe 'Update-InstalledPSResource' {
         Should -Invoke -ModuleName Shmuelie.Utilities Save-PSResource -Times 1 -Exactly -ParameterFilter {
             $Version -eq '1.0.0-beta.10'
         }
+    }
+
+    It 'forwards -Credential to Find-PSResource and Save-PSResource when -Repository is explicitly specified' {
+        $modulesPath = Join-Path $TestDrive 'CredentialForward'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Metadata @{ Version = '1.0.0'; Repository = 'PSGallery' }
+        $credential = [pscredential]::new('test-user', (ConvertTo-SecureString 'synthetic-secret-token' -AsPlainText -Force))
+        Mock -ModuleName Shmuelie.Utilities Find-PSResource {
+            [PSCustomObject]@{ Version = [version]'2.0.0' }
+        }
+
+        Update-InstalledPSResource -Path $modulesPath -Repository 'GitHubFeed' -Credential $credential -Confirm:$false
+
+        Should -Invoke -ModuleName Shmuelie.Utilities Find-PSResource -Times 1 -Exactly -ParameterFilter {
+            $Repository -eq 'GitHubFeed' -and [object]::ReferenceEquals($Credential, $credential)
+        }
+        Should -Invoke -ModuleName Shmuelie.Utilities Save-PSResource -Times 1 -Exactly -ParameterFilter {
+            $Repository -eq 'GitHubFeed' -and $Version -eq '2.0.0' -and [object]::ReferenceEquals($Credential, $credential)
+        }
+    }
+
+    It 'does not pass Credential to Find-PSResource or Save-PSResource when -Credential is omitted' {
+        $modulesPath = Join-Path $TestDrive 'CredentialOmitted'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Metadata @{ Version = '1.0.0'; Repository = 'PSGallery' }
+        Mock -ModuleName Shmuelie.Utilities Find-PSResource {
+            [PSCustomObject]@{ Version = [version]'2.0.0' }
+        }
+
+        Update-InstalledPSResource -Path $modulesPath -Repository 'PSGallery' -Confirm:$false
+
+        Should -Invoke -ModuleName Shmuelie.Utilities Find-PSResource -Times 1 -Exactly -ParameterFilter {
+            $null -eq $Credential
+        }
+        Should -Invoke -ModuleName Shmuelie.Utilities Save-PSResource -Times 1 -Exactly -ParameterFilter {
+            $null -eq $Credential
+        }
+    }
+
+    It 'rejects -Credential without an explicit -Repository to prevent mixed-provenance leakage' {
+        $modulesPath = Join-Path $TestDrive 'CredentialMissingRepo'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Metadata @{ Version = '1.0.0'; Repository = 'RepoA' }
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleB' -Metadata @{ Version = '1.0.0'; Repository = 'RepoB' }
+        $credential = [pscredential]::new('test-user', (ConvertTo-SecureString 'synthetic-secret-token' -AsPlainText -Force))
+
+        { Update-InstalledPSResource -Path $modulesPath -Credential $credential -Confirm:$false } |
+            Should -Throw '*Specify -Repository explicitly when providing -Credential*'
+
+        Should -Invoke -ModuleName Shmuelie.Utilities Find-PSResource -Times 0
+        Should -Invoke -ModuleName Shmuelie.Utilities Save-PSResource -Times 0
+    }
+
+    It 'forwards -Credential only to Find-PSResource under -WhatIf without saving' {
+        $modulesPath = Join-Path $TestDrive 'CredentialWhatIf'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Metadata @{ Version = '1.0.0'; Repository = 'GitHubFeed' }
+        $credential = [pscredential]::new('test-user', (ConvertTo-SecureString 'synthetic-secret-token' -AsPlainText -Force))
+        Mock -ModuleName Shmuelie.Utilities Find-PSResource {
+            [PSCustomObject]@{ Version = [version]'2.0.0' }
+        }
+
+        Update-InstalledPSResource -Path $modulesPath -Repository 'GitHubFeed' -Credential $credential -WhatIf
+
+        Should -Invoke -ModuleName Shmuelie.Utilities Find-PSResource -Times 1 -Exactly -ParameterFilter {
+            $Repository -eq 'GitHubFeed' -and [object]::ReferenceEquals($Credential, $credential)
+        }
+        Should -Invoke -ModuleName Shmuelie.Utilities Save-PSResource -Times 0
     }
 }
