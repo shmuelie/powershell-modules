@@ -92,7 +92,6 @@ function Get-OwnedBuildDirectory {
         $relative -in '.', '..' -or $relative.StartsWith("..$([System.IO.Path]::DirectorySeparatorChar)")) {
         throw "Build directory must be exactly '$RelativePath' beneath '$Root'."
     }
-
     $current = $path
     while ($true) {
         if (Test-Path -LiteralPath $current) {
@@ -108,17 +107,21 @@ function Get-OwnedBuildDirectory {
 }
 
 function Get-BuildProjectAssemblyName {
-    param([Parameter(Mandatory)][string]$Path)
+    param(
+        [Parameter(Mandatory)][string]$ProjectPath
+    )
 
-    $project = [xml](Get-Content -LiteralPath $Path -Raw -ErrorAction Stop)
+    [xml]$project = Get-Content -LiteralPath $ProjectPath -Raw
     $assemblyName = @(
-        @($project.Project.PropertyGroup) |
-            ForEach-Object { $_.AssemblyName } |
-            Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+        foreach ($propertyGroup in @($project.Project.PropertyGroup)) {
+            if ($propertyGroup.AssemblyName) {
+                $propertyGroup.AssemblyName
+            }
+        }
     ) | Select-Object -First 1
 
     if ([string]::IsNullOrWhiteSpace($assemblyName)) {
-        return [System.IO.Path]::GetFileNameWithoutExtension($Path)
+        return [System.IO.Path]::GetFileNameWithoutExtension($ProjectPath)
     }
 
     return $assemblyName.Trim()
@@ -167,44 +170,36 @@ foreach ($format in Get-ChildItem -LiteralPath $source -Filter '*.format.ps1xml'
 }
 
 if (Test-Path -LiteralPath (Join-Path $source 'Predictor')) {
-    $predictorProjects = @(Get-ChildItem -LiteralPath (Join-Path $source 'Predictor') -Filter '*.csproj' -File)
+    $predictorProjects = @(Get-ChildItem -LiteralPath (Join-Path $source 'Predictor') -Filter '*.csproj' -File | Sort-Object Name)
     if ($predictorProjects.Count -gt 0) {
         $bin = Join-Path $stage 'bin'
-        New-Item -Path $bin -ItemType Directory -Force | Out-Null
-
         $predictorBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.predictor-build'
         if (Test-Path -LiteralPath $predictorBuild) {
             Remove-Item -LiteralPath $predictorBuild -Recurse -Force
         }
+        New-Item -Path $bin -ItemType Directory -Force | Out-Null
+        try {
+            foreach ($project in $predictorProjects) {
+                dotnet build $project.FullName `
+                    --configuration Release `
+                    --output $predictorBuild `
+                    --nologo
+                if ($LASTEXITCODE -ne 0) {
+                    throw "$([System.IO.Path]::GetFileNameWithoutExtension($project.Name)) build failed."
+                }
 
-        foreach ($project in $predictorProjects) {
-            dotnet build $project.FullName `
-                --configuration Release `
-                --output $predictorBuild `
-                --nologo
-            if ($LASTEXITCODE -ne 0) {
-                throw "$($project.Name) build failed."
+                $assemblyName = Get-BuildProjectAssemblyName -ProjectPath $project.FullName
+                $predictorBinary = Join-Path $predictorBuild "$assemblyName.dll"
+                if (-not (Test-Path -LiteralPath $predictorBinary)) {
+                    throw "Expected predictor binary '$predictorBinary' was not produced."
+                }
+                Copy-Item -LiteralPath $predictorBinary -Destination (Join-Path $bin "$assemblyName.dll")
             }
-
-            $assemblyName = Get-BuildProjectAssemblyName -Path $project.FullName
-            $assemblyPath = Join-Path $predictorBuild "$assemblyName.dll"
-            if (-not (Test-Path -LiteralPath $assemblyPath)) {
-                throw "$assemblyName.dll was not produced by $($project.Name)."
+        } finally {
+            if (Test-Path -LiteralPath $predictorBuild) {
+                Remove-Item -LiteralPath $predictorBuild -Recurse -Force
             }
-
-            Copy-Item -LiteralPath $assemblyPath -Destination (Join-Path $bin "$assemblyName.dll")
         }
-
-        Remove-Item -LiteralPath $predictorBuild -Recurse -Force
-    }
-}
-
-if ($Module -eq 'Shmuelie.Git') {
-    # Legacy guard to preserve the established staged artifact contract.
-    $bin = Join-Path $stage 'bin'
-    New-Item -Path $bin -ItemType Directory -Force | Out-Null
-    if (-not (Test-Path -LiteralPath (Join-Path $bin 'WorktreePredictor.dll'))) {
-        throw 'WorktreePredictor build failed.'
     }
 }
 
