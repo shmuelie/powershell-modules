@@ -76,6 +76,196 @@ Describe 'DevTunnel import and public contract' {
     }
 }
 
+Describe 'DevTunnel predictor literal arguments' -Tag 'PredictorLiteralArguments' {
+    BeforeAll {
+        $predictionRoot = (New-Item -ItemType Directory -Path (
+            Join-Path $TestDrive "devtunnel-predictor-literals-$([guid]::NewGuid().ToString('N'))"
+        ) -ErrorAction Stop).FullName
+        $predictionSource = Join-Path (Split-Path $script:modulePath -Parent) 'Predictor'
+        Copy-Item -LiteralPath @(
+            Join-Path $predictionSource 'DevTunnelPredictor.cs'
+            Join-Path $predictionSource 'DevTunnelPredictor.csproj'
+        ) -Destination $predictionRoot -ErrorAction Stop
+        $predictionBin = Join-Path $predictionRoot 'bin'
+        $dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        $previousBuildLogPath = $env:MSBUILDDEBUGPATH
+        try {
+            $env:MSBUILDDEBUGPATH = Join-Path $predictionRoot 'build-logs'
+            $buildOutput = & $dotnet build (Join-Path $predictionRoot 'DevTunnelPredictor.csproj') `
+                -c Release -o $predictionBin --nologo -v q --disable-build-servers -p:UseSharedCompilation=false 2>&1
+            $buildExitCode = $LASTEXITCODE
+        } finally {
+            $env:MSBUILDDEBUGPATH = $previousBuildLogPath
+        }
+        if ($buildExitCode -ne 0) {
+            throw "Predictor source build failed (exit $buildExitCode): $($buildOutput -join [Environment]::NewLine)"
+        }
+        $predictionPwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    }
+
+    AfterAll {
+        if ($predictionRoot -and (Test-Path -LiteralPath $predictionRoot)) {
+            if ((Split-Path $predictionRoot -Parent) -cne $TestDrive) {
+                throw 'Refusing cleanup outside the owned prediction TestDrive.'
+            }
+            Remove-Item -LiteralPath $predictionRoot -Recurse -Force -ErrorAction Stop
+        }
+    }
+
+    It 'parses literal tunnel suggestions and JSON ID extraction without eager refresh' {
+        $output = & $predictionPwsh -NoProfile -NonInteractive -File (
+            Join-Path $PSScriptRoot 'fixtures' 'Test-DevTunnelPrediction.ps1'
+        ) -AssemblyPath (Join-Path $predictionBin 'DevTunnelPredictor.dll') 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated prediction test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.Failed | Should -Be 0
+        $result.LiteralCases | Should -Be 8
+        $result.NegativeCases | Should -Be 11
+        $result.ParseCases | Should -Be 6
+        $result.Passed | Should -Be 25
+    }
+}
+
+Describe 'DevTunnel predictor lifecycle and cache invalidation' -Tag 'PredictorLifecycle' {
+    BeforeAll {
+        $lifecycleRoot = (New-Item -ItemType Directory -Path (
+            Join-Path $TestDrive "devtunnel-predictor-lifecycle-$([guid]::NewGuid().ToString('N'))"
+        ) -ErrorAction Stop).FullName
+        $predictorSource = Join-Path (Split-Path $script:modulePath -Parent) 'Predictor'
+        $predictorBin = Join-Path $lifecycleRoot 'predictor-bin'
+        $dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        $buildOutput = & $dotnet build (Join-Path $predictorSource 'DevTunnelPredictor.csproj') `
+            -c Release -o $predictorBin --nologo -v q --disable-build-servers -p:UseSharedCompilation=false 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Predictor lifecycle build failed (exit $LASTEXITCODE): $($buildOutput -join [Environment]::NewLine)"
+        }
+        $lifecycleScript = Join-Path $lifecycleRoot 'lifecycle.ps1'
+        Set-Content -LiteralPath $lifecycleScript -Encoding utf8 -Value @'
+param(
+    [Parameter(Mandatory)][string]$ModuleSource,
+    [Parameter(Mandatory)][string]$PredictorAssembly,
+    [Parameter(Mandatory)][string]$Root
+)
+$ErrorActionPreference = 'Stop'
+$originalLocation = Get-Location
+$module = $null
+$preloaded = $null
+
+function Assert-LifecycleState([bool]$Condition, [string]$Message) {
+    if (-not $Condition) { throw $Message }
+}
+
+function Get-SubscriberCount {
+    @(Get-EventSubscriber -Force).Count
+}
+
+function Get-OnIdleCount {
+    @((Get-EventSubscriber -Force) | Where-Object SourceIdentifier -eq 'PowerShell.OnIdle').Count
+}
+
+try {
+    $moduleRoot = Join-Path $Root 'Shmuelie.DevTunnel'
+    Copy-Item -LiteralPath $ModuleSource -Destination $moduleRoot -Recurse -Force -ErrorAction Stop
+    $bin = Join-Path $moduleRoot 'bin'
+    $null = New-Item -ItemType Directory -Path $bin -Force -ErrorAction Stop
+    Copy-Item -LiteralPath $PredictorAssembly -Destination (Join-Path $bin 'DevTunnelPredictor.dll') -Force -ErrorAction Stop
+    $manifest = Join-Path $moduleRoot 'Shmuelie.DevTunnel.psd1'
+    $subscriberBaseline = Get-SubscriberCount
+    $jobBaseline = @(Get-Job).Count
+    $onIdleBaseline = Get-OnIdleCount
+
+    $module = Import-Module $manifest -Force -PassThru -ErrorAction Stop
+    Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'DevTunnel') 'Predictor was not registered.'
+    Assert-LifecycleState ((Get-SubscriberCount) -eq $subscriberBaseline) 'Import added unexpected event subscribers.'
+    Assert-LifecycleState (@(Get-Job).Count -eq $jobBaseline) 'Import added unexpected jobs.'
+    Assert-LifecycleState ((Get-OnIdleCount) -eq $onIdleBaseline) 'Import registered PowerShell.OnIdle subscribers.'
+
+    $predictorType = [DevTunnelPredictor.DevTunnelCommandPredictor]
+    $instance = $predictorType.GetProperty('Instance', [Reflection.BindingFlags]'Static,NonPublic').GetValue($null)
+    Assert-LifecycleState ($null -ne $instance) 'Predictor instance was not captured on import.'
+    $flags = [Reflection.BindingFlags]'Instance,NonPublic'
+    $cacheTicksField = $predictorType.GetField('_cacheTimeTicks', $flags)
+    $refreshingField = $predictorType.GetField('_refreshing', $flags)
+    Assert-LifecycleState ($cacheTicksField.GetValue($instance) -eq [datetime]::MinValue.Ticks) 'Import unexpectedly refreshed the tunnel cache.'
+    Assert-LifecycleState ($refreshingField.GetValue($instance) -eq 0) 'Import left a refresh in progress.'
+
+    & (Get-Module Shmuelie.DevTunnel) {
+        function script:Invoke-DevTunnelCommand {
+            param([string[]]$Arguments, [switch]$Stream, [switch]$Sensitive)
+            [pscustomobject]@{ Arguments = @($Arguments) }
+        }
+    }
+    $cacheTicksField.SetValue($instance, [DateTime]::UtcNow.Ticks)
+    $null = New-DevTunnel -TunnelId 'fixture-tunnel' -Confirm:$false
+    Assert-LifecycleState ($cacheTicksField.GetValue($instance) -eq [datetime]::MinValue.Ticks) 'New-DevTunnel did not invalidate tunnel-ID cache.'
+    $cacheTicksField.SetValue($instance, [DateTime]::UtcNow.Ticks)
+    $null = Remove-DevTunnel -TunnelId 'fixture-tunnel' -Confirm:$false
+    Assert-LifecycleState ($cacheTicksField.GetValue($instance) -eq [datetime]::MinValue.Ticks) 'Remove-DevTunnel did not invalidate tunnel-ID cache.'
+
+    Remove-Module $module -Force -ErrorAction Stop
+    $module = $null
+    Assert-LifecycleState (-not (Get-Module DevTunnelPredictor)) 'Loader-owned predictor module leaked after removal.'
+    Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -notcontains 'DevTunnel') 'Loader-owned predictor remained registered after removal.'
+    Assert-LifecycleState ((Get-SubscriberCount) -eq $subscriberBaseline) 'Removal did not restore subscriber baseline.'
+    Assert-LifecycleState ((Get-OnIdleCount) -eq $onIdleBaseline) 'Removal changed PowerShell.OnIdle subscriptions.'
+    Assert-LifecycleState (@(Get-Job).Count -eq $jobBaseline) 'Removal did not restore job baseline.'
+
+    $preloaded = Import-Module (Join-Path $bin 'DevTunnelPredictor.dll') -Force -PassThru -ErrorAction Stop
+    Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'DevTunnel') 'Preloaded predictor failed to register.'
+    $module = Import-Module $manifest -Force -PassThru -ErrorAction Stop
+    Remove-Module $module -Force -ErrorAction Stop
+    $module = $null
+    Assert-LifecycleState ([bool](Get-Module DevTunnelPredictor)) 'Preloaded predictor module should remain caller-owned.'
+    Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'DevTunnel') 'Caller-owned predictor was unregistered by module removal.'
+    Remove-Module $preloaded -Force -ErrorAction Stop
+    $preloaded = $null
+    Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -notcontains 'DevTunnel') 'Preloaded predictor did not unregister on its own removal.'
+
+    [pscustomobject]@{
+        SubscriberBaseline = $subscriberBaseline
+        JobBaseline = $jobBaseline
+        OnIdleBaseline = $onIdleBaseline
+        CacheInvalidated = $true
+    } | ConvertTo-Json -Compress
+}
+finally {
+    if ($module) { Remove-Module $module -Force -ErrorAction SilentlyContinue }
+    if ($preloaded) { Remove-Module $preloaded -Force -ErrorAction SilentlyContinue }
+    Set-Location -LiteralPath $originalLocation.ProviderPath -ErrorAction Stop
+}
+'@
+        $lifecyclePwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    }
+
+    AfterAll {
+        if ($lifecycleRoot -and (Test-Path -LiteralPath $lifecycleRoot)) {
+            if ((Split-Path $lifecycleRoot -Parent) -cne $TestDrive) {
+                throw 'Refusing cleanup outside the owned lifecycle TestDrive.'
+            }
+            Remove-Item -LiteralPath $lifecycleRoot -Recurse -Force -ErrorAction Stop
+        }
+    }
+
+    It 'registers lazily without OnIdle and invalidates cache on tunnel mutations' {
+        $scenarioRoot = Join-Path $lifecycleRoot ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $scenarioRoot -ErrorAction Stop
+        $output = & $lifecyclePwsh -NoProfile -NonInteractive -File $lifecycleScript `
+            -ModuleSource (Split-Path $script:modulePath -Parent) `
+            -PredictorAssembly (Join-Path $predictorBin 'DevTunnelPredictor.dll') `
+            -Root $scenarioRoot 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated lifecycle test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.CacheInvalidated | Should -BeTrue
+        $result.SubscriberBaseline | Should -BeGreaterOrEqual 0
+        $result.JobBaseline | Should -BeGreaterOrEqual 0
+        $result.OnIdleBaseline | Should -BeGreaterOrEqual 0
+    }
+}
+
 Describe 'DevTunnel exact wrapper arguments' {
     InModuleScope Shmuelie.DevTunnel {
         BeforeDiscovery {

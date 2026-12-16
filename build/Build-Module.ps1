@@ -106,6 +106,27 @@ function Get-OwnedBuildDirectory {
     return $path
 }
 
+function Get-BuildProjectAssemblyName {
+    param(
+        [Parameter(Mandatory)][string]$ProjectPath
+    )
+
+    [xml]$project = Get-Content -LiteralPath $ProjectPath -Raw
+    $assemblyName = @(
+        foreach ($propertyGroup in @($project.Project.PropertyGroup)) {
+            if ($propertyGroup.AssemblyName) {
+                $propertyGroup.AssemblyName
+            }
+        }
+    ) | Select-Object -First 1
+
+    if ([string]::IsNullOrWhiteSpace($assemblyName)) {
+        return [System.IO.Path]::GetFileNameWithoutExtension($ProjectPath)
+    }
+
+    return $assemblyName.Trim()
+}
+
 $ErrorActionPreference = 'Stop'
 $repoRoot = [System.IO.Path]::GetDirectoryName($PSScriptRoot)
 $sourceRoot = if ($Module -eq 'Shmuelie.AppInstall.Experimental') { 'experimental' } else { 'modules' }
@@ -148,22 +169,42 @@ foreach ($format in Get-ChildItem -LiteralPath $source -Filter '*.format.ps1xml'
     Copy-Item -LiteralPath $format.FullName -Destination (Join-Path $stage $format.Name)
 }
 
-if ($Module -eq 'Shmuelie.Git') {
+
+$predictorRoot = Join-Path $source 'Predictor'
+$predictorProjects = if (Test-Path -LiteralPath $predictorRoot) {
+    @(Get-ChildItem -LiteralPath $predictorRoot -Filter '*.csproj' -File | Sort-Object Name)
+} else {
+    @()
+}
+if ($predictorProjects.Count -gt 0) {
     $bin = Join-Path $stage 'bin'
     $predictorBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.predictor-build'
     if (Test-Path -LiteralPath $predictorBuild) {
         Remove-Item -LiteralPath $predictorBuild -Recurse -Force
     }
     New-Item -Path $bin -ItemType Directory -Force | Out-Null
-    dotnet build (Join-Path $source 'Predictor' 'WorktreePredictor.csproj') `
-        --configuration Release `
-        --output $predictorBuild `
-        --nologo
-    if ($LASTEXITCODE -ne 0) {
-        throw 'WorktreePredictor build failed.'
+    try {
+        foreach ($project in $predictorProjects) {
+            dotnet build $project.FullName `
+                --configuration Release `
+                --output $predictorBuild `
+                --nologo
+            if ($LASTEXITCODE -ne 0) {
+                throw "$([System.IO.Path]::GetFileNameWithoutExtension($project.Name)) build failed."
+            }
+
+            $assemblyName = Get-BuildProjectAssemblyName -ProjectPath $project.FullName
+            $predictorBinary = Join-Path $predictorBuild "$assemblyName.dll"
+            if (-not (Test-Path -LiteralPath $predictorBinary)) {
+                throw "Expected predictor binary '$predictorBinary' was not produced."
+            }
+            Copy-Item -LiteralPath $predictorBinary -Destination (Join-Path $bin "$assemblyName.dll")
+        }
+    } finally {
+        if (Test-Path -LiteralPath $predictorBuild) {
+            Remove-Item -LiteralPath $predictorBuild -Recurse -Force
+        }
     }
-    Copy-Item -LiteralPath (Join-Path $predictorBuild 'WorktreePredictor.dll') -Destination (Join-Path $bin 'WorktreePredictor.dll')
-    Remove-Item -LiteralPath $predictorBuild -Recurse -Force
 }
 
 if ($Module -eq 'Shmuelie.Windows') {

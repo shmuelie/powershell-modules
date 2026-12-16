@@ -43,6 +43,17 @@ Describe 'Build-Module literal paths' -Tag 'LiteralPaths' {
                 Set-Content -LiteralPath (Join-Path $source "$Module.psm1") -Value '# Isolated build fixture.'
                 Set-Content -LiteralPath (Join-Path $source 'README.md') -Value 'Fixture'
                 Set-Content -LiteralPath (Join-Path $source 'CHANGELOG.md') -Value 'Fixture'
+                if ($Module -eq 'Shmuelie.Git') {
+                    $predictor = Join-Path $source 'Predictor'
+                    $null = [System.IO.Directory]::CreateDirectory($predictor)
+                    Set-Content -LiteralPath (Join-Path $predictor 'WorktreePredictor.csproj') -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+'@
+                }
             }
             Add-Content -LiteralPath (Join-Path $source "$Module.psm1") -Value @'
 Set-Content -LiteralPath (Join-Path $PSScriptRoot 'imported.txt') -Value $PSScriptRoot
