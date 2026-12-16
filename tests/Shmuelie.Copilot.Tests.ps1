@@ -4312,8 +4312,10 @@ Describe 'Copilot predictor cache invalidation' {
         Add-FakeCopilot -Path (Join-Path $TestDrive 'cache-invalidation-fail-bin') -ExitCode 1
         Mock -ModuleName Shmuelie.Copilot -CommandName Invoke-CopilotPredictorCacheInvalidation {}
 
-        Uninstall-CopilotPlugin -Name 'dotnet@test-market' -Confirm:$false | Out-Null
+        $uninstallErrors = @()
+        Uninstall-CopilotPlugin -Name 'dotnet@test-market' -Confirm:$false -ErrorAction SilentlyContinue -ErrorVariable uninstallErrors | Out-Null
 
+        $uninstallErrors | Should -HaveCount 1
         Should -Invoke -ModuleName Shmuelie.Copilot -CommandName Invoke-CopilotPredictorCacheInvalidation -Times 0
     }
 }
