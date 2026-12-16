@@ -7,7 +7,150 @@ $modules = @('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotN
 
 foreach ($module in $modules) {
     Write-Information "Building $module" -InformationAction Continue
-    & (Join-Path $PSScriptRoot 'Build-Module.ps1') -Module $module | Out-Null
+    $staged = & (Join-Path $PSScriptRoot 'Build-Module.ps1') -Module $module
+
+    # Verify assembled class-based DSC resources are exposed via `using module`
+    # on the staged artifact.
+    $manifestData = Import-PowerShellDataFile -LiteralPath (Join-Path $staged.FullName "$module.psd1")
+    $dscResources = @($manifestData.DscResourcesToExport | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($dscResources.Count -gt 0) {
+        $stagedManifest = Join-Path $staged.FullName "$module.psd1"
+        $escapedManifest = $stagedManifest.Replace("'", "''")
+        $typeChecks = ($dscResources | ForEach-Object { "if (`$null -eq ('$_' -as [type])) { throw 'DSC resource class not exposed by using module: $_' }" }) -join "`n"
+        $probeScript = "using module '$escapedManifest'`n`$ErrorActionPreference = 'Stop'`n$typeChecks"
+        $probeOut = & pwsh -NoProfile -NonInteractive -Command $probeScript 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Staged DSC resource visibility check failed for ${module}:`n$($probeOut -join [System.Environment]::NewLine)"
+        }
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Module layout validation: one file per exported function under Public/,
+# private helpers under Private/, per-resource classes under DscResources/,
+# and thin .psm1 loaders with no inline command implementations.
+# ---------------------------------------------------------------------------
+foreach ($module in $modules) {
+    $moduleDir = Join-Path $repoRoot 'modules' $module
+    $manifestData = Import-PowerShellDataFile -LiteralPath (Join-Path $moduleDir "$module.psd1")
+    $exportedFunctions = @($manifestData.FunctionsToExport | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    $exportedDscResources = @($manifestData.DscResourcesToExport | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+
+    $rootScripts = @(Get-ChildItem -LiteralPath $moduleDir -Filter '*.ps1' -File)
+    if ($rootScripts.Count -gt 0) {
+        throw "Module $module has root-level .ps1 files ($($rootScripts.Name -join ', ')); place commands in Public/ and helpers in Private/."
+    }
+
+    $psm1Path = Join-Path $moduleDir "$module.psm1"
+    $tokens = $null
+    $parseErrors = $null
+    $psm1Ast = [System.Management.Automation.Language.Parser]::ParseFile($psm1Path, [ref]$tokens, [ref]$parseErrors)
+    if ($parseErrors.Count -gt 0) {
+        throw "Parse errors in modules/$module/$module.psm1: $($parseErrors.Message -join '; ')"
+    }
+    $inlineFunctions = @($psm1Ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] })
+    if ($inlineFunctions.Count -gt 0) {
+        throw "Module $module defines inline functions in $module.psm1 ($($inlineFunctions.Name -join ', ')); keep .psm1 as a thin loader and move functions to Public/ or Private/."
+    }
+    $inlineTypes = @($psm1Ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.TypeDefinitionAst] })
+    if ($inlineTypes.Count -gt 0) {
+        throw "Module $module defines inline types in $module.psm1 ($($inlineTypes.Name -join ', ')); move classes to DscResources/ or Classes/."
+    }
+
+    $publicDir = Join-Path $moduleDir 'Public'
+    $publicFiles = if (Test-Path -LiteralPath $publicDir -PathType Container) {
+        @(Get-ChildItem -LiteralPath $publicDir -Filter '*.ps1' -File)
+    } else {
+        @()
+    }
+    if ($exportedFunctions.Count -gt 0 -and $publicFiles.Count -eq 0) {
+        throw "Module $module exports functions ($($exportedFunctions -join ', ')) but has no Public/*.ps1 files."
+    }
+    $publicBaseNames = @($publicFiles | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Name) })
+    foreach ($fn in $exportedFunctions) {
+        if ($fn -notin $publicBaseNames) {
+            throw "Module $module exports '$fn' but is missing modules/$module/Public/$fn.ps1."
+        }
+    }
+    foreach ($file in $publicFiles) {
+        $expectedName = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
+        if ($expectedName -notin $exportedFunctions) {
+            throw "modules/$module/Public/$($file.Name) is not listed in FunctionsToExport."
+        }
+        $fileTokens = $null
+        $fileErrors = $null
+        $fileAst = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$fileTokens, [ref]$fileErrors)
+        if ($fileErrors.Count -gt 0) {
+            throw "Parse errors in modules/$module/Public/$($file.Name): $($fileErrors.Message -join '; ')"
+        }
+        $defs = @($fileAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] })
+        if ($defs.Count -ne 1 -or $defs[0].Name -cne $expectedName) {
+            throw "modules/$module/Public/$($file.Name) must define exactly one top-level function named '$expectedName' (found: $($defs.Name -join ', '))."
+        }
+    }
+
+    $privateDir = Join-Path $moduleDir 'Private'
+    if (Test-Path -LiteralPath $privateDir -PathType Container) {
+        foreach ($file in @(Get-ChildItem -LiteralPath $privateDir -Filter '*.ps1' -File -Recurse)) {
+            $fileTokens = $null
+            $fileErrors = $null
+            $fileAst = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$fileTokens, [ref]$fileErrors)
+            if ($fileErrors.Count -gt 0) {
+                throw "Parse errors in modules/$module/Private/$($file.Name): $($fileErrors.Message -join '; ')"
+            }
+            $leaked = @($fileAst.EndBlock.Statements |
+                Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -in $exportedFunctions })
+            if ($leaked.Count -gt 0) {
+                throw "modules/$module/Private/$($file.Name) defines exported function(s) ($($leaked.Name -join ', ')); move them to Public/."
+            }
+            $dscTypes = @($fileAst.EndBlock.Statements |
+                Where-Object {
+                    $_ -is [System.Management.Automation.Language.TypeDefinitionAst] -and
+                    @($_.Attributes | Where-Object { $_.TypeName.Name -eq 'DscResource' }).Count -gt 0
+                })
+            if ($dscTypes.Count -gt 0) {
+                throw "modules/$module/Private/$($file.Name) defines [DscResource()] class(es) ($($dscTypes.Name -join ', ')); move them to DscResources/."
+            }
+        }
+    }
+
+    $dscDir = Join-Path $moduleDir 'DscResources'
+    $dscFiles = if (Test-Path -LiteralPath $dscDir -PathType Container) {
+        @(Get-ChildItem -LiteralPath $dscDir -Filter '*.ps1' -File)
+    } else {
+        @()
+    }
+    if ($exportedDscResources.Count -gt 0) {
+        $dscBaseNames = @($dscFiles | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Name) })
+        foreach ($res in $exportedDscResources) {
+            if ($res -notin $dscBaseNames) {
+                throw "Module $module exports DSC resource '$res' but is missing modules/$module/DscResources/$res.ps1."
+            }
+        }
+        foreach ($file in $dscFiles) {
+            $expectedName = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
+            if ($expectedName -notin $exportedDscResources) {
+                throw "modules/$module/DscResources/$($file.Name) is not listed in DscResourcesToExport."
+            }
+            $fileTokens = $null
+            $fileErrors = $null
+            $fileAst = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$fileTokens, [ref]$fileErrors)
+            if ($fileErrors.Count -gt 0) {
+                throw "Parse errors in modules/$module/DscResources/$($file.Name): $($fileErrors.Message -join '; ')"
+            }
+            $types = @($fileAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.TypeDefinitionAst] })
+            $funcs = @($fileAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] })
+            if ($types.Count -ne 1 -or $types[0].Name -cne $expectedName -or $funcs.Count -gt 0) {
+                throw "modules/$module/DscResources/$($file.Name) must define exactly one top-level [DscResource()] class named '$expectedName' and no top-level functions."
+            }
+            $hasDscAttr = @($types[0].Attributes | Where-Object { $_.TypeName.Name -eq 'DscResource' }).Count -gt 0
+            if (-not $hasDscAttr) {
+                throw "modules/$module/DscResources/$($file.Name) class '$expectedName' is missing the [DscResource()] attribute."
+            }
+        }
+    } elseif ($dscFiles.Count -gt 0) {
+        throw "Module $module has DscResources/*.ps1 files but DscResourcesToExport is empty."
+    }
 }
 
 # ---------------------------------------------------------------------------

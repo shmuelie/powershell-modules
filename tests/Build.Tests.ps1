@@ -612,3 +612,70 @@ Describe 'Build-Module repeat invocations' {
             Should -BeNullOrEmpty -Because 'child-process validation leaves no psmod-validate-* temp directories'
     }
 }
+
+Describe 'Module layout and DSC resource assembly' {
+    It 'assembles DscResources/*.ps1 into staged Shmuelie.Dsc.psm1 and exposes classes via using module' {
+        $stageRoot = Join-Path $TestDrive ('dsc-assembly-' + [guid]::NewGuid().ToString('N'))
+        $staged = & $script:buildScript -Module Shmuelie.Dsc -OutputPath $stageRoot
+        Join-Path $staged.FullName 'Public' | Should -Exist
+        Join-Path $staged.FullName 'Private' | Should -Exist
+        Join-Path $staged.FullName 'DscResources' | Should -Not -Exist
+
+        $manifestPath = Join-Path $staged.FullName 'Shmuelie.Dsc.psd1'
+        $manifest = Import-PowerShellDataFile -LiteralPath $manifestPath
+        $expectedResources = @($manifest.DscResourcesToExport)
+        $expectedResources.Count | Should -BeGreaterThan 0
+
+        $psm1Ast = [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $staged.FullName 'Shmuelie.Dsc.psm1'), [ref]$null, [ref]$null
+        )
+        $definedClasses = @($psm1Ast.EndBlock.Statements |
+            Where-Object { $_ -is [System.Management.Automation.Language.TypeDefinitionAst] } |
+            ForEach-Object { $_.Name })
+        ($definedClasses | Sort-Object) | Should -Be ($expectedResources | Sort-Object)
+
+        $escapedManifest = $manifestPath.Replace("'", "''")
+        $checks = ($expectedResources | ForEach-Object { "if (`$null -eq ('$_' -as [type])) { throw 'Missing $_' }" }) -join "`n"
+        $probeOutput = & pwsh -NoProfile -NonInteractive -Command "using module '$escapedManifest'`n`$ErrorActionPreference = 'Stop'`n$checks`n'OK'" 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($probeOutput -join [Environment]::NewLine)
+        ($probeOutput | Select-Object -Last 1) | Should -Be 'OK'
+    }
+
+    It 'enforces one file per exported command/resource and thin .psm1 loaders across all catalog modules' {
+        $modulesRoot = Join-Path $script:repoRoot 'modules'
+        foreach ($moduleDir in Get-ChildItem -LiteralPath $modulesRoot -Directory) {
+            $name = $moduleDir.Name
+            $manifest = Import-PowerShellDataFile -LiteralPath (Join-Path $moduleDir.FullName "$name.psd1")
+            $exportedFunctions = @($manifest.FunctionsToExport | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+            $exportedDsc = @($manifest.DscResourcesToExport | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+
+            @(Get-ChildItem -LiteralPath $moduleDir.FullName -Filter '*.ps1' -File) |
+                Should -BeNullOrEmpty -Because "$name must not keep root-level .ps1 files"
+
+            $psm1Ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                (Join-Path $moduleDir.FullName "$name.psm1"), [ref]$null, [ref]$null
+            )
+            @($psm1Ast.EndBlock.Statements | Where-Object {
+                $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] -or
+                $_ -is [System.Management.Automation.Language.TypeDefinitionAst]
+            }) | Should -BeNullOrEmpty -Because "$name.psm1 must stay a thin loader with no inline functions or classes"
+
+            $publicFiles = @(Get-ChildItem -LiteralPath (Join-Path $moduleDir.FullName 'Public') -Filter '*.ps1' -File -ErrorAction SilentlyContinue)
+            @($publicFiles | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Name) } | Sort-Object) |
+                Should -Be ($exportedFunctions | Sort-Object) -Because "$name Public/*.ps1 must match FunctionsToExport 1:1"
+
+            foreach ($pubFile in $publicFiles) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($pubFile.FullName, [ref]$null, [ref]$null)
+                $defs = @($ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] })
+                $defs.Count | Should -Be 1 -Because "$($pubFile.FullName) must define exactly one function"
+                $defs[0].Name | Should -BeExactly ([System.IO.Path]::GetFileNameWithoutExtension($pubFile.Name))
+            }
+
+            if ($exportedDsc.Count -gt 0) {
+                $dscFiles = @(Get-ChildItem -LiteralPath (Join-Path $moduleDir.FullName 'DscResources') -Filter '*.ps1' -File)
+                @($dscFiles | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Name) } | Sort-Object) |
+                    Should -Be ($exportedDsc | Sort-Object) -Because "$name DscResources/*.ps1 must match DscResourcesToExport 1:1"
+            }
+        }
+    }
+}

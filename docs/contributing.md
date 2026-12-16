@@ -12,18 +12,37 @@ Each module is a self-contained directory under `modules/`:
 
 ```text
 modules/<Module>/
-├── <Module>.psd1     # manifest and exported members
-├── <Module>.psm1     # loader and Export-ModuleMember
-├── *.ps1             # one file per topic; functions are dot-sourced
+├── <Module>.psd1       # manifest and exported members
+├── <Module>.psm1       # thin loader, lifecycle/completer wiring, and Export-ModuleMember
+├── Public/             # one <Verb-Noun>.ps1 file per exported function
+├── Private/            # focused internal helper .ps1 files (never exported)
+├── DscResources/       # (DSC modules) one <Resource>.ps1 per [DscResource()] class
+├── Classes/            # (optional) shared class/C# source files
 ├── README.md
 └── CHANGELOG.md
 ```
 
+Each exported function lives in its own `Public/<Verb-Noun>.ps1` file matching
+its function name, with no other top-level functions in that file. Private
+helpers live under `Private/` and are dot-sourced before `Public/`. Keep
+`<Module>.psm1` thin (script loading, argument completers, predictor/binary
+lifecycle hooks, and `Export-ModuleMember`) with no inline function or class
+definitions.
+
+For modules with PowerShell class-based DSC resources (`Shmuelie.Dsc`), each
+`[DscResource()]` class lives in its own `DscResources/<ResourceName>.ps1` file.
+During source import, `<Module>.psm1` dot-sources `DscResources/` so tests run
+directly against source; `build/Build-Module.ps1` assembles `DscResources/*.ps1`
+directly into the staged `<Module>.psm1` so `using module` and the DSC v3
+PowerShell adapter discover every class in the published module.
+
 ## Adding or changing a command
 
-1. Add or edit a root-level `.ps1` file under the owning module.
-2. Export it from both the `.psm1` `Export-ModuleMember` list and the `.psd1`
-   `FunctionsToExport` list.
+1. Add or edit `Public/<Verb-Noun>.ps1` under the owning module (one exported
+   function per file, matching the filename). Place shared or internal helpers
+   in focused `Private/<Topic>.ps1` files.
+2. Export the command from both the `.psm1` `Export-ModuleMember` list and the
+   `.psd1` `FunctionsToExport` list. Keep `Private/` helpers out of both lists.
 3. Include comment-based help and use `SupportsShouldProcess` for destructive or
    state-changing operations.
 4. Update the module README command table and add an entry under `[Unreleased]`
@@ -113,8 +132,8 @@ non-interactive behavior and network timeouts.
 Repository discovery and legacy callers that already own error handling use
 `Invoke-GitProcess`, the same low-level runner without repository validation
 or non-zero-exit errors. `Invoke-GitWithEnvironment` remains its fetch
-compatibility wrapper. All three helpers are private root-level script
-functions and must stay out of both export lists.
+compatibility wrapper. All three helpers live under `Private/` and must stay
+out of both export lists.
 
 ## Releasing
 
@@ -252,7 +271,9 @@ in a short-lived child PowerShell process, not against a validation copy.
 .\build\Invoke-Tests.ps1
 ```
 
-`Test-Modules.ps1` builds every module, validates the manifest, imports and
-removes it, and scans module sources, documentation, and READMEs for forbidden
-markers. `Invoke-Tests.ps1` runs the Pester suite. Fix any reported issue before
-opening a pull request.
+`Test-Modules.ps1` builds every module, verifies class-based DSC resource
+visibility via `using module`, validates manifests and the
+`Public/`/`Private/`/`DscResources/` module layout, imports and removes each
+staged module, and checks documentation links, changelogs, and version
+consistency. `Invoke-Tests.ps1` runs the Pester suite. Fix any reported issue
+before opening a pull request.
