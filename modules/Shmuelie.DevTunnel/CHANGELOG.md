@@ -4,6 +4,15 @@ All notable changes to this module are documented here.
 
 ## [Unreleased]
 
+### Added
+- Bundled `DevTunnelPredictor.dll` command predictor for fuzzy tunnel-ID
+  suggestions on tunnel lifecycle, port, access, and token commands, with lazy
+  background refresh and fail-closed behavior.
+
+### Changed
+- Invalidates the predictor tunnel-ID cache after successful `New-DevTunnel`
+  and `Remove-DevTunnel` mutations.
+
 ## [0.1.0] - 2026-10-14
 
 ### Added

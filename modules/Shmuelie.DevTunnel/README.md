@@ -30,6 +30,22 @@ is unavailable it runs `devtunnel --version`, which may query the service.
 Windows `.cmd`/`.bat` shims are deliberately rejected: use the native executable.
 Arguments are passed directly without evaluating shell command strings.
 
+## Bundled tunnel-ID predictor
+
+Built module artifacts include `bin/DevTunnelPredictor.dll`, a PSReadLine
+command predictor named **DevTunnel**. It suggests tunnel IDs for these commands:
+`Start-DevTunnel`, `Connect-DevTunnel`, `Set-DevTunnel`, `Remove-DevTunnel`,
+`Get-DevTunnel`, `Get-DevTunnelPort`, `New-DevTunnelPort`, `Set-DevTunnelPort`,
+`Remove-DevTunnelPort`, `Get-DevTunnelAccess`, `Add-DevTunnelAccess`,
+`Remove-DevTunnelAccess`, `Reset-DevTunnelAccess`, and `New-DevTunnelToken`.
+
+Suggestions apply only in the `-TunnelId`/`-Id` value slot (and supported
+positional slots), using case-insensitive substring matching. IDs are refreshed
+lazily from `devtunnel list --json` in a background task with a 120-second TTL
+and a five-second timeout; failures (missing CLI, offline, unauthenticated, or
+invalid JSON) fail closed with no suggestion. Importing the module never runs
+`devtunnel`, subscribes to `PowerShell.OnIdle`, or triggers predictor refresh.
+
 ## Commands
 
 | Cmdlet | CLI mapping | Output |

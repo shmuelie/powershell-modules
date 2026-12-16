@@ -22,6 +22,12 @@ operations support `-WhatIf` and confirmation. Requires CLI 1.0.2115 or compatib
 Anonymous access is always explicit. See the README for cancellation and
 temporary-tunnel expiration behavior.
 
+Built artifacts also include a bundled `DevTunnel` PSReadLine predictor that
+suggests tunnel IDs for tunnel management commands in `-TunnelId`/`-Id` slots
+with case-insensitive substring matching. Predictor refresh is lazy (background
+`devtunnel list --json`, 120-second TTL, five-second timeout) and fail-closed;
+import never starts CLI discovery or idle subscriptions.
+
 ## Import startup cost
 
 The modules use a root-level script loader so newly added command and helper
