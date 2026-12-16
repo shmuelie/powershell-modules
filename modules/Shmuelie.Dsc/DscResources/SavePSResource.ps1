@@ -69,22 +69,7 @@ class SavePSResource {
     }
 
     [bool] Test() {
-        $modulePath = Join-Path $this.Path $this.Name
-        if (-not (Test-Path -LiteralPath $modulePath -PathType Container -ErrorAction Stop)) {
-            return $false
-        }
-        if ($this.Version) {
-            return (Test-DscSavedModule -Directory (Join-Path $modulePath $this.Version) -Name $this.Name -Version $this.Version)
-        }
-        if (Test-DscSavedModule -Directory $modulePath -Name $this.Name) {
-            return $true
-        }
-        foreach ($directory in Get-ChildItem -LiteralPath $modulePath -Directory -ErrorAction Stop) {
-            if (Test-DscSavedModule -Directory $directory.FullName -Name $this.Name -Version $directory.Name) {
-                return $true
-            }
-        }
-        return $false
+        return (Test-DscSavedModulePresent -Path $this.Path -Name $this.Name -Version $this.Version)
     }
 
     [void] Set() {

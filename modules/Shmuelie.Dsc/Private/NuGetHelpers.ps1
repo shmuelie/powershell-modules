@@ -1,19 +1,6 @@
-function Find-DscNuGetSource {
+function Get-DscNuGetSources {
     [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)]
-        [string]$Name,
-
-        [string]$UrlPattern = ''
-    )
-
-    if ($UrlPattern) {
-        try {
-            $null = [regex]::new($UrlPattern)
-        } catch {
-            throw [System.ArgumentException]::new("Invalid UrlPattern regular expression '$UrlPattern': $($_.Exception.Message)", 'UrlPattern', $_.Exception)
-        }
-    }
+    param()
 
     $result = Invoke-DscDotNet -Arguments @('nuget', 'list', 'source', '--format', 'Detailed')
     Assert-DscCliResult -Result $result -Operation 'NuGet source discovery'
@@ -37,18 +24,90 @@ function Find-DscNuGetSource {
     if ($null -ne $current) {
         $sources.Add($current)
     }
+    return @($sources)
+}
 
-    foreach ($entry in $sources) {
+function Resolve-DscNuGetSourceFromList {
+    [CmdletBinding()]
+    param(
+        [AllowEmptyCollection()]
+        [object[]]$Sources = @(),
+
+        [Parameter(Mandatory)]
+        [string]$Name,
+
+        [string]$UrlPattern = ''
+    )
+
+    if ($UrlPattern) {
+        try {
+            $null = [regex]::new($UrlPattern)
+        } catch {
+            throw [System.ArgumentException]::new("Invalid UrlPattern regular expression '$UrlPattern': $($_.Exception.Message)", 'UrlPattern', $_.Exception)
+        }
+    }
+
+    foreach ($entry in @($Sources)) {
         if ([string]::Equals($entry.Name, $Name, [System.StringComparison]::OrdinalIgnoreCase)) {
-            return $entry
+            return [pscustomobject]@{
+                Name      = $entry.Name
+                Enabled   = [bool]$entry.Enabled
+                Url       = [string]$entry.Url
+                MatchedBy = 'Name'
+            }
         }
     }
     if ($UrlPattern) {
-        foreach ($entry in $sources) {
+        foreach ($entry in @($Sources)) {
             if ($entry.Url -match $UrlPattern) {
-                return $entry
+                return [pscustomobject]@{
+                    Name      = $entry.Name
+                    Enabled   = [bool]$entry.Enabled
+                    Url       = [string]$entry.Url
+                    MatchedBy = 'UrlPattern'
+                }
             }
         }
     }
     return $null
+}
+
+function Test-DscNuGetSourceUrlEqual {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][string]$Actual,
+        [Parameter(Mandatory)][string]$Desired
+    )
+
+    $a = $Actual.Trim().TrimEnd('/')
+    $d = $Desired.Trim().TrimEnd('/')
+    return [string]::Equals($a, $d, [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+function Find-DscNuGetSource {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name,
+
+        [string]$UrlPattern = ''
+    )
+
+    if ($UrlPattern) {
+        try {
+            $null = [regex]::new($UrlPattern)
+        } catch {
+            throw [System.ArgumentException]::new("Invalid UrlPattern regular expression '$UrlPattern': $($_.Exception.Message)", 'UrlPattern', $_.Exception)
+        }
+    }
+
+    $sources = @(Get-DscNuGetSources)
+    $match = Resolve-DscNuGetSourceFromList -Sources $sources -Name $Name -UrlPattern $UrlPattern
+    if ($null -eq $match) { return $null }
+    return [pscustomobject]@{
+        Name    = $match.Name
+        Enabled = $match.Enabled
+        Url     = $match.Url
+    }
 }

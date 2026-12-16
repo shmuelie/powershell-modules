@@ -6,6 +6,29 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- `SavePSResourceList` companion DSC resource to verify and save multiple
+  PowerShell modules in declared order under a shared `Path` and `Repository`,
+  reporting `MissingModules` in `Get()`, short-circuiting `Set()` when
+  compliant, and rejecting scalar `Version` with multiple modules. (Fixes #463.)
+- `SymbolicLinkList` companion DSC resource to create and verify multiple
+  `{ Path, Target }` symbolic links in one invocation, reporting `DriftedPaths`
+  in `Get()`, auto-creating parent directories, and remediating only drifted
+  links in `Set()`. (Fixes #464.)
+- `NuGetSourceList` companion DSC resource to add, enable, or disable multiple
+  NuGet package sources using a single `dotnet nuget list source --format Detailed`
+  query, reporting `DriftedSources` in `Get()`, preserving same-name URL
+  conflict checks, and short-circuiting `Set()` when compliant. (Fixes #467.)
+- `UvToolList` companion DSC resource to verify and install multiple `uv` tools
+  in declared order with a single `uv tool list` query, reporting
+  `MissingTools` in `Get()`, short-circuiting `Set()` when compliant, and
+  handling missing `uv` cleanly. (Fixes #468.)
+- `PSResourceRepositoryList` companion DSC resource to register and verify
+  multiple `PSResourceGet` repositories with a single `Get-PSResourceRepository`
+  query, reporting `DriftedRepositories` in `Get()`, handling URI normalization
+  and `ApiVersion` force re-registration, and short-circuiting `Set()` when
+  compliant. (Fixes #469.)
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

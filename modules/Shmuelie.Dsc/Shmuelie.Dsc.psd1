@@ -12,7 +12,7 @@
     CmdletsToExport      = @()
     VariablesToExport    = @()
     AliasesToExport      = @()
-    DscResourcesToExport = @('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers', 'EdgeLocalStateFlags', 'NpmUserConfig', 'PSResourceRepository', 'VsSettings')
+    DscResourcesToExport = @('SavePSResource', 'SavePSResourceList', 'SymbolicLink', 'SymbolicLinkList', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'UvToolList', 'Directory', 'FileCopy', 'NuGetSource', 'NuGetSourceList', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers', 'EdgeLocalStateFlags', 'NpmUserConfig', 'PSResourceRepository', 'PSResourceRepositoryList', 'VsSettings')
     PrivateData          = @{
         PSData = @{
             Tags       = @('DSC', 'DSCv3', 'DesiredStateConfiguration', 'PSDscResource', 'Setup', 'DeveloperTools')

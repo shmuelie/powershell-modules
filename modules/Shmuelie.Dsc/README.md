@@ -23,13 +23,17 @@ Install-PSResource Shmuelie.Dsc
 | Resource | Key | Purpose |
 |---|---|---|
 | `SavePSResource` | `Name` | Check a saved module's manifest/layout and save missing content via `Save-PSResource` (defaults to `PSGallery`). |
+| `SavePSResourceList` | `Path`, `Repository` | Verify and save multiple PowerShell modules in declared order in a single DSC resource invocation, reporting `MissingModules`. |
 | `SymbolicLink` | `Path` | Create/verify a symbolic link to a target path. |
+| `SymbolicLinkList` | `Name` | Create and verify multiple `{ Path, Target }` symbolic links in a single DSC resource invocation, reporting `DriftedPaths`. |
 | `CopilotPlugin` | `Source` | Install a GitHub Copilot CLI plugin (`owner/repo`, `plugin@marketplace`, or URL). |
 | `CopilotMarketplace` | `Name` | Register a GitHub Copilot CLI plugin marketplace from `Repository` (`owner/repo`, URL, or local path), using its manifest name as the identity. |
 | `UvTool` | `Name` | Install a Python tool via `uv tool install`. |
+| `UvToolList` | `Name` | Verify and install multiple `uv` tools in declared order with a single `uv tool list` query, reporting `MissingTools`. |
 | `Directory` | `Path` | Ensure a directory exists (`Ensure: true`) or is absent (`Ensure: false`). |
 | `FileCopy` | `Destination` | Copy a file when missing or when its SHA-256 hash differs from `Source`, with optional backup. |
 | `NuGetSource` | `Name` | Add, enable, or disable a NuGet package source via `dotnet nuget`, with optional `UrlPattern` matching. |
+| `NuGetSourceList` | `Name` | Add, enable, or disable multiple NuGet package sources with a single `dotnet nuget list source` query, reporting `DriftedSources`. |
 | `PythonRuntime` | `Version` | Install and verify a managed Python runtime (`major.minor`) via `pymanager`. |
 | `ScheduledTask` | `Name` | Register and verify a Windows scheduled task via XML or action/principal properties. |
 | `LocalGroupMember` | `GroupName` | Ensure local Windows group membership additively via `LocalAccounts`. |
@@ -40,6 +44,7 @@ Install-PSResource Shmuelie.Dsc
 | `EdgeLocalStateFlags` | `LocalStatePath` | Manage `browser.enabled_labs_experiments` flags in Microsoft Edge's `Local State` JSON file. |
 | `NpmUserConfig` | `Path` | Manage a user's `.npmrc` default `registry` and required feed/auth configuration lines. |
 | `PSResourceRepository` | `Name` | Register and verify a `PSResourceGet` repository with URI normalization, trust, priority, and API version. |
+| `PSResourceRepositoryList` | `Name` | Register and verify multiple `PSResourceGet` repositories with a single `Get-PSResourceRepository` query, reporting `DriftedRepositories`. |
 | `VsSettings` | `ProductId`, `ChannelId` | Idempotently import a Visual Studio `.vssettings` file via `devenv.exe` with per-instance SHA-256 stamp tracking. |
 
 ## Wrapper Cmdlets
@@ -182,6 +187,55 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
     ProductId: Microsoft.VisualStudio.Product.Enterprise
     ChannelId: VisualStudio.18.Release
     SettingsFile: C:\dotfiles\vs\settings.vssettings
+
+- name: Save multiple modules in one pass
+  type: Shmuelie.Dsc/SavePSResourceList
+  properties:
+    Path: C:\Modules
+    Repository: PSGallery
+    Names:
+      - Pester
+      - PSScriptAnalyzer
+
+- name: Manage multiple symbolic links in one pass
+  type: Shmuelie.Dsc/SymbolicLinkList
+  properties:
+    Name: dotfiles
+    Links:
+      - Path: C:\Users\me\.gitconfig
+        Target: C:\dotfiles\.gitconfig
+      - Path: C:\Users\me\.gitignore
+        Target: C:\dotfiles\.gitignore
+
+- name: Manage multiple NuGet sources in one pass
+  type: Shmuelie.Dsc/NuGetSourceList
+  properties:
+    Name: dev-feeds
+    Sources:
+      - Name: nuget.org
+        Enabled: false
+      - Name: ContosoFeed
+        Source: https://pkgs.example.invalid/nuget/v3/index.json
+        Enabled: true
+
+- name: Install multiple uv tools in one pass
+  type: Shmuelie.Dsc/UvToolList
+  properties:
+    Name: dev-tools
+    Tools:
+      - ruff
+      - mypy
+
+- name: Register multiple PSResourceGet repositories in one pass
+  type: Shmuelie.Dsc/PSResourceRepositoryList
+  properties:
+    Name: dev-repos
+    Repositories:
+      - Name: ContosoModules
+        Uri: https://pkgs.example.invalid/nuget/v3/index.json
+        Trusted: true
+        Priority: 50
+        ApiVersion: V3
 ```
 
 ## Notes

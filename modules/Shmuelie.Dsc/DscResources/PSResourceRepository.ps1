@@ -73,24 +73,7 @@ class PSResourceRepository {
     }
 
     hidden [bool] TestRepositoryMatch([object]$Existing) {
-        if ($null -eq $Existing) {
-            return $false
-        }
-        if ([string]::IsNullOrWhiteSpace([string]$Existing.Uri) -or
-            -not (Test-DscRepositoryUriEqual -Actual ([string]$Existing.Uri) -Desired $this.Uri)) {
-            return $false
-        }
-        if ([bool]$Existing.Trusted -ne $this.Trusted) {
-            return $false
-        }
-        if ([int]$Existing.Priority -ne $this.Priority) {
-            return $false
-        }
-        if (-not [string]::IsNullOrWhiteSpace($this.ApiVersion) -and
-            -not [string]::Equals([string]$Existing.ApiVersion, $this.ApiVersion, [System.StringComparison]::OrdinalIgnoreCase)) {
-            return $false
-        }
-        return $true
+        return (Test-DscPSResourceRepositoryMatch -Existing $Existing -Uri $this.Uri -Trusted $this.Trusted -Priority $this.Priority -ApiVersion $this.ApiVersion)
     }
 
     [PSResourceRepository] Get() {
