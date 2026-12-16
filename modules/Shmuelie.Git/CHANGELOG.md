@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-16
+
 ### Added
 - Extend the bundled `WorktreePredictor` PSReadLine command predictor to provide
   AST-aware, case-insensitive substring suggestions for:

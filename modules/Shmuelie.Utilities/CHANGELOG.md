@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
 ### Added
 - `Update-InstalledPSResource` now accepts an optional `-Credential`
   (`[PSCredential]`) parameter forwarded to `Find-PSResource` and

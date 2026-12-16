@@ -4,6 +4,8 @@ All notable changes to this module are documented here.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Added
 - Bundled `DevTunnelPredictor.dll` command predictor for fuzzy tunnel-ID
   suggestions on tunnel lifecycle, port, access, and token commands, with lazy

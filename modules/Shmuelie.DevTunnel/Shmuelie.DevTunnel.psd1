@@ -1,6 +1,6 @@
 @{
     RootModule        = 'Shmuelie.DevTunnel.psm1'
-    ModuleVersion     = '0.1.0'
+    ModuleVersion     = '0.2.0'
     GUID              = '3fde4215-c99c-4b4d-a1ea-a05bb44d9ef9'
     Author            = 'Shmueli Englard'
     CompanyName       = 'Shmuelie'

@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
 ### Added
 - Bundled `DscResourcePredictor` PSReadLine command predictor for
   `Find-DscResource`, `Get-DscResourceState`, `Test-DscResourceState`, and

@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-16
+
 ### Added
 - Bundle a compiled PSReadLine command predictor (`CopilotPredictor.dll`) that
   provides case-insensitive substring suggestions for Copilot session IDs
