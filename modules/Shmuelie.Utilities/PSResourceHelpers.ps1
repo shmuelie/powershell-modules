@@ -380,7 +380,13 @@ function Update-InstalledPSResource {
     .PARAMETER Repository
         Explicit repository override. When supplied, all selected modules are queried
         and updated from this repository. When omitted, recorded metadata is honored
-        and modules without provenance fall back to PSGallery.
+        and modules without provenance fall back to PSGallery. Required when
+        -Credential is supplied.
+    .PARAMETER Credential
+        Optional credential forwarded to Find-PSResource and Save-PSResource for
+        authenticated PSResourceRepository feeds (such as GitHub Packages NuGet
+        feeds). Requires an explicit -Repository so credentials are never sent to
+        unrelated repositories discovered from recorded provenance.
     .PARAMETER Name
         Optional wildcard pattern(s) selecting module names to update. Accepts arrays
         and comma-separated values.
@@ -407,6 +413,12 @@ function Update-InstalledPSResource {
 
         Explicitly overrides recorded provenance and queries every selected module
         from PSGallery.
+    .EXAMPLE
+        $cred = [pscredential]::new('shmuelie', (ConvertTo-SecureString $token -AsPlainText -Force))
+        Update-InstalledPSResource -Path D:\PowerShell\Modules -Repository GitHubShmuelie -Credential $cred -Name 'Shmuelie.*'
+
+        Updates matching modules from an authenticated GitHub Packages NuGet
+        PSResourceRepository, forwarding the supplied credential to lookup and save.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param(
@@ -418,6 +430,10 @@ function Update-InstalledPSResource {
         [ValidateNotNullOrEmpty()]
         [string]$Repository = 'PSGallery',
 
+        [Parameter()]
+        [ValidateNotNull()]
+        [System.Management.Automation.PSCredential]$Credential,
+
         [string[]]$Name,
 
         [string[]]$Exclude
@@ -425,6 +441,18 @@ function Update-InstalledPSResource {
 
     begin {
         $repositoryOverride = $PSBoundParameters.ContainsKey('Repository')
+        $hasCredential = $PSBoundParameters.ContainsKey('Credential')
+        if ($hasCredential -and -not $repositoryOverride) {
+            $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                [System.Management.Automation.ParameterBindingException]::new(
+                    'Specify -Repository explicitly when providing -Credential to prevent sending credentials to unrelated recorded repositories.'
+                ),
+                'CredentialRequiresRepository',
+                [System.Management.Automation.ErrorCategory]::InvalidArgument,
+                $null
+            )
+            $PSCmdlet.ThrowTerminatingError($errorRecord)
+        }
     }
 
     process {
@@ -453,6 +481,7 @@ function Update-InstalledPSResource {
                     ErrorAction = 'Stop'
                 }
                 if ($resource.IsPrerelease) { $findParameters.Prerelease = $true }
+                if ($hasCredential) { $findParameters.Credential = $Credential }
                 foreach ($remote in Find-PSResource @findParameters) {
                     $remoteVersion = ConvertTo-PSResourceVersion -Resource $remote
                     if ($null -eq $remoteVersion) {
@@ -482,9 +511,19 @@ function Update-InstalledPSResource {
             }
 
             if ($PSCmdlet.ShouldProcess($resourceName, "Update from $installedVersion to $remoteVersion from '$selectedRepository' in '$resolvedPath'")) {
-                Save-PSResource -Name $resourceName -Version $remoteVersion -Path $resolvedPath `
-                    -Repository $selectedRepository -TrustRepository -IncludeXml -AcceptLicense `
-                    -SkipDependencyCheck -ErrorAction Stop
+                $saveParameters = @{
+                    Name                = $resourceName
+                    Version             = $remoteVersion
+                    Path                = $resolvedPath
+                    Repository          = $selectedRepository
+                    TrustRepository     = $true
+                    IncludeXml          = $true
+                    AcceptLicense       = $true
+                    SkipDependencyCheck = $true
+                    ErrorAction         = 'Stop'
+                }
+                if ($hasCredential) { $saveParameters.Credential = $Credential }
+                Save-PSResource @saveParameters
             }
         }
     }
