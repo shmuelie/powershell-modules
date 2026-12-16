@@ -6,6 +6,14 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Fixed
+- Guarded `Set()` in all `Shmuelie.Dsc` resources so already-compliant state is
+  a direct no-op while preserving required validation, preventing redundant
+  mutation calls (for example `SavePSResource.Set()` no longer re-invokes
+  `Save-PSResource` when the target module/version is already present). Added
+  focused tests covering direct idempotent `Set()` behavior for the
+  non-trivial/destructive resources. (Fixes #455.)
+
 ## [0.3.0] - 2026-12-14
 
 ### Added
