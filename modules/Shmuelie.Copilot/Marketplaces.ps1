@@ -70,6 +70,8 @@ function Register-CopilotMarketplace {
         & $exe plugin marketplace add $Source 2>&1
         if ($LASTEXITCODE -ne 0) {
             Write-Error "Failed to register marketplace: $Source"
+        } else {
+            Invoke-CopilotPredictorCacheInvalidation
         }
     }
 }
@@ -108,6 +110,8 @@ function Unregister-CopilotMarketplace {
             & $exe plugin marketplace remove $removeName 2>&1
             if ($LASTEXITCODE -ne 0) {
                 Write-Error "Failed to remove marketplace: $removeName"
+            } else {
+                Invoke-CopilotPredictorCacheInvalidation
             }
         }
     }

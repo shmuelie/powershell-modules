@@ -318,6 +318,7 @@ function Remove-CopilotSession {
             }
             if ($PSCmdlet.ShouldProcess("$($s.Summary) ($($s.Id))", 'Remove session')) {
                 Remove-Item -LiteralPath $s.Path -Recurse -Force
+                Invoke-CopilotPredictorCacheInvalidation
             }
         }
     }
@@ -400,6 +401,7 @@ function Rename-CopilotSession {
         $content = Set-CopilotWorkspaceField -Content $content -Field 'summary' -Value $Summary
 
         [System.IO.File]::WriteAllText($wsFile, $content, [System.Text.UTF8Encoding]::new($false))
+        Invoke-CopilotPredictorCacheInvalidation
         Write-Verbose "Renamed session $($session.Id.Substring(0,8)) to '$Summary'"
 
         Get-CopilotSession -Id $session.Id

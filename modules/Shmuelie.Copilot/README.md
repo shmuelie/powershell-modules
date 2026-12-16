@@ -24,6 +24,15 @@ Start-Copilot
 | Marketplaces | `Get-CopilotMarketplace`, `Register-CopilotMarketplace`, `Unregister-CopilotMarketplace`, `Get-CopilotMarketplacePlugin` |
 | MCP servers | `Get-CopilotMcpServer`, `Register-CopilotMcpServer`, `Unregister-CopilotMcpServer` (registration/removal protect symlink-managed configuration; MCP inventory includes enabled state and tool filters) |
 
+When `bin/CopilotPredictor.dll` is present in the built module artifact, import
+registers a bundled PSReadLine command predictor named `Copilot`. It provides
+case-insensitive substring suggestions for Copilot session IDs (`-ResumeSession`
+and `-Id` command sets), MCP server names, plugin names, marketplace names, and
+launcher models in the correct parameter value slot. Suggestions come only from
+local `~/.copilot` metadata (`$COPILOT_HOME` respected), never from network or
+interactive CLI calls. Mutating session/plugin/marketplace/MCP commands
+invalidate the predictor cache after successful changes.
+
 `Get-CopilotPlugin`, `Get-CopilotMarketplace`, and `Get-CopilotMarketplacePlugin`
 check the native exit code before parsing output. A failed discovery emits a
 PowerShell error containing the exit code and CLI diagnostics, with no objects
@@ -199,6 +208,9 @@ repair without reading or writing session files.
   names from one shared fallback list. The CLI does not expose a documented
   non-interactive model inventory; these suggestions are not exhaustive, and
   explicit `-Model` values pass through unchanged.
+- **PSReadLine command prediction** (when `CopilotPredictor.dll` is available)
+  provides fuzzy local suggestions for session IDs, MCP servers, plugins,
+  marketplaces, and models in supported parameter slots.
 - **Autopilot mode** when a prompt is provided; interactive otherwise.
 - **`-PassThru`** returns the resolved launch plan (`Exe`, `Args`,
   `Passthrough`) without launching, so other tools can reuse the built arguments
