@@ -35,7 +35,7 @@ AfterAll {
 Describe 'Shmuelie.Dsc module' {
     It 'exports the expected DSC resources' {
         $data = Import-PowerShellDataFile $script:ModuleManifest
-        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SymbolicLink', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'Directory', 'FileCopy', 'NuGetSource', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers', 'EdgeLocalStateFlags', 'NpmUserConfig', 'PSResourceRepository', 'VsSettings') | Sort-Object)
+        ($data.DscResourcesToExport | Sort-Object) | Should -Be (@('SavePSResource', 'SavePSResourceList', 'SymbolicLink', 'SymbolicLinkList', 'CopilotPlugin', 'CopilotMarketplace', 'UvTool', 'UvToolList', 'Directory', 'FileCopy', 'NuGetSource', 'NuGetSourceList', 'PythonRuntime', 'ScheduledTask', 'LocalGroupMember', 'ChocoInstaller', 'RegistryJsonString', 'VsCodeUserProfile', 'ClaudeMcpServers', 'EdgeLocalStateFlags', 'NpmUserConfig', 'PSResourceRepository', 'PSResourceRepositoryList', 'VsSettings') | Sort-Object)
     }
 
     It 'exports the expected wrapper functions and no aliases' {
@@ -3649,6 +3649,389 @@ Describe 'VsSettings' -Tag 'DscVsSettings' {
             Mock Invoke-DscVsDevenvImport { throw [System.TimeoutException]::new('timed out') }
             { $resource.Set() } | Should -Throw '*timed out*'
             Test-Path -LiteralPath $stampPath | Should -BeFalse
+        }
+    }
+}
+
+Describe 'SavePSResourceList' {
+    BeforeEach {
+        $script:saveListRoot = Join-Path $TestDrive ('save-list-' + [guid]::NewGuid().ToString('N'))
+        $null = [System.IO.Directory]::CreateDirectory($script:saveListRoot)
+    }
+
+    It 'installs only missing modules in declared order and preserves compliant modules' {
+        $modA = Join-Path $script:saveListRoot 'Alpha' '1.0.0'
+        $null = [System.IO.Directory]::CreateDirectory($modA)
+        Set-Content -LiteralPath (Join-Path $modA 'Alpha.psd1') -Value "@{ ModuleVersion = '1.0.0' }"
+
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:saveListRoot } {
+            param($Root)
+            $script:savedOrder = [System.Collections.Generic.List[string]]::new()
+            Mock Save-PSResource {
+                param($Name, $Path, $Repository, $TrustRepository, $IncludeXml, $AcceptLicense, $SkipDependencyCheck)
+                $script:savedOrder.Add($Name)
+                $dir = Join-Path $Path $Name '1.0.0'
+                $null = [System.IO.Directory]::CreateDirectory($dir)
+                Set-Content -LiteralPath (Join-Path $dir "$Name.psd1") -Value "@{ ModuleVersion = '1.0.0' }"
+            }
+
+            $resource = [SavePSResourceList]@{
+                Path       = $Root
+                Repository = 'FixtureRepo'
+                Names      = @('Beta', 'Alpha', 'Gamma')
+            }
+
+            $resource.Test() | Should -BeFalse
+            $state = $resource.Get()
+            $state.Installed | Should -BeFalse
+            $state.MissingModules | Should -Be @('Beta', 'Gamma')
+
+            $resource.Set()
+            $script:savedOrder | Should -Be @('Beta', 'Gamma')
+            $resource.Test() | Should -BeTrue
+            $after = $resource.Get()
+            $after.Installed | Should -BeTrue
+            $after.MissingModules | Should -BeNullOrEmpty
+
+            # Compliant no-op Set()
+            $script:savedOrder.Clear()
+            $resource.Set()
+            $script:savedOrder.Count | Should -Be 0
+        }
+    }
+
+    It 'supports single-module Version pinning and rejects scalar Version with multiple modules' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:saveListRoot } {
+            param($Root)
+            $script:capturedVersion = $null
+            Mock Save-PSResource {
+                param($Name, $Path, $Repository, $Version)
+                $script:capturedVersion = $Version
+                $dir = Join-Path $Path $Name $Version
+                $null = [System.IO.Directory]::CreateDirectory($dir)
+                Set-Content -LiteralPath (Join-Path $dir "$Name.psd1") -Value "@{ ModuleVersion = '$Version' }"
+            }
+
+            $single = [SavePSResourceList]@{
+                Path       = $Root
+                Repository = 'PSGallery'
+                Names      = @('SingleMod')
+                Version    = '2.1.0'
+            }
+            $single.Test() | Should -BeFalse
+            $single.Set()
+            $script:capturedVersion | Should -Be '2.1.0'
+            $single.Test() | Should -BeTrue
+
+            $multiWithVersion = [SavePSResourceList]@{
+                Path       = $Root
+                Repository = 'PSGallery'
+                Names      = @('ModOne', 'ModTwo')
+                Version    = '1.0.0'
+            }
+            { $multiWithVersion.Test() } | Should -Throw '*Version cannot be specified when saving multiple modules*'
+            { $multiWithVersion.Set() } | Should -Throw '*Version cannot be specified when saving multiple modules*'
+        }
+    }
+}
+
+Describe 'SymbolicLinkList' {
+    BeforeEach {
+        $script:symListRoot = Join-Path $TestDrive ('sym-list-' + [guid]::NewGuid().ToString('N'))
+        $null = [System.IO.Directory]::CreateDirectory($script:symListRoot)
+    }
+
+    It 'remediates only drifted links, creates missing parents, and short-circuits compliant Set()' {
+        $target1 = Join-Path $script:symListRoot 'target1.txt'
+        $target2 = Join-Path $script:symListRoot 'target2.txt'
+        $link1 = Join-Path $script:symListRoot 'link1.txt'
+        $link2 = Join-Path $script:symListRoot 'nested' 'sub' 'link2.txt'
+        Set-Content -LiteralPath $target1 -Value 'one'
+        Set-Content -LiteralPath $target2 -Value 'two'
+
+        InModuleScope Shmuelie.Dsc -Parameters @{ Link1 = $link1; Target1 = $target1; Link2 = $link2; Target2 = $target2 } {
+            param($Link1, $Target1, $Link2, $Target2)
+            $script:linkState = @{
+                $Link1 = [pscustomobject]@{ LinkType = 'SymbolicLink'; Target = $Target1 }
+            }
+            $script:createdLinks = [System.Collections.Generic.List[string]]::new()
+
+            Mock Get-DscSymbolicLinkItem {
+                param($Path)
+                if ($script:linkState.ContainsKey($Path)) { return $script:linkState[$Path] }
+                return $null
+            }
+            Mock Test-DscSymbolicLinkTarget {
+                param($LinkPath, $ActualTarget, $DesiredTarget)
+                [string]::Equals($ActualTarget, $DesiredTarget, [System.StringComparison]::OrdinalIgnoreCase)
+            }
+            Mock New-DscSymbolicLink {
+                param($Path, $Target)
+                $script:createdLinks.Add($Path)
+                $script:linkState[$Path] = [pscustomobject]@{ LinkType = 'SymbolicLink'; Target = $Target }
+            }
+
+            $resource = [SymbolicLinkList]@{
+                Name  = 'dotfiles'
+                Links = @(
+                    [SymbolicLinkEntry]@{ Path = $Link1; Target = $Target1 }
+                    [SymbolicLinkEntry]@{ Path = $Link2; Target = $Target2 }
+                )
+            }
+
+            $resource.Test() | Should -BeFalse
+            $state = $resource.Get()
+            $state.InSync | Should -BeFalse
+            $state.DriftedPaths | Should -Be @($Link2)
+
+            $resource.Set()
+            $script:createdLinks | Should -Be @($Link2)
+            Test-Path -LiteralPath (Split-Path $Link2 -Parent) -PathType Container | Should -BeTrue
+            $resource.Test() | Should -BeTrue
+            $after = $resource.Get()
+            $after.InSync | Should -BeTrue
+            $after.DriftedPaths | Should -BeNullOrEmpty
+
+            # Compliant no-op Set()
+            $script:createdLinks.Clear()
+            $resource.Set()
+            $script:createdLinks.Count | Should -Be 0
+        }
+    }
+}
+
+Describe 'NuGetSourceList' {
+    It 'queries dotnet nuget list once per operation, fixes only drifted entries, and short-circuits compliant Set()' {
+        InModuleScope Shmuelie.Dsc {
+            $script:listCalls = 0
+            $script:mutations = [System.Collections.Generic.List[string]]::new()
+            $script:sources = @(
+                [pscustomobject]@{ Name = 'nuget.org'; Enabled = $true; Url = 'https://api.nuget.org/v3/index.json' }
+                [pscustomobject]@{ Name = 'FeedA'; Enabled = $false; Url = 'https://pkgs.example.invalid/a/index.json' }
+                [pscustomobject]@{ Name = 'FeedCompliant'; Enabled = $true; Url = 'https://pkgs.example.invalid/ok/index.json' }
+            )
+
+            Mock Invoke-DscDotNet {
+                param($Arguments)
+                if ($Arguments[0] -eq 'nuget' -and $Arguments[1] -eq 'list') {
+                    $script:listCalls++
+                    $lines = [System.Collections.Generic.List[string]]::new()
+                    $idx = 1
+                    foreach ($s in $script:sources) {
+                        $status = if ($s.Enabled) { 'Enabled' } else { 'Disabled' }
+                        $lines.Add("  $idx.  $($s.Name) [$status]")
+                        $lines.Add("      $($s.Url)")
+                        $idx++
+                    }
+                    return [pscustomobject]@{ ExitCode = 0; Output = $lines.ToArray() }
+                }
+                $script:mutations.Add(($Arguments -join ' '))
+                if ($Arguments[1] -eq 'disable') {
+                    ($script:sources | Where-Object Name -eq $Arguments[3]).Enabled = $false
+                } elseif ($Arguments[1] -eq 'enable') {
+                    ($script:sources | Where-Object Name -eq $Arguments[3]).Enabled = $true
+                } elseif ($Arguments[1] -eq 'add') {
+                    $script:sources += [pscustomobject]@{ Name = $Arguments[5]; Enabled = $true; Url = $Arguments[3] }
+                }
+                return [pscustomobject]@{ ExitCode = 0; Output = @('OK') }
+            }
+
+            $resource = [NuGetSourceList]@{
+                Name    = 'dev-feeds'
+                Sources = @(
+                    [NuGetSourceEntry]@{ Name = 'nuget.org'; Enabled = $false }
+                    [NuGetSourceEntry]@{ Name = 'FeedA'; Source = 'https://pkgs.example.invalid/a/index.json'; Enabled = $true }
+                    [NuGetSourceEntry]@{ Name = 'FeedCompliant'; Source = 'https://pkgs.example.invalid/ok/index.json'; Enabled = $true }
+                    [NuGetSourceEntry]@{ Name = 'FeedNew'; Source = 'https://pkgs.example.invalid/new/index.json'; Enabled = $true }
+                )
+            }
+
+            $resource.Test() | Should -BeFalse
+            $script:listCalls | Should -Be 1
+
+            $state = $resource.Get()
+            $script:listCalls | Should -Be 2
+            $state.InSync | Should -BeFalse
+            $state.DriftedSources | Should -Be @('nuget.org', 'FeedA', 'FeedNew')
+
+            $resource.Set()
+            $script:listCalls | Should -Be 3
+            $script:mutations | Should -Be @(
+                'nuget disable source nuget.org'
+                'nuget enable source FeedA'
+                'nuget add source https://pkgs.example.invalid/new/index.json --name FeedNew'
+            )
+
+            $resource.Test() | Should -BeTrue
+            $script:mutations.Clear()
+            $resource.Set()
+            $script:mutations.Count | Should -Be 0
+        }
+    }
+
+    It 'throws on same-name URL conflicts and handles missing dotnet CLI cleanly' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Invoke-DscDotNet {
+                return [pscustomobject]@{
+                    ExitCode = 0
+                    Output   = @('  1.  Contoso [Enabled]', '      https://other.example.invalid/v3/index.json')
+                }
+            }
+            $conflict = [NuGetSourceList]@{
+                Name    = 'conflict-test'
+                Sources = @(
+                    [NuGetSourceEntry]@{ Name = 'Contoso'; Source = 'https://pkgs.example.invalid/v3/index.json'; Enabled = $true }
+                )
+            }
+            { $conflict.Test() } | Should -Throw '*conflicting URL*'
+            { $conflict.Set() } | Should -Throw '*conflicting URL*'
+
+            Mock Invoke-DscDotNet {
+                $err = [System.Management.Automation.ErrorRecord]::new(
+                    [System.Management.Automation.CommandNotFoundException]::new('dotnet not found'),
+                    'DscCliNotFound',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    'dotnet'
+                )
+                throw $err
+            }
+            $conflict.Test() | Should -BeFalse
+            $missing = $conflict.Get()
+            $missing.InSync | Should -BeFalse
+            $missing.DriftedSources | Should -Be @('Contoso')
+            { $conflict.Set() } | Should -Throw '*dotnet*'
+        }
+    }
+}
+
+Describe 'UvToolList' {
+    It 'queries uv tool list once, installs only missing tools in order, and short-circuits compliant Set()' {
+        InModuleScope Shmuelie.Dsc {
+            $script:uvListCalls = 0
+            $script:uvInstalled = [System.Collections.Generic.List[string]]::new()
+            $script:uvPresent = [System.Collections.Generic.List[string]]::new()
+            $script:uvPresent.Add('ruff v0.8.0')
+
+            Mock Invoke-DscUv {
+                param($Arguments)
+                if ($Arguments[0] -eq 'tool' -and $Arguments[1] -eq 'list') {
+                    $script:uvListCalls++
+                    return [pscustomobject]@{ ExitCode = 0; Output = $script:uvPresent.ToArray() }
+                }
+                $script:uvInstalled.Add($Arguments[2])
+                $script:uvPresent.Add("$($Arguments[2]) v1.0.0")
+                return [pscustomobject]@{ ExitCode = 0; Output = @('Installed') }
+            }
+
+            $resource = [UvToolList]@{
+                Name  = 'dev-tools'
+                Tools = @('mypy', 'ruff', 'pytest')
+            }
+
+            $resource.Test() | Should -BeFalse
+            $script:uvListCalls | Should -Be 1
+
+            $state = $resource.Get()
+            $script:uvListCalls | Should -Be 2
+            $state.Installed | Should -BeFalse
+            $state.MissingTools | Should -Be @('mypy', 'pytest')
+
+            $resource.Set()
+            $script:uvListCalls | Should -Be 3
+            $script:uvInstalled | Should -Be @('mypy', 'pytest')
+            $resource.Test() | Should -BeTrue
+
+            # Compliant no-op Set()
+            $script:uvInstalled.Clear()
+            $resource.Set()
+            $script:uvInstalled.Count | Should -Be 0
+        }
+    }
+
+    It 'handles missing uv CLI safely on Test/Get and throws on Set' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Invoke-DscUv {
+                $err = [System.Management.Automation.ErrorRecord]::new(
+                    [System.Management.Automation.CommandNotFoundException]::new('uv not found'),
+                    'DscCliNotFound',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    'uv'
+                )
+                throw $err
+            }
+
+            $resource = [UvToolList]@{
+                Name  = 'dev-tools'
+                Tools = @('ruff', 'mypy')
+            }
+            $resource.Test() | Should -BeFalse
+            $state = $resource.Get()
+            $state.Installed | Should -BeFalse
+            $state.MissingTools | Should -Be @('ruff', 'mypy')
+            { $resource.Set() } | Should -Throw '*uv*'
+        }
+    }
+}
+
+Describe 'PSResourceRepositoryList' {
+    It 'queries repositories once, converges missing/drifted/ApiVersion entries, and short-circuits compliant Set()' {
+        InModuleScope Shmuelie.Dsc {
+            $script:queryCalls = 0
+            $script:ops = [System.Collections.Generic.List[string]]::new()
+            $script:repos = @{
+                'CompliantRepo' = [pscustomobject]@{ Name = 'CompliantRepo'; Uri = 'file://server/share/mods/'; Trusted = $true; Priority = 50; ApiVersion = 'Local' }
+                'PriorityDrift' = [pscustomobject]@{ Name = 'PriorityDrift'; Uri = 'https://pkgs.example.invalid/p/index.json'; Trusted = $false; Priority = 80; ApiVersion = 'V3' }
+                'ApiDrift'      = [pscustomobject]@{ Name = 'ApiDrift'; Uri = 'https://pkgs.example.invalid/a/index.json'; Trusted = $true; Priority = 50; ApiVersion = 'V2' }
+            }
+
+            Mock Get-DscAllPSResourceRepositories {
+                $script:queryCalls++
+                return @($script:repos.Values)
+            }
+            Mock Register-DscPSResourceRepository {
+                param($Name, $Uri, $Trusted, $Priority, $ApiVersion, [switch]$Force)
+                $flag = if ($Force) { 'Force' } else { 'New' }
+                $script:ops.Add("Register:${flag}:$Name")
+                $script:repos[$Name] = [pscustomobject]@{ Name = $Name; Uri = $Uri; Trusted = $Trusted; Priority = $Priority; ApiVersion = $ApiVersion }
+            }
+            Mock Set-DscPSResourceRepository {
+                param($Name, $Uri, $Trusted, $Priority)
+                $script:ops.Add("Set:$Name")
+                $existing = $script:repos[$Name]
+                $script:repos[$Name] = [pscustomobject]@{ Name = $Name; Uri = $Uri; Trusted = $Trusted; Priority = $Priority; ApiVersion = $existing.ApiVersion }
+            }
+
+            $resource = [PSResourceRepositoryList]@{
+                Name         = 'dev-repos'
+                Repositories = @(
+                    [PSResourceRepositoryEntry]@{ Name = 'CompliantRepo'; Uri = '\\server\share\mods'; Trusted = $true; Priority = 50; ApiVersion = 'Local' }
+                    [PSResourceRepositoryEntry]@{ Name = 'PriorityDrift'; Uri = 'https://pkgs.example.invalid/p/index.json'; Trusted = $true; Priority = 40; ApiVersion = 'V3' }
+                    [PSResourceRepositoryEntry]@{ Name = 'ApiDrift'; Uri = 'https://pkgs.example.invalid/a/index.json'; Trusted = $true; Priority = 50; ApiVersion = 'V3' }
+                    [PSResourceRepositoryEntry]@{ Name = 'MissingRepo'; Uri = 'https://pkgs.example.invalid/m/index.json'; Trusted = $true; Priority = 60; ApiVersion = 'V3' }
+                )
+            }
+
+            $resource.Test() | Should -BeFalse
+            $script:queryCalls | Should -Be 1
+
+            $state = $resource.Get()
+            $script:queryCalls | Should -Be 2
+            $state.Configured | Should -BeFalse
+            $state.DriftedRepositories | Should -Be @('PriorityDrift', 'ApiDrift', 'MissingRepo')
+
+            $resource.Set()
+            $script:queryCalls | Should -Be 3
+            $script:ops | Should -Be @('Set:PriorityDrift', 'Register:Force:ApiDrift', 'Register:New:MissingRepo')
+
+            $resource.Test() | Should -BeTrue
+            $after = $resource.Get()
+            $after.Configured | Should -BeTrue
+            $after.DriftedRepositories | Should -BeNullOrEmpty
+
+            # Compliant no-op Set()
+            $script:ops.Clear()
+            $resource.Set()
+            $script:ops.Count | Should -Be 0
         }
     }
 }

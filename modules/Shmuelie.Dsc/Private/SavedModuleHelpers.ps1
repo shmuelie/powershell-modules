@@ -132,3 +132,30 @@ function Test-DscSavedModule {
     }
     return $true
 }
+
+function Test-DscSavedModulePresent {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$Name,
+        [string]$Version = ''
+    )
+
+    $modulePath = Join-Path $Path $Name
+    if (-not (Test-Path -LiteralPath $modulePath -PathType Container -ErrorAction Stop)) {
+        return $false
+    }
+    if ($Version) {
+        return (Test-DscSavedModule -Directory (Join-Path $modulePath $Version) -Name $Name -Version $Version)
+    }
+    if (Test-DscSavedModule -Directory $modulePath -Name $Name) {
+        return $true
+    }
+    foreach ($directory in Get-ChildItem -LiteralPath $modulePath -Directory -ErrorAction Stop) {
+        if (Test-DscSavedModule -Directory $directory.FullName -Name $Name -Version $directory.Name) {
+            return $true
+        }
+    }
+    return $false
+}

@@ -17,19 +17,25 @@ $stagedModules = @($modules | ForEach-Object -ThrottleLimit 4 -Parallel {
     $ErrorActionPreference = 'Stop'
     $module = $_
     Write-Information "Building $module" -InformationAction Continue
-    $staged = & $using:buildScript -Module $module |
-        Where-Object { $_ -is [System.IO.DirectoryInfo] } |
-        Select-Object -Last 1
-    if ($null -eq $staged) {
-        throw "Build-Module.ps1 did not return a staged directory for $module."
+    # Isolate each parallel build in its own child pwsh process so per-build
+    # TEMP/TMP/NUGET_SCRATCH overrides in Build-Module.ps1 never race across
+    # concurrent runspaces.
+    $buildOut = & pwsh -NoProfile -NonInteractive -File $using:buildScript -Module $module 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        throw "Build-Module.ps1 failed for $module (exit $LASTEXITCODE):`n$($buildOut -join [System.Environment]::NewLine)"
+    }
+    $sourceManifest = Import-PowerShellDataFile -LiteralPath (Join-Path $using:repoRoot 'modules' $module "$module.psd1")
+    $stagedPath = Join-Path $using:artifactsRoot $module $sourceManifest.ModuleVersion
+    if (-not (Test-Path -LiteralPath $stagedPath -PathType Container)) {
+        throw "Expected staged module directory '$stagedPath' for $module."
     }
 
     # Verify assembled class-based DSC resources are exposed via `using module`
     # on the staged artifact.
-    $manifestData = Import-PowerShellDataFile -LiteralPath (Join-Path $staged.FullName "$module.psd1")
+    $manifestData = Import-PowerShellDataFile -LiteralPath (Join-Path $stagedPath "$module.psd1")
     $dscResources = @($manifestData.DscResourcesToExport | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
     if ($dscResources.Count -gt 0) {
-        $stagedManifest = Join-Path $staged.FullName "$module.psd1"
+        $stagedManifest = Join-Path $stagedPath "$module.psd1"
         $escapedManifest = $stagedManifest.Replace("'", "''")
         $typeChecks = ($dscResources | ForEach-Object { "if (`$null -eq ('$_' -as [type])) { throw 'DSC resource class not exposed by using module: $_' }" }) -join "`n"
         $probeScript = "using module '$escapedManifest'`n`$ErrorActionPreference = 'Stop'`n$typeChecks"
@@ -38,7 +44,7 @@ $stagedModules = @($modules | ForEach-Object -ThrottleLimit 4 -Parallel {
             throw "Staged DSC resource visibility check failed for ${module}:`n$($probeOut -join [System.Environment]::NewLine)"
         }
     }
-    $staged
+    Get-Item -LiteralPath $stagedPath
 })
 if ($stagedModules.Count -ne $modules.Count) {
     throw "Expected $($modules.Count) built modules, got $($stagedModules.Count)."
@@ -157,14 +163,13 @@ foreach ($module in $modules) {
             if ($fileErrors.Count -gt 0) {
                 throw "Parse errors in modules/$module/DscResources/$($file.Name): $($fileErrors.Message -join '; ')"
             }
-            $types = @($fileAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.TypeDefinitionAst] })
+            $dscTypes = @($fileAst.EndBlock.Statements | Where-Object {
+                $_ -is [System.Management.Automation.Language.TypeDefinitionAst] -and
+                @($_.Attributes | Where-Object { $_.TypeName.Name -eq 'DscResource' }).Count -gt 0
+            })
             $funcs = @($fileAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] })
-            if ($types.Count -ne 1 -or $types[0].Name -cne $expectedName -or $funcs.Count -gt 0) {
+            if ($dscTypes.Count -ne 1 -or $dscTypes[0].Name -cne $expectedName -or $funcs.Count -gt 0) {
                 throw "modules/$module/DscResources/$($file.Name) must define exactly one top-level [DscResource()] class named '$expectedName' and no top-level functions."
-            }
-            $hasDscAttr = @($types[0].Attributes | Where-Object { $_.TypeName.Name -eq 'DscResource' }).Count -gt 0
-            if (-not $hasDscAttr) {
-                throw "modules/$module/DscResources/$($file.Name) class '$expectedName' is missing the [DscResource()] attribute."
             }
         }
     } elseif ($dscFiles.Count -gt 0) {

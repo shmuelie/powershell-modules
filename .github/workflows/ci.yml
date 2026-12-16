@@ -112,13 +112,11 @@ jobs:
           $built = @($modules | ForEach-Object -ThrottleLimit 4 -Parallel {
               $ErrorActionPreference = 'Stop'
               Write-Information "Building $_" -InformationAction Continue
-              $staged = & $using:buildScript -Module $_ |
-                  Where-Object { $_ -is [System.IO.DirectoryInfo] } |
-                  Select-Object -Last 1
-              if ($null -eq $staged) {
-                  throw "Build-Module.ps1 did not return a staged directory for $_."
+              $out = & pwsh -NoProfile -NonInteractive -File $using:buildScript -Module $_ 2>&1
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Build-Module.ps1 failed for $_ (exit $LASTEXITCODE):`n$($out -join [System.Environment]::NewLine)"
               }
-              $staged
+              $_
           })
           if ($built.Count -ne $modules.Count) {
               throw "Expected $($modules.Count) built portable modules, got $($built.Count)."

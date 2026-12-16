@@ -71,6 +71,51 @@ function Get-DscPSResourceRepository {
     Get-PSResourceRepository -Name $Name -ErrorAction SilentlyContinue | Select-Object -First 1
 }
 
+function Get-DscAllPSResourceRepositories {
+    [CmdletBinding()]
+    param()
+
+    @(Get-PSResourceRepository -ErrorAction SilentlyContinue)
+}
+
+function Test-DscPSResourceRepositoryMatch {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [AllowNull()]
+        [object]$Existing,
+
+        [Parameter(Mandatory)]
+        [string]$Uri,
+
+        [bool]$Trusted = $true,
+
+        [int]$Priority = 50,
+
+        [AllowEmptyString()]
+        [string]$ApiVersion = ''
+    )
+
+    if ($null -eq $Existing) {
+        return $false
+    }
+    if ([string]::IsNullOrWhiteSpace([string]$Existing.Uri) -or
+        -not (Test-DscRepositoryUriEqual -Actual ([string]$Existing.Uri) -Desired $Uri)) {
+        return $false
+    }
+    if ([bool]$Existing.Trusted -ne $Trusted) {
+        return $false
+    }
+    if ([int]$Existing.Priority -ne $Priority) {
+        return $false
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ApiVersion) -and
+        -not [string]::Equals([string]$Existing.ApiVersion, $ApiVersion, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $false
+    }
+    return $true
+}
+
 function Register-DscPSResourceRepository {
     [CmdletBinding()]
     param(
