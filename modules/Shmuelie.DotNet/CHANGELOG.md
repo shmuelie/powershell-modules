@@ -5,6 +5,14 @@ Versions change only when a release is cut; pending work lives under [Unreleased
 
 ## [Unreleased]
 
+### Added
+
+- Bundle `DotNetToolPredictor.dll` and register a `DotNetTool` PSReadLine
+  command predictor for `Update-DotNetTool` and `Uninstall-DotNetTool` package
+  argument slots. Suggestions use case-insensitive substring matching, safe
+  literal quoting, local-scope awareness for `-Local`, and non-blocking cache
+  refresh with explicit cache invalidation after successful install/update/uninstall.
+
 ## [0.2.2] - 2026-09-29
 
 ### Fixed
