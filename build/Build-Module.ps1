@@ -235,15 +235,51 @@ if (Test-Path -LiteralPath $stage) {
 }
 New-Item -Path $stage -ItemType Directory -Force | Out-Null
 
-foreach ($name in @("$Module.psd1", "$Module.psm1", 'README.md', 'CHANGELOG.md')) {
+foreach ($name in @("$Module.psd1", 'README.md', 'CHANGELOG.md')) {
     Copy-Item -LiteralPath (Join-Path $source $name) -Destination (Join-Path $stage $name)
 }
-$scripts = @(Get-ChildItem -LiteralPath $source -Filter '*.ps1' -File)
-foreach ($script in $scripts) {
-    Copy-Item -LiteralPath $script.FullName -Destination (Join-Path $stage $script.Name)
+
+$sourcePsm1 = Join-Path $source "$Module.psm1"
+$stagedPsm1 = Join-Path $stage "$Module.psm1"
+$dscResourcesDir = Join-Path $source 'DscResources'
+$dscResourceFiles = if (Test-Path -LiteralPath $dscResourcesDir -PathType Container) {
+    @(Get-ChildItem -LiteralPath $dscResourcesDir -Filter '*.ps1' -File | Sort-Object Name)
+} else {
+    @()
 }
-if ($manifest.ExportedFunctions.Count -gt 0 -and $scripts.Count -eq 0) {
-    throw "$Module declares FunctionsToExport but has no root-level script files to stage."
+if ($dscResourceFiles.Count -gt 0) {
+    # PowerShell class-based DSC resources must be defined directly in the root
+    # .psm1 AST so `using module` and the DSC v3 PowerShell adapter can discover
+    # them. Assemble the per-resource source files into the staged root module
+    # and omit DscResources/ from the staged output so the source loader does
+    # not dot-source duplicate class definitions.
+    $parts = [System.Collections.Generic.List[string]]::new()
+    foreach ($resourceFile in $dscResourceFiles) {
+        $parts.Add((Get-Content -LiteralPath $resourceFile.FullName -Raw).TrimEnd())
+    }
+    $parts.Add((Get-Content -LiteralPath $sourcePsm1 -Raw).TrimEnd())
+    $assembled = ($parts -join "`r`n`r`n") + "`r`n"
+    [System.IO.File]::WriteAllText($stagedPsm1, $assembled, [System.Text.UTF8Encoding]::new($false))
+} else {
+    Copy-Item -LiteralPath $sourcePsm1 -Destination $stagedPsm1
+}
+
+$stagedScripts = [System.Collections.Generic.List[System.IO.FileInfo]]::new()
+foreach ($script in @(Get-ChildItem -LiteralPath $source -Filter '*.ps1' -File)) {
+    Copy-Item -LiteralPath $script.FullName -Destination (Join-Path $stage $script.Name)
+    $stagedScripts.Add($script)
+}
+foreach ($scriptFolder in @('Private', 'Public')) {
+    $folderPath = Join-Path $source $scriptFolder
+    if (Test-Path -LiteralPath $folderPath -PathType Container) {
+        Copy-Item -LiteralPath $folderPath -Destination (Join-Path $stage $scriptFolder) -Recurse
+        foreach ($script in @(Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -File -Recurse)) {
+            $stagedScripts.Add($script)
+        }
+    }
+}
+if ($manifest.ExportedFunctions.Count -gt 0 -and $stagedScripts.Count -eq 0) {
+    throw "$Module declares FunctionsToExport but has no script files to stage."
 }
 $classes = Join-Path $source 'Classes'
 if (Test-Path -LiteralPath $classes) {
