@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 Import-Module Microsoft.PowerShell.Management, Microsoft.PowerShell.Utility
 $PSModuleAutoLoadingPreference = 'None'
 $repoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-. (Join-Path $repoRoot 'modules' 'Shmuelie.Copilot' 'SessionSelection.ps1')
+. (Join-Path $repoRoot 'modules' 'Shmuelie.Copilot' 'Private' 'SessionSelection.ps1')
 
 $env:PATH = ''
 function Get-CopilotHome { throw 'Unexpected session access.' }

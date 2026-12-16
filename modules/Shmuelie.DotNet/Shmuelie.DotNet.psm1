@@ -1,28 +1,8 @@
-foreach ($script in Get-ChildItem $PSScriptRoot -Filter '*.ps1' -File | Sort-Object Name) {
-    . $script.FullName
-}
-
-function Reset-DotNetToolPredictionCache {
-    $predictorType = 'DotNetToolPredictor.DotNetToolCommandPredictor' -as [type]
-    if ($null -ne $predictorType -and $null -ne $predictorType.GetMethod('InvalidateCache', [Type]::EmptyTypes)) {
-        $predictorType::InvalidateCache()
-    }
-}
-
-function Update-DotNetToolPrediction {
-    [CmdletBinding()]
-    param(
-        [switch]$Force
-    )
-
-    $predictorType = 'DotNetToolPredictor.DotNetToolCommandPredictor' -as [type]
-    if ($null -ne $predictorType) {
-        if ($Force) {
-            Reset-DotNetToolPredictionCache
-        }
-        $location = Get-Location
-        if ($location.Provider.Name -eq 'FileSystem') {
-            $predictorType::UpdateWorkingDirectory($location.ProviderPath)
+foreach ($folder in @('Private', 'Public')) {
+    $folderPath = Join-Path $PSScriptRoot $folder
+    if (Test-Path -LiteralPath $folderPath -PathType Container) {
+        foreach ($script in Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -File | Sort-Object Name) {
+            . $script.FullName
         }
     }
 }

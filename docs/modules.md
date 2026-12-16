@@ -30,8 +30,8 @@ import never starts CLI discovery or idle subscriptions.
 
 ## Import startup cost
 
-The modules use a root-level script loader so newly added command and helper
-`.ps1` files are dot-sourced automatically. On a Windows PowerShell 7.4+
+The modules use a thin `.psm1` loader that dot-sources `Private/` and `Public/`
+`.ps1` files automatically. On a Windows PowerShell 7.4+
 host, measured from built artifacts with a fresh `pwsh -NoProfile` process per
 module and a stopwatch around `Import-Module`, the expected cold import medians
 are:

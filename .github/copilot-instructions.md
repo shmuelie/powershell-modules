@@ -22,12 +22,15 @@ see [`docs/contributing.md`](../docs/contributing.md).
 
 ```text
 modules/<Module>/
-├── <Module>.psd1     # manifest: ModuleVersion + FunctionsToExport
-├── <Module>.psm1     # loader + Export-ModuleMember (+ any C#/predictor wiring)
-├── *.ps1             # one file per topic; every *.ps1 is dot-sourced on import
-├── README.md         # command table + Version header
-└── CHANGELOG.md      # Keep a Changelog; [Unreleased] holds pending work
-modules/Shmuelie.Git/Predictor/   # C# source for the bundled predictor
+├── <Module>.psd1       # manifest: ModuleVersion + FunctionsToExport (+ DscResourcesToExport)
+├── <Module>.psm1       # thin loader + completers/lifecycle + Export-ModuleMember (no inline functions/classes)
+├── Public/             # one <Verb-Noun>.ps1 file per exported function
+├── Private/            # focused internal helper .ps1 files (never exported)
+├── DscResources/       # (Shmuelie.Dsc) one <Resource>.ps1 per [DscResource()] class (assembled into staged .psm1 at build)
+├── Classes/            # (optional) shared PowerShell/C# helper classes
+├── README.md           # command table + Version header
+└── CHANGELOG.md        # Keep a Changelog; [Unreleased] holds pending work
+modules/<Module>/Predictor/       # C# source for bundled PSReadLine predictors
 build/                            # Build-Module / Test-Modules / Invoke-Tests / Publish-Module
 tests/<Module>.Tests.ps1          # Pester v6, imports the module from source
 docs/                             # Markdown docs site (contributing, modules, installation)
@@ -55,10 +58,16 @@ docs/                             # Markdown docs site (contributing, modules, i
 
 ## Adding or changing a command
 
-1. Add or edit a root-level `.ps1` file under the owning module.
-2. Export it from **both** the `.psm1` `Export-ModuleMember -Function` list
-   **and** the `.psd1` `FunctionsToExport` list. Private helpers stay out of both
-   lists (dot-sourcing a helper from a root-level `.ps1` file does not export it).
+1. Add or edit `Public/<Verb-Noun>.ps1` under the owning module — one exported
+   function per file, matching the filename. Place shared or internal helpers
+   in focused `Private/<Topic>.ps1` files, and keep `<Module>.psm1` thin with
+   no inline function or class definitions. For DSC resource classes in
+   `Shmuelie.Dsc`, add one `[DscResource()]` class per file under
+   `DscResources/<ResourceName>.ps1` (`Build-Module.ps1` assembles them into
+   the staged `.psm1` for `using module` and DSC v3 discovery).
+2. Export commands from **both** the `.psm1` `Export-ModuleMember -Function`
+   list **and** the `.psd1` `FunctionsToExport` list. Private helpers stay out
+   of both lists.
 3. Include comment-based help, and add `[CmdletBinding(SupportsShouldProcess)]`
    for any destructive or state-changing operation (honor `-WhatIf`/`-Confirm`).
 4. Update the module README command table and add an entry under `[Unreleased]`

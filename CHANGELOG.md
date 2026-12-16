@@ -6,6 +6,18 @@ between releases this file tracks catalog-level changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Changed
+- Standardized every catalog module onto a one-file-per-command layout
+  (`Public/<Verb-Noun>.ps1` for exported functions, `Private/<Topic>.ps1` for
+  internal helpers, `DscResources/<Resource>.ps1` for `Shmuelie.Dsc` class-based
+  resources, and thin `<Module>.psm1` loaders with no inline definitions).
+  `build/Build-Module.ps1` stages `Private/` and `Public/` and assembles
+  `DscResources/*.ps1` directly into the staged `Shmuelie.Dsc.psm1` so
+  `using module` and DSC v3 discovery work without keeping a monolithic source
+  `.psm1`, and `build/Test-Modules.ps1` enforces the layout across the catalog.
+  Updated `docs/contributing.md` and `.github/copilot-instructions.md` to
+  document the convention. (Fixes #429.)
+
 ### Fixed
 - Harden Windows CI validation against transient file locks and generated build
   artifacts: `build/Test-Modules.ps1` ignores `.nuget`, `bin`, and `obj`

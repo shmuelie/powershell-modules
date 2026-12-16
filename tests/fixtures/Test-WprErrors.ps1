@@ -44,8 +44,10 @@ $invoke = {
     }
     $module = New-Module -Name WprFixtureModule -ArgumentList $case, $source, $exitProgram -ScriptBlock {
         param($case, $source, $exitProgram)
-        . (Join-Path $source 'PlatformGuards.ps1')
-        . (Join-Path $source 'WprHelpers.ps1')
+        . (Join-Path $source 'Private' 'PlatformGuards.ps1')
+        . (Join-Path $source 'Private' 'WprHelpers.ps1')
+        . (Join-Path $source 'Public' 'Start-WindowsPerformanceRecorder.ps1')
+        . (Join-Path $source 'Public' 'Stop-WindowsPerformanceRecorder.ps1')
         $script:Case = $case
         $script:ExitProgram = $exitProgram
         $script:Calls = 0

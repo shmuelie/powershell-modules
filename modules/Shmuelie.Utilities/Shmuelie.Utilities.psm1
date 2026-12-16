@@ -1,5 +1,10 @@
-foreach ($script in Get-ChildItem $PSScriptRoot -Filter '*.ps1' -File | Sort-Object Name) {
-    . $script.FullName
+foreach ($folder in @('Private', 'Public')) {
+    $folderPath = Join-Path $PSScriptRoot $folder
+    if (Test-Path -LiteralPath $folderPath -PathType Container) {
+        foreach ($script in Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -File | Sort-Object Name) {
+            . $script.FullName
+        }
+    }
 }
 
 $script:predictorModule = $null
@@ -20,28 +25,28 @@ $ExecutionContext.SessionState.Module.OnRemove = {
 }
 
 Export-ModuleMember -Function @(
-        'Get-DotNetTool',
-        'Update-DotNetTool',
-        'Install-DotNetTool',
-        'Uninstall-DotNetTool',
-        'Get-PipPackages',
-        'Update-PipPackage',
-        'Test-IsElevated',
-        'New-GlobalConstant',
-        'New-PathVariable',
-        'Get-SessionTitle',
-        'Reset-TerminalModes',
-        'Import-ModuleSafe',
-        'Invoke-InLocation',
-        'Repair-GlobalJson',
-        'Format-Duration',
-        'Get-UvPackages',
-        'Update-UvPackage',
-        'Update-InstalledPSResource',
-        'Start-VsCode',
-        'Start-VsCodeChat',
-        'Get-VsCodeExtension',
-        'Install-VsCodeExtension',
-        'Uninstall-VsCodeExtension',
-        'Update-VsCodeExtension'
+    'Get-DotNetTool',
+    'Update-DotNetTool',
+    'Install-DotNetTool',
+    'Uninstall-DotNetTool',
+    'Get-PipPackages',
+    'Update-PipPackage',
+    'Test-IsElevated',
+    'New-GlobalConstant',
+    'New-PathVariable',
+    'Get-SessionTitle',
+    'Reset-TerminalModes',
+    'Import-ModuleSafe',
+    'Invoke-InLocation',
+    'Repair-GlobalJson',
+    'Format-Duration',
+    'Get-UvPackages',
+    'Update-UvPackage',
+    'Update-InstalledPSResource',
+    'Start-VsCode',
+    'Start-VsCodeChat',
+    'Get-VsCodeExtension',
+    'Install-VsCodeExtension',
+    'Uninstall-VsCodeExtension',
+    'Update-VsCodeExtension'
 )
