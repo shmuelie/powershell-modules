@@ -148,22 +148,46 @@ foreach ($format in Get-ChildItem -LiteralPath $source -Filter '*.format.ps1xml'
     Copy-Item -LiteralPath $format.FullName -Destination (Join-Path $stage $format.Name)
 }
 
-if ($Module -eq 'Shmuelie.Git') {
-    $bin = Join-Path $stage 'bin'
-    $predictorBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.predictor-build'
-    if (Test-Path -LiteralPath $predictorBuild) {
-        Remove-Item -LiteralPath $predictorBuild -Recurse -Force
+if (Test-Path -LiteralPath (Join-Path $source 'Predictor') -PathType Container) {
+    $predictorProjects = @(Get-ChildItem -LiteralPath (Join-Path $source 'Predictor') -Filter '*.csproj' -File)
+    if ($predictorProjects.Count -gt 0) {
+        $bin = Join-Path $stage 'bin'
+        $predictorBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.predictor-build'
+        if (Test-Path -LiteralPath $predictorBuild) {
+            Remove-Item -LiteralPath $predictorBuild -Recurse -Force
+        }
+
+        New-Item -Path $bin -ItemType Directory -Force | Out-Null
+        foreach ($project in $predictorProjects) {
+            if (Test-Path -LiteralPath $predictorBuild) {
+                Remove-Item -LiteralPath $predictorBuild -Recurse -Force
+            }
+
+            dotnet build $project.FullName `
+                --configuration Release `
+                --output $predictorBuild `
+                --nologo
+            if ($LASTEXITCODE -ne 0) {
+                throw "$($project.BaseName) build failed."
+            }
+
+            $projectDefinition = [xml](Get-Content -LiteralPath $project.FullName -Raw)
+            $assemblyName = @($projectDefinition.Project.PropertyGroup.AssemblyName | Where-Object { $_ }) | Select-Object -First 1
+            if (-not $assemblyName) {
+                $assemblyName = $project.BaseName
+            }
+
+            $assemblyPath = Join-Path $predictorBuild "$assemblyName.dll"
+            if (-not (Test-Path -LiteralPath $assemblyPath -PathType Leaf)) {
+                throw "Predictor assembly '$assemblyName.dll' was not produced by '$($project.Name)'."
+            }
+            Copy-Item -LiteralPath $assemblyPath -Destination (Join-Path $bin "$assemblyName.dll")
+        }
+
+        if (Test-Path -LiteralPath $predictorBuild) {
+            Remove-Item -LiteralPath $predictorBuild -Recurse -Force
+        }
     }
-    New-Item -Path $bin -ItemType Directory -Force | Out-Null
-    dotnet build (Join-Path $source 'Predictor' 'WorktreePredictor.csproj') `
-        --configuration Release `
-        --output $predictorBuild `
-        --nologo
-    if ($LASTEXITCODE -ne 0) {
-        throw 'WorktreePredictor build failed.'
-    }
-    Copy-Item -LiteralPath (Join-Path $predictorBuild 'WorktreePredictor.dll') -Destination (Join-Path $bin 'WorktreePredictor.dll')
-    Remove-Item -LiteralPath $predictorBuild -Recurse -Force
 }
 
 if ($Module -eq 'Shmuelie.Windows') {

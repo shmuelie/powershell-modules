@@ -534,6 +534,7 @@ function Merge-CopilotSession {
 
         # Return the new session
         if ($mergeSucceeded) {
+            Invoke-CopilotPredictorCacheInvalidation
             $mergedSession
         }
     }
@@ -711,6 +712,7 @@ function Compress-CopilotSession {
 
         # Repair the compacted session to fix any orphaned tool events
         Repair-CopilotSessionEvents -Path $session.Path -NoBackup
+        Invoke-CopilotPredictorCacheInvalidation
 
         $newSize = (Get-Item $eventsFile).Length
         Write-Verbose "Compacted $($session.Id.Substring(0,8)): $originalCount -> $($output.Count) events, $([math]::Round($originalSize / 1MB, 1)) MB -> $([math]::Round($newSize / 1MB, 1)) MB"
@@ -998,6 +1000,7 @@ function Repair-CopilotSessionEvents {
             }
             $content = $output -join "`r`n"
             [System.IO.File]::WriteAllText($eventsFile, "$content`r`n", [System.Text.UTF8Encoding]::new($false))
+            Invoke-CopilotPredictorCacheInvalidation
             Write-Verbose "Wrote $($output.Count) events (was $($lines.Count))"
         } else {
             return [string[]]$output

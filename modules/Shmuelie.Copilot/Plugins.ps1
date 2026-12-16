@@ -394,6 +394,9 @@ function Update-CopilotPlugin {
                 Write-Warning "Failed to update plugin: $updateName — $errorMsg"
             }
         }
+        else {
+            Invoke-CopilotPredictorCacheInvalidation
+        }
 
         [PSCustomObject]@{
             PSTypeName = 'CopilotPluginUpdateResult'
@@ -498,6 +501,8 @@ function Install-CopilotPlugin {
             & $exe plugin install $installSource 2>&1
             if ($LASTEXITCODE -ne 0) {
                 Write-Error "Failed to install plugin: $installSource"
+            } else {
+                Invoke-CopilotPredictorCacheInvalidation
             }
         }
     }
@@ -547,6 +552,8 @@ function Uninstall-CopilotPlugin {
             & $exe plugin uninstall $uninstallName 2>&1
             if ($LASTEXITCODE -ne 0) {
                 Write-Error "Failed to uninstall plugin: $uninstallName"
+            } else {
+                Invoke-CopilotPredictorCacheInvalidation
             }
         }
     }

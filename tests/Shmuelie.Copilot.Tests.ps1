@@ -4226,6 +4226,98 @@ Describe 'Copilot model completion' {
     }
 }
 
+Describe 'Copilot predictor' {
+    It 'passes the isolated predictor fixture' {
+        $repoRoot = Split-Path (Split-Path $PSCommandPath -Parent) -Parent
+        $predictorProject = Join-Path $repoRoot 'modules' 'Shmuelie.Copilot' 'Predictor' 'CopilotPredictor.csproj'
+        $predictorBuild = Join-Path $TestDrive 'copilot-predictor-bin'
+        $fixtureScript = Join-Path $repoRoot 'tests' 'fixtures' 'Test-CopilotPrediction.ps1'
+        $fixtureHome = Join-Path $TestDrive 'copilot-predictor-home'
+
+        & dotnet build $predictorProject --configuration Release --output $predictorBuild --nologo
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Copilot predictor build failed.'
+        }
+
+        $assemblyPath = Join-Path $predictorBuild 'CopilotPredictor.dll'
+        Test-Path -LiteralPath $assemblyPath | Should -BeTrue
+
+        $json = & pwsh -NoLogo -NoProfile -NonInteractive -File $fixtureScript -AssemblyPath $assemblyPath -HomePath $fixtureHome
+        $result = $json | ConvertFrom-Json
+        $result.Failed | Should -Be 0
+        $result.Passed | Should -BeGreaterThan 0
+    }
+
+    It 'does not subscribe to PowerShell OnIdle events' {
+        $repoRoot = Split-Path (Split-Path $PSCommandPath -Parent) -Parent
+        $predictorSource = Join-Path $repoRoot 'modules' 'Shmuelie.Copilot' 'Predictor' 'CopilotPredictor.cs'
+        $moduleSource = Join-Path $repoRoot 'modules' 'Shmuelie.Copilot' 'Shmuelie.Copilot.psm1'
+
+        (Get-Content -LiteralPath $predictorSource -Raw) | Should -Not -Match 'OnIdle'
+        (Get-Content -LiteralPath $moduleSource -Raw) | Should -Not -Match 'OnIdle'
+    }
+}
+
+Describe 'Copilot predictor cache invalidation' {
+    BeforeAll {
+        $script:PredictorOriginalUserProfile = $env:USERPROFILE
+    }
+
+    BeforeEach {
+        $script:PredictorTestHome = Join-Path $TestDrive ("home-" + [guid]::NewGuid().ToString())
+        $env:USERPROFILE = $script:PredictorTestHome
+        New-Item -ItemType Directory -Path $script:PredictorTestHome -Force | Out-Null
+        Mock -ModuleName Shmuelie.Copilot -CommandName Get-CopilotHome -MockWith { $script:PredictorTestHome }
+
+        $script:CacheInvalidationLog = Join-Path $TestDrive 'copilot-cache-invalidation.log'
+        Remove-Item -LiteralPath $script:CacheInvalidationLog -ErrorAction SilentlyContinue
+        $env:COPILOT_TEST_LOG = $script:CacheInvalidationLog
+        Add-FakeCopilot -Path (Join-Path $TestDrive 'cache-invalidation-bin')
+    }
+
+    AfterEach {
+        Remove-Item Env:\COPILOT_TEST_LOG -ErrorAction SilentlyContinue
+    }
+
+    AfterAll {
+        $env:USERPROFILE = $script:PredictorOriginalUserProfile
+    }
+
+    It 'invalidates predictor cache after successful session/plugin/marketplace/MCP mutations' {
+        $sessionRoot = Join-Path $script:PredictorTestHome '.copilot' 'session-state'
+        $copilotDir = Join-Path $script:PredictorTestHome '.copilot'
+        $workspace = Join-Path $TestDrive 'workspace'
+        New-Item -ItemType Directory -Path $copilotDir, $sessionRoot, $workspace -Force | Out-Null
+        $sessionId = 'c0ffee00-cafe-4000-8000-000000000001'
+        New-CopilotSessionState -SessionRoot $sessionRoot -Id $sessionId -Cwd $workspace -Summary 'Invalidate me' | Out-Null
+        Set-Content -LiteralPath (Join-Path $copilotDir 'mcp-config.json') -Encoding UTF8 -Value @'
+{
+  "mcpServers": {
+    "test-server": { "type": "stdio", "command": "node" }
+  }
+}
+'@
+
+        Mock -ModuleName Shmuelie.Copilot -CommandName Invoke-CopilotPredictorCacheInvalidation {}
+
+        Remove-CopilotSession -Id $sessionId -Confirm:$false
+        Uninstall-CopilotPlugin -Name 'dotnet@test-market' -Confirm:$false
+        Unregister-CopilotMarketplace -Name 'test-marketplace' -Confirm:$false
+        Unregister-CopilotMcpServer -Name 'test-server' -Confirm:$false
+
+        Should -Invoke -ModuleName Shmuelie.Copilot -CommandName Invoke-CopilotPredictorCacheInvalidation -Times 4 -Exactly
+    }
+
+    It 'does not invalidate predictor cache when plugin uninstall fails' {
+        Add-FakeCopilot -Path (Join-Path $TestDrive 'cache-invalidation-fail-bin') -ExitCode 1
+        Mock -ModuleName Shmuelie.Copilot -CommandName Invoke-CopilotPredictorCacheInvalidation {}
+
+        Uninstall-CopilotPlugin -Name 'dotnet@test-market' -Confirm:$false | Out-Null
+
+        Should -Invoke -ModuleName Shmuelie.Copilot -CommandName Invoke-CopilotPredictorCacheInvalidation -Times 0
+    }
+}
+
 Describe 'Copilot repository and branch session scope' -Tag 'StableSessionScope' {
     BeforeAll {
         $script:ScopePlanCommand = Get-Command Shmuelie.Copilot\Get-CopilotLaunchPlan -ErrorAction Stop

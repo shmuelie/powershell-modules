@@ -334,6 +334,56 @@ $ExecutionContext.SessionState.Module.OnRemove = {
         $binaryCalls.Count | Should -Be 2
     }
 
+    It 'builds predictor projects for non-Git modules and stages their module-local DLLs' {
+        $fixture = New-LiteralBuildFixture -Module Shmuelie.Copilot
+        $binaryOutput = Join-Path $script:caseRoot 'output-[ab]'
+        $binaryProject = Join-Path $fixture.Source 'Predictor' 'CopilotPredictor.csproj'
+        $binarySeed = Join-Path $script:caseRoot 'CopilotFixture.dll'
+        Add-Type -OutputAssembly $binarySeed -TypeDefinition @'
+using System.Management.Automation;
+[Cmdlet(VerbsCommon.Get, "Issue430Fixture")]
+public sealed class Issue430FixtureCommand : PSCmdlet { }
+'@
+        Add-Content -LiteralPath $fixture.Loader -Value @'
+$script:binaryFixture = Import-Module -Name (Join-Path $PSScriptRoot 'bin' 'CopilotPredictor.dll') -Force -PassThru -ErrorAction Stop
+Set-Content -LiteralPath (Join-Path $PSScriptRoot 'binary-path.txt') -Value $script:binaryFixture.Path
+$ExecutionContext.SessionState.Module.OnRemove = {
+    Remove-Module -ModuleInfo $script:binaryFixture -Force -ErrorAction Stop
+}
+'@
+        $binaryCalls = [System.Collections.Generic.List[string]]::new()
+        function dotnet {
+            if ($args[0] -ne 'build' -or $args[1] -ne $binaryProject -or
+                $args[2] -ne '--configuration' -or $args[3] -ne 'Release' -or
+                $args[4] -ne '--output' -or $args[5] -ne (Join-Path $binaryOutput '.predictor-build') -or
+                $args[6] -ne '--nologo' -or $args.Count -ne 7) {
+                throw "Unexpected fixture build arguments: $args"
+            }
+            $null = [System.IO.Directory]::CreateDirectory($args[5])
+            Copy-Item -LiteralPath $binarySeed -Destination (Join-Path $args[5] 'CopilotPredictor.dll')
+            $binaryCalls.Add($args[1])
+            $global:LASTEXITCODE = 0
+        }
+        $function:dotnet = ${function:dotnet}.GetNewClosure()
+        $sentinels = @(
+            New-BuildSentinel (Join-Path $script:caseRoot 'output-a' '.predictor-build')
+            New-BuildSentinel (Join-Path $script:caseRoot 'output-b' '.predictor-build')
+            New-BuildSentinel (Join-Path $script:caseRoot 'output-a' 'Shmuelie.Copilot' '0.1.0')
+            New-BuildSentinel (Join-Path $script:caseRoot 'output-b' 'Shmuelie.Copilot' '0.1.0')
+        )
+        $null = New-BuildSentinel (Join-Path $binaryOutput '.predictor-build')
+        foreach ($iteration in 1, 2) {
+            $artifact = & $fixture.Build -Module Shmuelie.Copilot -OutputPath $binaryOutput
+            (Get-Content -LiteralPath (Join-Path $artifact.FullName 'binary-path.txt') -Raw).Trim() |
+                Should -BeExactly (Join-Path $artifact.FullName 'bin' 'CopilotPredictor.dll')
+            Test-Path -LiteralPath (Join-Path $binaryOutput '.predictor-build') | Should -BeFalse
+            foreach ($sentinel in $sentinels) {
+                (Get-FileHash -LiteralPath $sentinel.Path).Hash | Should -Be $sentinel.Hash
+            }
+        }
+        $binaryCalls.Count | Should -Be 2
+    }
+
     It 'stages only supported Windows outputs with stale experimental assets = <Stale>' -ForEach @(
         @{ Stale = $false }
         @{ Stale = $true }
