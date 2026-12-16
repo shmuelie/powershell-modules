@@ -20,13 +20,34 @@ Import-Module Shmuelie.Windows
 | Inventory | `Get-InstalledApplications` (compiled binary cmdlet) |
 | Services | `Get-ServiceProcess` (compiled binary cmdlet) |
 | Virtual drives | `Get-SubstDrive`, `New-SubstDrive`, `Remove-SubstDrive` (compiled binary cmdlets) |
-| Windows Terminal | `Get-WindowsTerminalSettings`, `Get-WindowsTerminalProfile` |
+| Windows Terminal | `Get-WindowsTerminalSettings`, `Get-WindowsTerminalProfile` (plus bundled `WindowsTerminal` PSReadLine predictor for fuzzy `-Name` suggestions) |
 | Diagnostics | `Start-WindowsPerformanceRecorder`, `Stop-WindowsPerformanceRecorder` |
 
 AppInstallManager development is isolated in the repository-local
 [Shmuelie.AppInstall.Experimental module](../../experimental/Shmuelie.AppInstall.Experimental/README.md).
 It is not included in this module or published to the Gallery. Existing
 `Get-AppInstallerApp` and `Update-AppInstallerApp` commands remain here.
+
+## Windows Terminal profile predictor
+
+When `bin\WindowsTerminalPredictor.dll` is present, importing
+`Shmuelie.Windows` registers a `WindowsTerminal` PSReadLine command predictor
+that suggests profile names for `Get-WindowsTerminalProfile -Name` (including
+positional `-Name` input). Suggestions use case-insensitive substring matching
+and PowerShell-safe literal quoting.
+
+Profile names are read from local Windows Terminal configuration:
+
+- `%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json`
+- `%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json`
+
+With `-IncludeFragments`, suggestions also include fragment profiles from:
+
+- `%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments`
+- `%ProgramData%\Microsoft\Windows Terminal\Fragments`
+
+The predictor refreshes in the background with a 30-second cache TTL and does
+not subscribe to `PowerShell.OnIdle`.
 
 ## Windows Performance Recorder failures
 

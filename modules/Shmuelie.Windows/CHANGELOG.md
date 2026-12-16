@@ -6,6 +6,21 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- Added a bundled `WindowsTerminal` PSReadLine command predictor
+  (`WindowsTerminalPredictor.dll`) that suggests
+  `Get-WindowsTerminalProfile -Name` values using case-insensitive substring
+  matching and PowerShell-safe literal quoting.
+- Predictor profile discovery is read-only and mirrors module paths:
+  `settings.json` under stable/preview Windows Terminal packages, plus optional
+  fragment profile names from `%LOCALAPPDATA%` / `%ProgramData%` fragment trees
+  when `-IncludeFragments` is present.
+
+### Changed
+- `Shmuelie.Windows` now imports and cleans up the bundled
+  `WindowsTerminal` predictor only when this module owns that predictor
+  registration.
+
 ## [0.2.3] - 2026-09-24
 
 ### Fixed

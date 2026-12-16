@@ -43,6 +43,36 @@ Describe 'Build-Module literal paths' -Tag 'LiteralPaths' {
                 Set-Content -LiteralPath (Join-Path $source "$Module.psm1") -Value '# Isolated build fixture.'
                 Set-Content -LiteralPath (Join-Path $source 'README.md') -Value 'Fixture'
                 Set-Content -LiteralPath (Join-Path $source 'CHANGELOG.md') -Value 'Fixture'
+                switch ($Module) {
+                    'Shmuelie.Git' {
+                        $predictor = Join-Path $source 'Predictor'
+                        $null = [System.IO.Directory]::CreateDirectory($predictor)
+                        Set-Content -LiteralPath (Join-Path $predictor 'WorktreePredictor.csproj') -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+'@
+                    }
+                    'Shmuelie.Windows' {
+                        $predictor = Join-Path $source 'Predictor'
+                        $null = [System.IO.Directory]::CreateDirectory($predictor)
+                        Set-Content -LiteralPath (Join-Path $predictor 'WindowsTerminalPredictor.csproj') -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+'@
+                        $cmdlets = Join-Path $source 'Cmdlets'
+                        $null = [System.IO.Directory]::CreateDirectory($cmdlets)
+                        Set-Content -LiteralPath (Join-Path $cmdlets 'Shmuelie.Windows.Cmdlets.csproj') -Value '<Project Sdk="Microsoft.NET.Sdk" />'
+                        $appInstaller = Join-Path $source 'Cmdlets.AppInstaller'
+                        $null = [System.IO.Directory]::CreateDirectory($appInstaller)
+                        Set-Content -LiteralPath (Join-Path $appInstaller 'Shmuelie.Windows.AppInstaller.csproj') -Value '<Project Sdk="Microsoft.NET.Sdk" />'
+                    }
+                }
             }
             Add-Content -LiteralPath (Join-Path $source "$Module.psm1") -Value @'
 Set-Content -LiteralPath (Join-Path $PSScriptRoot 'imported.txt') -Value $PSScriptRoot
@@ -287,6 +317,15 @@ if ((Get-Module -Name Issue257FixtureDependency).Version -ne [version]'1.2.3') {
     It 'rebuilds an isolated binary fixture without locking the literal stage or deleting predictor neighbors' {
         $fixture = New-LiteralBuildFixture -Module Shmuelie.Git
         $binaryOutput = Join-Path $script:caseRoot 'output-[ab]'
+        $predictorRoot = Join-Path $fixture.Source 'Predictor'
+        $null = [System.IO.Directory]::CreateDirectory($predictorRoot)
+        Set-Content -LiteralPath (Join-Path $predictorRoot 'WorktreePredictor.csproj') -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+'@
         $binaryProject = Join-Path $fixture.Source 'Predictor' 'WorktreePredictor.csproj'
         $binarySeed = Join-Path $script:caseRoot 'Fixture.dll'
         Add-Type -OutputAssembly $binarySeed -TypeDefinition @'
@@ -334,54 +373,40 @@ $ExecutionContext.SessionState.Module.OnRemove = {
         $binaryCalls.Count | Should -Be 2
     }
 
-    It 'builds predictor projects for non-Git modules and stages their module-local DLLs' {
-        $fixture = New-LiteralBuildFixture -Module Shmuelie.Copilot
-        $binaryOutput = Join-Path $script:caseRoot 'output-[ab]'
-        $binaryProject = Join-Path $fixture.Source 'Predictor' 'CopilotPredictor.csproj'
-        $binarySeed = Join-Path $script:caseRoot 'CopilotFixture.dll'
-        Add-Type -OutputAssembly $binarySeed -TypeDefinition @'
-using System.Management.Automation;
-[Cmdlet(VerbsCommon.Get, "Issue430Fixture")]
-public sealed class Issue430FixtureCommand : PSCmdlet { }
+    It 'builds predictor projects for non-Git modules and stages the configured assembly name' {
+        $fixture = New-LiteralBuildFixture -Module Shmuelie.Node
+        $predictor = Join-Path $fixture.Source 'Predictor'
+        $null = [System.IO.Directory]::CreateDirectory($predictor)
+        $projectPath = Join-Path $predictor 'NodePredictor.csproj'
+        Set-Content -LiteralPath $projectPath -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Custom.NodePrediction</AssemblyName>
+  </PropertyGroup>
+</Project>
 '@
-        Add-Content -LiteralPath $fixture.Loader -Value @'
-$script:binaryFixture = Import-Module -Name (Join-Path $PSScriptRoot 'bin' 'CopilotPredictor.dll') -Force -PassThru -ErrorAction Stop
-Set-Content -LiteralPath (Join-Path $PSScriptRoot 'binary-path.txt') -Value $script:binaryFixture.Path
-$ExecutionContext.SessionState.Module.OnRemove = {
-    Remove-Module -ModuleInfo $script:binaryFixture -Force -ErrorAction Stop
-}
-'@
-        $binaryCalls = [System.Collections.Generic.List[string]]::new()
+        $output = Join-Path $script:caseRoot 'output-[ab]'
+        $calls = [System.Collections.Generic.List[string]]::new()
         function dotnet {
-            if ($args[0] -ne 'build' -or $args[1] -ne $binaryProject -or
+            if ($args[0] -ne 'build' -or $args[1] -ne $projectPath -or
                 $args[2] -ne '--configuration' -or $args[3] -ne 'Release' -or
-                $args[4] -ne '--output' -or $args[5] -ne (Join-Path $binaryOutput '.predictor-build') -or
+                $args[4] -ne '--output' -or $args[5] -ne (Join-Path $output '.predictor-build') -or
                 $args[6] -ne '--nologo' -or $args.Count -ne 7) {
-                throw "Unexpected fixture build arguments: $args"
+                throw "Unexpected predictor build arguments: $args"
             }
             $null = [System.IO.Directory]::CreateDirectory($args[5])
-            Copy-Item -LiteralPath $binarySeed -Destination (Join-Path $args[5] 'CopilotPredictor.dll')
-            $binaryCalls.Add($args[1])
+            Set-Content -LiteralPath (Join-Path $args[5] 'Custom.NodePrediction.dll') -Value 'fixture predictor'
+            $calls.Add($args[1])
             $global:LASTEXITCODE = 0
         }
         $function:dotnet = ${function:dotnet}.GetNewClosure()
-        $sentinels = @(
-            New-BuildSentinel (Join-Path $script:caseRoot 'output-a' '.predictor-build')
-            New-BuildSentinel (Join-Path $script:caseRoot 'output-b' '.predictor-build')
-            New-BuildSentinel (Join-Path $script:caseRoot 'output-a' 'Shmuelie.Copilot' '0.1.0')
-            New-BuildSentinel (Join-Path $script:caseRoot 'output-b' 'Shmuelie.Copilot' '0.1.0')
-        )
-        $null = New-BuildSentinel (Join-Path $binaryOutput '.predictor-build')
-        foreach ($iteration in 1, 2) {
-            $artifact = & $fixture.Build -Module Shmuelie.Copilot -OutputPath $binaryOutput
-            (Get-Content -LiteralPath (Join-Path $artifact.FullName 'binary-path.txt') -Raw).Trim() |
-                Should -BeExactly (Join-Path $artifact.FullName 'bin' 'CopilotPredictor.dll')
-            Test-Path -LiteralPath (Join-Path $binaryOutput '.predictor-build') | Should -BeFalse
-            foreach ($sentinel in $sentinels) {
-                (Get-FileHash -LiteralPath $sentinel.Path).Hash | Should -Be $sentinel.Hash
-            }
-        }
-        $binaryCalls.Count | Should -Be 2
+        $artifact = & $fixture.Build -Module Shmuelie.Node -OutputPath $output
+
+        (Get-Content -LiteralPath (Join-Path $artifact.FullName 'bin' 'Custom.NodePrediction.dll') -Raw).Trim() |
+            Should -BeExactly 'fixture predictor'
+        Test-Path -LiteralPath (Join-Path $output '.predictor-build') | Should -BeFalse
+        $calls.Count | Should -Be 1
     }
 
     It 'stages only supported Windows outputs with stale experimental assets = <Stale>' -ForEach @(
@@ -391,12 +416,16 @@ $ExecutionContext.SessionState.Module.OnRemove = {
         $fixture = New-LiteralBuildFixture -Module Shmuelie.Windows
         $windowsOutput = Join-Path $script:caseRoot 'output-[ab]'
         $windowsProjects = @{
+            (Join-Path $fixture.Source 'Predictor' 'WindowsTerminalPredictor.csproj') = @{
+                Operation = 'build'; Directory = '.predictor-build'; Binlog = $false
+                Files = @('WindowsTerminalPredictor.dll')
+            }
             (Join-Path $fixture.Source 'Cmdlets' 'Shmuelie.Windows.Cmdlets.csproj') = @{
-                Operation = 'build'; Directory = '.windows-cmdlets-build'
+                Operation = 'build'; Directory = '.windows-cmdlets-build'; Binlog = $true
                 Files = @('Shmuelie.Windows.Cmdlets.dll')
             }
             (Join-Path $fixture.Source 'Cmdlets.AppInstaller' 'Shmuelie.Windows.AppInstaller.csproj') = @{
-                Operation = 'publish'; Directory = '.windows-appinstaller-build'
+                Operation = 'publish'; Directory = '.windows-appinstaller-build'; Binlog = $true
                 Files = @(
                     'Shmuelie.Windows.AppInstaller.dll', 'Microsoft.Windows.SDK.NET.dll', 'WinRT.Runtime.dll',
                     (Join-Path 'en-US' 'Shmuelie.Windows.AppInstaller.dll-Help.xml')
@@ -408,8 +437,14 @@ $ExecutionContext.SessionState.Module.OnRemove = {
             $project = $windowsProjects[$args[1]]
             if (-not $project -or $args[0] -ne $project.Operation -or
                 $args[2] -ne '--configuration' -or $args[3] -ne 'Release' -or
-                $args[4] -ne '--output' -or $args[5] -ne (Join-Path $windowsOutput $project.Directory) -or
-                -not $args[6].StartsWith("-bl:$windowsOutput") -or $args[7] -ne '--nologo' -or $args.Count -ne 8) {
+                $args[4] -ne '--output' -or $args[5] -ne (Join-Path $windowsOutput $project.Directory)) {
+                throw "Unexpected fixture build arguments: $args"
+            }
+            if ($project.Binlog) {
+                if (-not $args[6].StartsWith("-bl:$windowsOutput") -or $args[7] -ne '--nologo' -or $args.Count -ne 8) {
+                    throw "Unexpected fixture build arguments: $args"
+                }
+            } elseif ($args[6] -ne '--nologo' -or $args.Count -ne 7) {
                 throw "Unexpected fixture build arguments: $args"
             }
             foreach ($file in $project.Files) {
@@ -423,12 +458,12 @@ $ExecutionContext.SessionState.Module.OnRemove = {
         $function:dotnet = ${function:dotnet}.GetNewClosure()
         $sentinels = @(
             foreach ($neighbor in 'output-a', 'output-b') {
-                foreach ($directory in '.windows-cmdlets-build', '.windows-appinstaller-build', '.experimental-appinstall-build', (Join-Path 'Shmuelie.Windows' '0.1.0')) {
+                foreach ($directory in '.predictor-build', '.windows-cmdlets-build', '.windows-appinstaller-build', '.experimental-appinstall-build', (Join-Path 'Shmuelie.Windows' '0.1.0')) {
                     New-BuildSentinel (Join-Path $script:caseRoot $neighbor $directory)
                 }
             }
         )
-        foreach ($directory in '.windows-cmdlets-build', '.windows-appinstaller-build') {
+        foreach ($directory in '.predictor-build', '.windows-cmdlets-build', '.windows-appinstaller-build') {
             $null = New-BuildSentinel (Join-Path $windowsOutput $directory)
         }
         $experimentalNeighbor = New-BuildSentinel (Join-Path $windowsOutput '.experimental-appinstall-build')
@@ -448,11 +483,11 @@ $ExecutionContext.SessionState.Module.OnRemove = {
             Test-Path -LiteralPath (Join-Path $artifact.FullName 'bin' 'en-US' 'Shmuelie.Windows.AppInstall.dll-Help.xml') | Should -BeFalse
             @(Get-ChildItem -LiteralPath (Join-Path $artifact.FullName 'bin' 'en-US') -File).Name |
                 Should -Be @('Shmuelie.Windows.AppInstaller.dll-Help.xml')
-            foreach ($directory in '.windows-cmdlets-build', '.windows-appinstaller-build') {
+            foreach ($directory in '.predictor-build', '.windows-cmdlets-build', '.windows-appinstaller-build') {
                 Test-Path -LiteralPath (Join-Path $windowsOutput $directory) | Should -BeFalse
             }
         }
-        $windowsCalls.Count | Should -Be 4
+        $windowsCalls.Count | Should -Be 6
         foreach ($sentinel in $sentinels + $experimentalNeighbor) {
             (Get-FileHash -LiteralPath $sentinel.Path).Hash | Should -Be $sentinel.Hash
         }

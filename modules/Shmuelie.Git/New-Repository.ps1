@@ -161,6 +161,8 @@ function New-Repository {
             return
         }
 
+        Reset-WorktreePredictionCache
+
         if (-not $NoSetLocation) {
             Set-Location -Path $targetPath
         }

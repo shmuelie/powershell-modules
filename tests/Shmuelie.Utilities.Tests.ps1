@@ -164,6 +164,269 @@ Describe 'VS Code CLI shim argument validation' {
     }
 }
 
+Describe 'VsCode predictor literal arguments' -Tag 'PredictorLiteralArguments' {
+    BeforeAll {
+        $script:predictionRoot = (New-Item -ItemType Directory -Path (
+            Join-Path $TestDrive "vscode-predictor-literals-$([guid]::NewGuid().ToString('N'))"
+        ) -ErrorAction Stop).FullName
+        $script:predictionSource = Join-Path $repoRoot 'modules' 'Shmuelie.Utilities' 'Predictor'
+        Copy-Item -LiteralPath @(
+            Join-Path $script:predictionSource 'VsCodePredictor.cs'
+            Join-Path $script:predictionSource 'VsCodePredictor.csproj'
+        ) -Destination $script:predictionRoot -ErrorAction Stop
+        $script:predictionBin = Join-Path $script:predictionRoot 'bin'
+        $dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        $previousBuildLogPath = $env:MSBUILDDEBUGPATH
+        try {
+            $env:MSBUILDDEBUGPATH = Join-Path $script:predictionRoot 'build-logs'
+            $buildOutput = & $dotnet build (Join-Path $script:predictionRoot 'VsCodePredictor.csproj') `
+                -c Release -o $script:predictionBin --nologo -v q --disable-build-servers -p:UseSharedCompilation=false 2>&1
+            $buildExitCode = $LASTEXITCODE
+        } finally {
+            $env:MSBUILDDEBUGPATH = $previousBuildLogPath
+        }
+        if ($buildExitCode -ne 0) {
+            throw "VsCodePredictor source build failed (exit $buildExitCode): $($buildOutput -join [Environment]::NewLine)"
+        }
+        $script:predictionPwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    }
+
+    AfterAll {
+        if ($script:predictionRoot -and (Test-Path -LiteralPath $script:predictionRoot)) {
+            if ((Split-Path $script:predictionRoot -Parent) -cne $TestDrive) {
+                throw 'Refusing cleanup outside the owned prediction TestDrive.'
+            }
+            Remove-Item -LiteralPath $script:predictionRoot -Recurse -Force -ErrorAction Stop
+        }
+    }
+
+    It 'parses profile and extension predictions as safe literal arguments without executing them' {
+        $output = & $script:predictionPwsh -NoProfile -NonInteractive -File (
+            Join-Path $PSScriptRoot 'fixtures' 'Test-VsCodePrediction.ps1'
+        ) -AssemblyPath (Join-Path $script:predictionBin 'VsCodePredictor.dll') 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated VS Code prediction test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.Failed | Should -Be 0
+        $result.Passed | Should -Be 13
+    }
+}
+
+Describe 'VsCode predictor lifecycle ownership' -Tag 'PredictorEventOwnership' {
+    BeforeAll {
+        $script:lifecycleRoot = (New-Item -ItemType Directory -Path (
+            Join-Path $TestDrive "vscode-predictor-lifecycle-$([guid]::NewGuid().ToString('N'))"
+        ) -ErrorAction Stop).FullName
+        $script:lifecycleChild = Join-Path $script:lifecycleRoot 'lifecycle.ps1'
+        $script:lifecycleSource = Join-Path $repoRoot 'modules' 'Shmuelie.Utilities'
+        $script:lifecyclePwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        Set-Content -LiteralPath $script:lifecycleChild -Encoding utf8 -Value @'
+param(
+    [Parameter(Mandatory)][string]$Source,
+    [Parameter(Mandatory)][string]$Root,
+    [Parameter(Mandatory)][string]$Mode
+)
+$ErrorActionPreference = 'Stop'
+$originalLocation = Get-Location
+$timer = [Timers.Timer]::new()
+$module = $null
+$externalBinary = $null
+
+function Assert-LifecycleState([bool]$Condition, [string]$Message) {
+    if (-not $Condition) { throw $Message }
+}
+
+try {
+    Assert-LifecycleState (-not (Test-Path -LiteralPath $Root)) 'Scenario directory must be new.'
+    $staged = Join-Path $Root 'Shmuelie.Utilities'
+    Copy-Item -LiteralPath $Source -Destination $staged -Recurse -Force -ErrorAction Stop
+    $manifest = Join-Path $staged 'Shmuelie.Utilities.psd1'
+    $predictorSource = @"
+using System;
+using System.Collections.Generic;
+using System.Management.Automation;
+using System.Management.Automation.Subsystem;
+using System.Management.Automation.Subsystem.Prediction;
+using System.Threading;
+namespace VsCodePredictor {
+    public sealed class VsCodeCommandPredictor : ICommandPredictor {
+        public static readonly Guid PredictorId = new Guid("c6f47c82-5d7e-4d03-9d8f-92854f9f09f1");
+        public static int Imports;
+        public static int Removals;
+        public static int Invalidations;
+        public static void InvalidateCache() { Invalidations++; }
+        public Guid Id => PredictorId;
+        public string Name => "VsCode";
+        public string Description => "Lifecycle test predictor";
+        public SuggestionPackage GetSuggestion(PredictionClient client, PredictionContext context, CancellationToken token) => default;
+        public bool CanAcceptFeedback(PredictionClient client, PredictorFeedbackKind feedback) => false;
+        public void OnSuggestionDisplayed(PredictionClient client, uint session, int countOrIndex) { }
+        public void OnSuggestionAccepted(PredictionClient client, uint session, string text) { }
+        public void OnCommandLineAccepted(PredictionClient client, IReadOnlyList<string> history) { }
+        public void OnCommandLineExecuted(PredictionClient client, string commandLine, bool success) { }
+    }
+    public sealed class Init : IModuleAssemblyInitializer, IModuleAssemblyCleanup {
+        public void OnImport() {
+            SubsystemManager.RegisterSubsystem(SubsystemKind.CommandPredictor, new VsCodeCommandPredictor());
+            VsCodeCommandPredictor.Imports++;
+        }
+        public void OnRemove(PSModuleInfo module) {
+            SubsystemManager.UnregisterSubsystem(SubsystemKind.CommandPredictor, VsCodeCommandPredictor.PredictorId);
+            VsCodeCommandPredictor.Removals++;
+        }
+    }
+}
+"@
+    if ($Mode -in @('Bundled', 'Preloaded')) {
+        $bin = (New-Item -ItemType Directory -Path (Join-Path $staged 'bin') -Force -ErrorAction Stop).FullName
+        $binaryPath = Join-Path $bin 'VsCodePredictor.dll'
+        Add-Type -TypeDefinition $predictorSource -OutputAssembly $binaryPath -ErrorAction Stop
+        if ($Mode -eq 'Preloaded') {
+            $externalBinary = Import-Module $binaryPath -PassThru -ErrorAction Stop
+        }
+    }
+
+    $idleSubscriber = Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -Action { }
+    $idleJob = $idleSubscriber.Action
+    $idleCountBefore = @(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -Force).Count
+    $idleJobCountBefore = @(Get-Job | Where-Object { $_.Id -eq $idleJob.Id }).Count
+
+    $module = Import-Module $manifest -Force -PassThru -ErrorAction Stop
+    $idleCountAfterImport = @(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -Force).Count
+    $idleJobCountAfterImport = @(Get-Job | Where-Object { $_.Id -eq $idleJob.Id }).Count
+    Assert-LifecycleState ($idleCountAfterImport -eq $idleCountBefore) 'Module added a PowerShell.OnIdle subscriber.'
+    Assert-LifecycleState ($idleJobCountAfterImport -eq $idleJobCountBefore) 'Module added a PowerShell.OnIdle action job.'
+
+    if ($Mode -in @('Bundled', 'Preloaded')) {
+        Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'VsCode') 'Predictor must be registered while module is loaded.'
+    } else {
+        Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -notcontains 'VsCode') 'Predictor unexpectedly registered without a bundled binary.'
+    }
+
+    Remove-Module $module -Force -ErrorAction Stop
+    $module = $null
+    $idleCountAfterRemove = @(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -Force).Count
+    $idleJobCountAfterRemove = @(Get-Job | Where-Object { $_.Id -eq $idleJob.Id }).Count
+    Assert-LifecycleState ($idleCountAfterRemove -eq $idleCountBefore) 'Module removed or altered a caller-owned PowerShell.OnIdle subscriber.'
+    Assert-LifecycleState ($idleJobCountAfterRemove -eq $idleJobCountBefore) 'Module removed or altered a caller-owned PowerShell.OnIdle action job.'
+
+    if ($Mode -eq 'Bundled') {
+        Assert-LifecycleState (-not (Get-Module VsCodePredictor)) 'Loader-owned predictor module leaked after removal.'
+        Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -notcontains 'VsCode') 'Loader-owned predictor registration leaked.'
+    } elseif ($Mode -eq 'Preloaded') {
+        Assert-LifecycleState ([bool](Get-Module VsCodePredictor)) 'Caller-owned predictor module was removed.'
+        Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'VsCode') 'Caller-owned predictor registration was removed.'
+        Assert-LifecycleState ([VsCodePredictor.VsCodeCommandPredictor]::Removals -eq 0) 'Caller-owned predictor cleanup ran unexpectedly.'
+    }
+
+    [pscustomobject]@{
+        Mode = $Mode
+        IdleSubscribers = $idleCountBefore
+        IdleJobs = $idleJobCountBefore
+    } | ConvertTo-Json -Compress
+} finally {
+    if ($module) { Remove-Module $module -Force -ErrorAction SilentlyContinue }
+    if ($externalBinary) { Remove-Module $externalBinary -Force -ErrorAction SilentlyContinue }
+    Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -Force | ForEach-Object {
+        Unregister-Event -SubscriptionId $_.SubscriptionId -ErrorAction SilentlyContinue
+    }
+    Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
+    $timer.Dispose()
+    Set-Location -LiteralPath $originalLocation.ProviderPath -ErrorAction Stop
+}
+'@
+    }
+
+    AfterAll {
+        if ($script:lifecycleRoot -and (Test-Path -LiteralPath $script:lifecycleRoot)) {
+            if ((Split-Path $script:lifecycleRoot -Parent) -cne $TestDrive) {
+                throw 'Refusing cleanup outside the owned lifecycle TestDrive.'
+            }
+            Remove-Item -LiteralPath $script:lifecycleRoot -Recurse -Force -ErrorAction Stop
+        }
+    }
+
+    It 'preserves caller-owned predictor and never subscribes to PowerShell.OnIdle for <Mode>' -ForEach @(
+        @{ Mode = 'NoPredictor' }
+        @{ Mode = 'Bundled' }
+        @{ Mode = 'Preloaded' }
+    ) {
+        $scenarioRoot = Join-Path $script:lifecycleRoot ([guid]::NewGuid().ToString('N'))
+        $output = & $script:lifecyclePwsh -NoProfile -NonInteractive -File $script:lifecycleChild `
+            -Source $script:lifecycleSource -Root $scenarioRoot -Mode $Mode 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated lifecycle test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.Mode | Should -BeExactly $Mode
+        $result.IdleSubscribers | Should -BeGreaterOrEqual 0
+        $result.IdleJobs | Should -BeGreaterOrEqual 0
+    }
+}
+
+Describe 'VS Code predictor cache invalidation' {
+    BeforeAll {
+        if (-not ('VsCodePredictor.VsCodeCommandPredictor' -as [type])) {
+            Add-Type -TypeDefinition @'
+namespace VsCodePredictor {
+    public static class VsCodeCommandPredictor {
+        public static int Invalidations;
+        public static void InvalidateCache() { Invalidations++; }
+    }
+}
+'@
+        }
+    }
+
+    BeforeEach {
+        [VsCodePredictor.VsCodeCommandPredictor]::Invalidations = 0
+        $script:VsCodeTestLog = Join-Path $TestDrive "code-$([guid]::NewGuid().ToString('N')).log"
+        $script:VsCodeBin = Join-Path $TestDrive "code-bin-$([guid]::NewGuid().ToString('N'))"
+        New-Item -ItemType Directory -Path $script:VsCodeBin -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $script:VsCodeBin 'code.cmd') -Encoding ascii -Value @'
+@echo off
+if defined VSCODE_TEST_LOG echo %*>>"%VSCODE_TEST_LOG%"
+if defined VSCODE_TEST_EXIT (
+    exit /b %VSCODE_TEST_EXIT%
+)
+exit /b 0
+'@
+        $env:PATH = "$script:VsCodeBin$([IO.Path]::PathSeparator)$script:OriginalPath"
+        $env:VSCODE_TEST_LOG = $script:VsCodeTestLog
+    }
+
+    AfterEach {
+        Remove-Item Env:\VSCODE_TEST_LOG -ErrorAction SilentlyContinue
+        Remove-Item Env:\VSCODE_TEST_EXIT -ErrorAction SilentlyContinue
+    }
+
+    It 'invalidates predictor cache after successful install and uninstall mutations' {
+        Install-VsCodeExtension -Id 'ms-python.python' -Confirm:$false
+        [VsCodePredictor.VsCodeCommandPredictor]::Invalidations | Should -Be 1
+
+        Uninstall-VsCodeExtension -Id 'ms-python.python' -Confirm:$false
+        [VsCodePredictor.VsCodeCommandPredictor]::Invalidations | Should -Be 2
+    }
+
+    It 'invalidates predictor cache after successful bulk and targeted update mutations' {
+        Update-VsCodeExtension -Confirm:$false
+        [VsCodePredictor.VsCodeCommandPredictor]::Invalidations | Should -Be 1
+
+        Update-VsCodeExtension -Id 'ms-dotnettools.csharp' -Profile 'Backend' -Confirm:$false
+        [VsCodePredictor.VsCodeCommandPredictor]::Invalidations | Should -Be 2
+    }
+
+    It 'does not invalidate cache when update is previewed or fails' {
+        Update-VsCodeExtension -WhatIf
+        [VsCodePredictor.VsCodeCommandPredictor]::Invalidations | Should -Be 0
+
+        $env:VSCODE_TEST_EXIT = '1'
+        Update-VsCodeExtension -Confirm:$false
+        [VsCodePredictor.VsCodeCommandPredictor]::Invalidations | Should -Be 0
+    }
+}
+
 Describe 'Get-PipPackages' {
     BeforeEach {
         function global:pip { }
