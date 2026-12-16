@@ -339,6 +339,8 @@ function Register-CopilotMcpServer {
         & $copilotExe @addArgs 2>&1
         if ($LASTEXITCODE -ne 0) {
             Write-Error "Failed to add MCP server: $Name"
+        } else {
+            Invoke-CopilotPredictorCacheInvalidation
         }
     }
 }
@@ -384,6 +386,8 @@ function Unregister-CopilotMcpServer {
             & $copilotExe mcp remove $removeName 2>&1
             if ($LASTEXITCODE -ne 0) {
                 Write-Error "Failed to remove MCP server: $removeName"
+            } else {
+                Invoke-CopilotPredictorCacheInvalidation
             }
         }
     }

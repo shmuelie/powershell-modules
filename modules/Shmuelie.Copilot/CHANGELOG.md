@@ -6,6 +6,21 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- Bundle a compiled PSReadLine command predictor (`CopilotPredictor.dll`) that
+  provides case-insensitive substring suggestions for Copilot session IDs
+  (`-ResumeSession` and `-Id` command sets), local MCP server names, local
+  plugin names, local marketplace names, and launcher models in the correct
+  parameter value slot. Suggestions are sourced only from local Copilot
+  metadata under `$COPILOT_HOME`/`~/.copilot`.
+
+### Changed
+- Register the bundled predictor during module import when present and clean it
+  up on module removal.
+- Invalidate the predictor cache after successful session, plugin,
+  marketplace, and MCP mutation commands so new local metadata is reflected
+  without waiting for TTL expiry.
+
 ## [0.8.0] - 2026-12-11
 
 ### Added
