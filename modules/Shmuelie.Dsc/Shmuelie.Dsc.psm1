@@ -1836,6 +1836,9 @@ class SavePSResource {
     }
 
     [void] Set() {
+        if ($this.Test()) {
+            return
+        }
         $params = @{
             Name                = $this.Name
             Path                = $this.Path
@@ -1908,6 +1911,9 @@ class SymbolicLink {
     }
 
     [void] Set() {
+        if ($this.Test()) {
+            return
+        }
         $parentDir = Split-Path -Path $this.Path -Parent
         if ($parentDir -and -not (Test-Path -LiteralPath $parentDir)) {
             New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
@@ -1994,6 +2000,9 @@ class CopilotPlugin {
 
     [void] Set() {
         Assert-DscSafeArgument -Value $this.Source -Name 'Source'
+        if ($this.Test()) {
+            return
+        }
         $result = Invoke-DscCopilot -Arguments @('plugin', 'install', $this.Source)
         if ($result.ExitCode -ne 0) {
             throw "Failed to install Copilot plugin '$($this.Source)': $($result.Output -join '; ')"
@@ -2076,6 +2085,9 @@ class CopilotMarketplace {
     [void] Set() {
         Assert-DscSafeArgument -Value $this.Name -Name 'Name'
         Assert-DscSafeArgument -Value $this.Repository -Name 'Repository'
+        if ($this.Test()) {
+            return
+        }
         $result = Invoke-DscCopilot -Arguments @('plugin', 'marketplace', 'add', $this.Repository)
         if ($result.ExitCode -ne 0) {
             throw "Failed to register Copilot marketplace '$($this.Name)': $($result.Output -join '; ')"
@@ -2139,6 +2151,9 @@ class UvTool {
 
     [void] Set() {
         Assert-DscSafeArgument -Value $this.Name -Name 'Name'
+        if ($this.Test()) {
+            return
+        }
         $result = Invoke-DscUv -Arguments @('tool', 'install', $this.Name)
         if ($result.ExitCode -ne 0) {
             throw "Failed to install uv tool '$($this.Name)': $($result.Output -join '; ')"
@@ -2510,6 +2525,9 @@ class PythonRuntime {
         if ($this.Version -notmatch '^\d+\.\d+$') {
             throw [System.ArgumentException]::new("Version must be a major.minor tag such as '3.14': '$($this.Version)'.", 'Version')
         }
+        if ($this.Test()) {
+            return
+        }
         $result = Invoke-DscPyManager -Arguments @('install', '-y', $this.Version)
         if ($result.ExitCode -ne 0) {
             throw "Failed to install Python $($this.Version): $($result.Output -join '; ')"
@@ -2743,6 +2761,10 @@ class ScheduledTask {
         Assert-DscScheduledTaskArguments -Name $this.Name -XmlPath $this.XmlPath -Execute $this.Execute `
             -GroupId $this.GroupId -UserId $this.UserId -RunLevel $this.RunLevel `
             -ExecutionTimeLimitHours $this.ExecutionTimeLimitHours
+
+        if ($this.Test()) {
+            return
+        }
 
         if ($this.XmlPath) {
             $resolvedXml = Resolve-DscFileSystemPath -Path $this.XmlPath -Name 'XmlPath'
@@ -2987,6 +3009,9 @@ class RegistryJsonString {
     [void] Set() {
         Assert-DscWindowsPlatform -ResourceName 'RegistryJsonString'
         Assert-DscRegistryArguments -KeyPath $this.KeyPath -ValueName $this.ValueName
+        if ($this.Test()) {
+            return
+        }
         $expected = ConvertTo-DscCompressedJson -Path $this.JsonFile
         Set-DscRegistryStringValue -KeyPath $this.KeyPath -ValueName $this.ValueName -Value $expected
     }
@@ -3439,6 +3464,9 @@ class EdgeLocalStateFlags {
         $expected = Get-DscEdgeExpectedFlags -Path $resolvedFlags
         if ($null -eq $expected) {
             throw [System.IO.FileNotFoundException]::new("Edge flags file '$($this.FlagsFile)' does not exist.", $resolvedFlags)
+        }
+        if ($this.Test()) {
+            return
         }
 
         [System.Text.Json.Nodes.JsonObject]$doc = $null

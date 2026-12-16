@@ -363,6 +363,22 @@ Describe 'SavePSResource' -Tag 'SavedModulePresence' {
         }
     }
 
+    It 'does not call Save-PSResource when the saved layout is already compliant' {
+        $null = New-SavedModuleFixture -DirectoryVersion '1.0.0'
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:savedModuleRoot } {
+            param($Root)
+            $resource = [SavePSResource]@{
+                Name       = 'ExampleModule'
+                Path       = $Root
+                Version    = '1.0.0'
+                Repository = 'FixtureRepository'
+            }
+            $resource.Test() | Should -BeTrue
+            { $resource.Set() } | Should -Not -Throw
+            Should -Invoke Save-PSResource -Times 0 -Exactly
+        }
+    }
+
     It 'repairs an empty version layout through a mocked save and then reports the saved state' {
         $null = [System.IO.Directory]::CreateDirectory((Join-Path $script:savedModuleRoot 'ExampleModule' '1.0.0'))
         InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:savedModuleRoot } {
@@ -436,6 +452,19 @@ Describe 'SymbolicLink' -Tag 'DscSymbolicLink' {
             Should -Invoke New-DscSymbolicLink -Times 1 -Exactly -ParameterFilter {
                 $Path -eq $linkPath -and $Target -eq 'C:\target'
             }
+        }
+    }
+
+    It 'does not recreate a compliant symbolic link during Set()' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $TestDrive } {
+            param($Root)
+            $linkPath = Join-Path $Root 'sub' 'link'
+            $targetPath = Join-Path $Root 'target'
+            Mock Get-Item { [pscustomobject]@{ LinkType = 'SymbolicLink'; Target = $targetPath } } -ParameterFilter { $LiteralPath -ceq $linkPath }
+            Mock New-DscSymbolicLink { throw 'Set should be a no-op when the symbolic link is already compliant.' }
+
+            ([SymbolicLink]@{ Path = $linkPath; Target = $targetPath }).Set()
+            Should -Invoke New-DscSymbolicLink -Times 0 -Exactly
         }
     }
 }
@@ -695,12 +724,37 @@ Describe 'CopilotPlugin' -Tag 'DscDiscovery' {
 
     It 'installs the source, includes CLI output in errors, and throws on a non-zero exit code' {
         InModuleScope Shmuelie.Dsc {
-            Mock Invoke-DscCopilot { [pscustomobject]@{ Output = 'ok'; ExitCode = 0 } }
+            Mock Invoke-DscCopilot { [pscustomobject]@{ Output = @('other-plugin  installed'); ExitCode = 0 } } -ParameterFilter {
+                $Arguments -join ' ' -eq 'plugin list'
+            }
+            Mock Invoke-DscCopilot { [pscustomobject]@{ Output = 'ok'; ExitCode = 0 } } -ParameterFilter {
+                $Arguments -join ' ' -eq 'plugin install owner/my-plugin'
+            }
             { ([CopilotPlugin]@{ Source = 'owner/my-plugin' }).Set() } | Should -Not -Throw
             Should -Invoke Invoke-DscCopilot -ParameterFilter { $Arguments -join ' ' -eq 'plugin install owner/my-plugin' }
 
-            Mock Invoke-DscCopilot { [pscustomobject]@{ Output = 'auth failed'; ExitCode = 1 } }
+            Mock Invoke-DscCopilot { [pscustomobject]@{ Output = @('other-plugin  installed'); ExitCode = 0 } } -ParameterFilter {
+                $Arguments -join ' ' -eq 'plugin list'
+            }
+            Mock Invoke-DscCopilot { [pscustomobject]@{ Output = 'auth failed'; ExitCode = 1 } } -ParameterFilter {
+                $Arguments -join ' ' -eq 'plugin install owner/my-plugin'
+            }
             { ([CopilotPlugin]@{ Source = 'owner/my-plugin' }).Set() } | Should -Throw '*auth failed*'
+        }
+    }
+
+    It 'does not install when the plugin is already present' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Invoke-DscCopilot { [pscustomobject]@{ Output = @('my-plugin  installed'); ExitCode = 0 } } -ParameterFilter {
+                $Arguments -join ' ' -eq 'plugin list'
+            }
+            Mock Invoke-DscCopilot { throw 'Set should be a no-op when the plugin is already installed.' } -ParameterFilter {
+                $Arguments -join ' ' -eq 'plugin install owner/my-plugin'
+            }
+
+            ([CopilotPlugin]@{ Source = 'owner/my-plugin' }).Set()
+            Should -Invoke Invoke-DscCopilot -Times 1 -Exactly -ParameterFilter { $Arguments -join ' ' -eq 'plugin list' }
+            Should -Invoke Invoke-DscCopilot -Times 0 -Exactly -ParameterFilter { $Arguments -join ' ' -eq 'plugin install owner/my-plugin' }
         }
     }
 
@@ -787,7 +841,25 @@ Describe 'CopilotMarketplace' -Tag 'DscDiscovery' {
             $alias.Test() | Should -BeFalse
             $alias.Get().Installed | Should -BeFalse
             Should -Invoke copilot -Times 1 -Exactly -ParameterFilter { $Arguments.Count -eq 4 }
-            Should -Invoke copilot -Times 7 -Exactly -ParameterFilter { $Arguments.Count -eq 3 }
+            Should -Invoke copilot -Times 8 -Exactly -ParameterFilter { $Arguments.Count -eq 3 }
+        }
+    }
+
+    It 'does not re-register when the marketplace is already present' {
+        InModuleScope Shmuelie.Dsc {
+            Mock copilot {
+                $global:LASTEXITCODE = 0
+                'team-tools  example-org/plugin-catalog'
+            } -ParameterFilter {
+                $Arguments.Count -eq 3 -and ($Arguments -join ' ') -eq 'plugin marketplace list'
+            }
+            Mock copilot { throw 'Set should be a no-op when the marketplace is already registered.' } -ParameterFilter {
+                $Arguments.Count -eq 4 -and ($Arguments -join ' ') -eq 'plugin marketplace add example-org/plugin-catalog'
+            }
+
+            ([CopilotMarketplace]@{ Name = 'team-tools'; Repository = 'example-org/plugin-catalog' }).Set()
+            Should -Invoke copilot -Times 1 -Exactly -ParameterFilter { $Arguments.Count -eq 3 }
+            Should -Invoke copilot -Times 0 -Exactly -ParameterFilter { $Arguments.Count -eq 4 }
         }
     }
 
@@ -799,6 +871,12 @@ Describe 'CopilotMarketplace' -Tag 'DscDiscovery' {
         InModuleScope Shmuelie.Dsc -Parameters @{ ExitCode = $ExitCode } {
             param($ExitCode)
             Mock copilot {
+                $global:LASTEXITCODE = 0
+                @()
+            } -ParameterFilter {
+                $Arguments.Count -eq 3 -and ($Arguments -join ' ') -eq 'plugin marketplace list'
+            }
+            Mock copilot {
                 $global:LASTEXITCODE = $ExitCode
                 'team-tools registration failed'
                 'fixture diagnostic'
@@ -809,7 +887,7 @@ Describe 'CopilotMarketplace' -Tag 'DscDiscovery' {
             $ErrorActionPreference = 'Continue'
             { ([CopilotMarketplace]@{ Name = 'team-tools'; Repository = 'example-org/plugin-catalog' }).Set() } |
                 Should -Throw "*Failed to register Copilot marketplace 'team-tools':*team-tools registration failed*fixture diagnostic*"
-            Should -Invoke copilot -Times 1 -Exactly
+            Should -Invoke copilot -Times 2 -Exactly
         }
     }
 
@@ -847,12 +925,37 @@ Describe 'UvTool' -Tag 'DscDiscovery' {
 
     It 'installs the tool and throws (with output) on a non-zero exit code' {
         InModuleScope Shmuelie.Dsc {
-            Mock Invoke-DscUv { [pscustomobject]@{ Output = 'ok'; ExitCode = 0 } }
+            Mock Invoke-DscUv { [pscustomobject]@{ Output = @('other-tool 1.0.0'); ExitCode = 0 } } -ParameterFilter {
+                $Arguments -join ' ' -eq 'tool list'
+            }
+            Mock Invoke-DscUv { [pscustomobject]@{ Output = 'ok'; ExitCode = 0 } } -ParameterFilter {
+                $Arguments -join ' ' -eq 'tool install fast-agent-mcp'
+            }
             { ([UvTool]@{ Name = 'fast-agent-mcp' }).Set() } | Should -Not -Throw
             Should -Invoke Invoke-DscUv -ParameterFilter { $Arguments -join ' ' -eq 'tool install fast-agent-mcp' }
 
-            Mock Invoke-DscUv { [pscustomobject]@{ Output = 'network error'; ExitCode = 1 } }
+            Mock Invoke-DscUv { [pscustomobject]@{ Output = @('other-tool 1.0.0'); ExitCode = 0 } } -ParameterFilter {
+                $Arguments -join ' ' -eq 'tool list'
+            }
+            Mock Invoke-DscUv { [pscustomobject]@{ Output = 'network error'; ExitCode = 1 } } -ParameterFilter {
+                $Arguments -join ' ' -eq 'tool install fast-agent-mcp'
+            }
             { ([UvTool]@{ Name = 'fast-agent-mcp' }).Set() } | Should -Throw '*network error*'
+        }
+    }
+
+    It 'does not install when the tool is already present' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Invoke-DscUv { [pscustomobject]@{ Output = @('fast-agent-mcp v1.2.3'); ExitCode = 0 } } -ParameterFilter {
+                $Arguments -join ' ' -eq 'tool list'
+            }
+            Mock Invoke-DscUv { throw 'Set should be a no-op when the uv tool is already installed.' } -ParameterFilter {
+                $Arguments -join ' ' -eq 'tool install fast-agent-mcp'
+            }
+
+            ([UvTool]@{ Name = 'fast-agent-mcp' }).Set()
+            Should -Invoke Invoke-DscUv -Times 1 -Exactly -ParameterFilter { $Arguments -join ' ' -eq 'tool list' }
+            Should -Invoke Invoke-DscUv -Times 0 -Exactly -ParameterFilter { $Arguments -join ' ' -eq 'tool install fast-agent-mcp' }
         }
     }
 }
@@ -987,18 +1090,18 @@ Describe 'DSC CLI PATH refresh and missing executable handling' -Tag 'DscDiscove
     }
 
     It '<Resource> returns absent from Test()/Get() and throws DscCliNotFound from Set() when <Command> is missing' -ForEach @(
-        @{ Resource = 'CopilotPlugin'; Command = 'copilot'; Props = @{ Source = 'owner/example' }; AbsentCheck = { param($s) $s.Installed -eq $false } }
-        @{ Resource = 'CopilotMarketplace'; Command = 'copilot'; Props = @{ Name = 'example'; Repository = 'owner/repo' }; AbsentCheck = { param($s) $s.Installed -eq $false } }
-        @{ Resource = 'UvTool'; Command = 'uv'; Props = @{ Name = 'example' }; AbsentCheck = { param($s) $s.Installed -eq $false } }
-        @{ Resource = 'NuGetSource (Enabled=$true)'; Type = 'NuGetSource'; Command = 'dotnet'; Props = @{ Name = 'MyFeed'; Source = 'https://example.invalid/v3/index.json'; Enabled = $true }; AbsentCheck = { param($s) $s.Enabled -eq $false -and $s.Source -eq '' } }
-        @{ Resource = 'NuGetSource (Enabled=$false)'; Type = 'NuGetSource'; Command = 'dotnet'; Props = @{ Name = 'MyFeed'; Enabled = $false }; AbsentCheck = { param($s) $s.Enabled -eq $false -and $s.Source -eq '' } }
-        @{ Resource = 'PythonRuntime'; Command = 'pymanager'; Props = @{ Version = '3.14' }; AbsentCheck = { param($s) $s.Executable -eq '' } }
+        @{ Resource = 'CopilotPlugin'; Command = 'copilot'; Props = @{ Source = 'owner/example' }; AbsentCheck = { param($s) $s.Installed -eq $false }; ExpectedResolveCalls = 4 }
+        @{ Resource = 'CopilotMarketplace'; Command = 'copilot'; Props = @{ Name = 'example'; Repository = 'owner/repo' }; AbsentCheck = { param($s) $s.Installed -eq $false }; ExpectedResolveCalls = 4 }
+        @{ Resource = 'UvTool'; Command = 'uv'; Props = @{ Name = 'example' }; AbsentCheck = { param($s) $s.Installed -eq $false }; ExpectedResolveCalls = 4 }
+        @{ Resource = 'NuGetSource (Enabled=$true)'; Type = 'NuGetSource'; Command = 'dotnet'; Props = @{ Name = 'MyFeed'; Source = 'https://example.invalid/v3/index.json'; Enabled = $true }; AbsentCheck = { param($s) $s.Enabled -eq $false -and $s.Source -eq '' }; ExpectedResolveCalls = 3 }
+        @{ Resource = 'NuGetSource (Enabled=$false)'; Type = 'NuGetSource'; Command = 'dotnet'; Props = @{ Name = 'MyFeed'; Enabled = $false }; AbsentCheck = { param($s) $s.Enabled -eq $false -and $s.Source -eq '' }; ExpectedResolveCalls = 3 }
+        @{ Resource = 'PythonRuntime'; Command = 'pymanager'; Props = @{ Version = '3.14' }; AbsentCheck = { param($s) $s.Executable -eq '' }; ExpectedResolveCalls = 4 }
     ) {
         $resourceType = if ($Type) { $Type } else { $Resource }
         InModuleScope Shmuelie.Dsc -Parameters @{
-                ResourceType = $resourceType; ExpectedCommand = $Command; Props = $Props; AbsentCheck = $AbsentCheck
+                ResourceType = $resourceType; ExpectedCommand = $Command; Props = $Props; AbsentCheck = $AbsentCheck; ExpectedResolveCalls = $ExpectedResolveCalls
         } {
-                param($ResourceType, $ExpectedCommand, $Props, $AbsentCheck)
+                param($ResourceType, $ExpectedCommand, $Props, $AbsentCheck, $ExpectedResolveCalls)
                 Mock Update-DscProcessPath { }
                 Mock Resolve-DscCliCommand {
                     Update-DscProcessPath
@@ -1024,8 +1127,8 @@ Describe 'DSC CLI PATH refresh and missing executable handling' -Tag 'DscDiscove
                 $failure.FullyQualifiedErrorId | Should -BeLike 'DscCliNotFound*'
                 $failure.Exception | Should -BeOfType ([System.Management.Automation.CommandNotFoundException])
                 $failure.Exception.Message | Should -BeLike "*$ExpectedCommand*"
-                Should -Invoke Resolve-DscCliCommand -Times 3 -Exactly
-                Should -Invoke Update-DscProcessPath -Times 3 -Exactly
+                Should -Invoke Resolve-DscCliCommand -Times $ExpectedResolveCalls -Exactly
+                Should -Invoke Update-DscProcessPath -Times $ExpectedResolveCalls -Exactly
         }
     }
 
@@ -1183,13 +1286,17 @@ Describe 'DSC CLI native completion capture' -Tag 'DscDiscovery' {
     }
 
     It '<Resource>.Set rejects unknown completion through the shared wrapper' -ForEach @(
-        @{ Resource = 'CopilotPlugin'; Command = 'copilot'; Arguments = 'plugin install owner/example' }
-        @{ Resource = 'CopilotMarketplace'; Command = 'copilot'; Arguments = 'plugin marketplace add owner/repository' }
-        @{ Resource = 'UvTool'; Command = 'uv'; Arguments = 'tool install example' }
+        @{ Resource = 'CopilotPlugin'; Command = 'copilot'; ListArguments = 'plugin list'; Arguments = 'plugin install owner/example' }
+        @{ Resource = 'CopilotMarketplace'; Command = 'copilot'; ListArguments = 'plugin marketplace list'; Arguments = 'plugin marketplace add owner/repository' }
+        @{ Resource = 'UvTool'; Command = 'uv'; ListArguments = 'tool list'; Arguments = 'tool install example' }
     ) {
-        InModuleScope Shmuelie.Dsc -Parameters @{ Resource = $Resource; Command = $Command; ExpectedArguments = $Arguments } {
-            param($Resource, $Command, $ExpectedArguments)
+        InModuleScope Shmuelie.Dsc -Parameters @{ Resource = $Resource; Command = $Command; ListArguments = $ListArguments; ExpectedArguments = $Arguments } {
+            param($Resource, $Command, $ListArguments, $ExpectedArguments)
             $global:LASTEXITCODE = 0
+            Mock $Command {
+                $global:LASTEXITCODE = 0
+                'other installed'
+            } -ParameterFilter { ($Arguments -join ' ') -eq $ListArguments }
             Mock $Command { 'fixture incomplete install' } -ParameterFilter { ($Arguments -join ' ') -eq $ExpectedArguments }
             $instance = switch ($Resource) {
                 CopilotPlugin { [CopilotPlugin]@{ Source = 'owner/example' } }
@@ -1200,7 +1307,7 @@ Describe 'DSC CLI native completion capture' -Tag 'DscDiscovery' {
             $global:LASTEXITCODE | Should -Be 0
             $env:NO_COLOR | Should -Be 'caller-color'
             $env:UV_NO_COLOR | Should -Be 'caller-uv-color'
-            Should -Invoke $Command -Times 1 -Exactly
+            Should -Invoke $Command -Times 2 -Exactly
         }
     }
 
@@ -1595,12 +1702,17 @@ Describe 'PythonRuntime' -Tag 'DscPythonRuntime' {
 
     It 'installs runtime via pymanager and verifies discovery afterward' {
         InModuleScope Shmuelie.Dsc {
+            $script:listCalls = 0
             Mock Invoke-DscPyManager { [pscustomobject]@{ Output = @('Installed 3.14'); ExitCode = 0 } } -ParameterFilter {
                 ($Arguments -join ' ') -eq 'install -y 3.14'
             }
             Mock Invoke-DscPyManager {
-                [pscustomobject]@{
-                    Output   = @('{"company":"PythonCore","tag":"3.14-64","executable":"C:\\Python314\\python.exe"}')
+                $script:listCalls++
+                if ($script:listCalls -eq 1) {
+                    return [pscustomobject]@{ Output = @(); ExitCode = 0 }
+                }
+                return [pscustomobject]@{
+                    Output   = @('{"company":"PythonCore","tag":"3.14.1","executable":"C:\\Python314\\python.exe"}')
                     ExitCode = 0
                 }
             } -ParameterFilter {
@@ -1609,12 +1721,35 @@ Describe 'PythonRuntime' -Tag 'DscPythonRuntime' {
 
             ([PythonRuntime]@{ Version = '3.14' }).Set()
             Should -Invoke Invoke-DscPyManager -Times 1 -Exactly -ParameterFilter { ($Arguments -join ' ') -eq 'install -y 3.14' }
+            Should -Invoke Invoke-DscPyManager -Times 2 -Exactly -ParameterFilter { ($Arguments -join ' ') -eq 'list --only-managed -f=jsonl 3.14' }
+        }
+    }
+
+    It 'does not reinstall runtime when already in the desired state' {
+        InModuleScope Shmuelie.Dsc {
+            Mock Invoke-DscPyManager {
+                [pscustomobject]@{
+                    Output   = @('{"company":"PythonCore","tag":"3.14.1","executable":"C:\\Python314\\python.exe"}')
+                    ExitCode = 0
+                }
+            } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'list --only-managed -f=jsonl 3.14'
+            }
+            Mock Invoke-DscPyManager { throw 'Set should be a no-op when Python runtime is already installed.' } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'install -y 3.14'
+            }
+
+            ([PythonRuntime]@{ Version = '3.14' }).Set()
             Should -Invoke Invoke-DscPyManager -Times 1 -Exactly -ParameterFilter { ($Arguments -join ' ') -eq 'list --only-managed -f=jsonl 3.14' }
+            Should -Invoke Invoke-DscPyManager -Times 0 -Exactly -ParameterFilter { ($Arguments -join ' ') -eq 'install -y 3.14' }
         }
     }
 
     It 'throws when pymanager install fails or runtime remains absent afterward' {
         InModuleScope Shmuelie.Dsc {
+            Mock Invoke-DscPyManager { [pscustomobject]@{ Output = @(); ExitCode = 0 } } -ParameterFilter {
+                ($Arguments -join ' ') -eq 'list --only-managed -f=jsonl 3.14'
+            }
             Mock Invoke-DscPyManager { [pscustomobject]@{ Output = @('network error'); ExitCode = 1 } } -ParameterFilter {
                 ($Arguments -join ' ') -eq 'install -y 3.14'
             }
@@ -1722,6 +1857,32 @@ Describe 'ScheduledTask' -Tag 'DscScheduledTask' {
         }
     }
 
+    It 'does not call Set-DscScheduledTask when the task is already compliant' {
+        InModuleScope Shmuelie.Dsc {
+            $trigger = [pscustomobject]@{ CimClass = [pscustomobject]@{ CimClassName = 'MSFT_TaskLogonTrigger' } }
+            $mockTask = [pscustomobject]@{
+                Actions   = @([pscustomobject]@{ Execute = 'C:\Tools\tool.exe'; Arguments = '--run' })
+                Principal = [pscustomobject]@{ GroupId = 'S-1-5-32-545'; UserId = ''; RunLevel = 'Highest' }
+                Triggers  = @($trigger)
+                Settings  = [pscustomobject]@{ AllowStartIfOnBatteries = $true; ExecutionTimeLimit = 'PT1H' }
+            }
+            Mock Get-DscScheduledTask { $mockTask } -ParameterFilter { $Name -eq 'TestTask' }
+            Mock Set-DscScheduledTask { throw 'Set should be a no-op when the scheduled task is already compliant.' }
+
+            ([ScheduledTask]@{
+                Name                    = 'TestTask'
+                Execute                 = 'C:\Tools\tool.exe'
+                Arguments               = '--run'
+                GroupId                 = 'S-1-5-32-545'
+                RunLevel                = 'Highest'
+                TriggerAtLogOn          = $true
+                AllowStartIfOnBatteries = $true
+                ExecutionTimeLimitHours = 1
+            }).Set()
+            Should -Invoke Set-DscScheduledTask -Times 0 -Exactly
+        }
+    }
+
     It 'supports XmlPath mode and throws when XmlPath is missing on Set()' {
         InModuleScope Shmuelie.Dsc -Parameters @{ Root = $TestDrive } {
             param($Root)
@@ -1754,7 +1915,7 @@ Describe 'ScheduledTask' -Tag 'DscScheduledTask' {
             $resource = [ScheduledTask]@{ Name = 'XmlTask'; XmlPath = $xmlFile }
             $resource.Test() | Should -BeTrue
             $resource.Set()
-            Should -Invoke Set-DscScheduledTask -Times 1 -Exactly
+            Should -Invoke Set-DscScheduledTask -Times 0 -Exactly
 
             $missingXml = [ScheduledTask]@{ Name = 'XmlTask'; XmlPath = (Join-Path $Root 'missing.xml') }
             $missingXml.Test() | Should -BeFalse
@@ -1955,6 +2116,25 @@ Describe 'RegistryJsonString' -Tag 'DscRegistryJsonString' {
             Mock Get-DscRegistryStringValue { '{"pinnedList":[{"desktopAppId":"App1"}],"nested":{"single":["only"]}}' }
             $resource.Test() | Should -BeTrue
             $resource.Get().InSync | Should -BeTrue
+        }
+    }
+
+    It 'does not write registry values when already in sync' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ Root = $script:regFixture } {
+            param($Root)
+            $jsonPath = Join-Path $Root 'already-in-sync.json'
+            [System.IO.File]::WriteAllText($jsonPath, '{"name":"Bing"}')
+            Mock Get-DscRegistryStringValue { '{"name":"Bing"}' }
+            Mock Set-DscRegistryStringValue { throw 'Set should be a no-op when the registry JSON value is already in sync.' }
+
+            $resource = [RegistryJsonString]@{
+                KeyPath   = 'HKCU:\Software\Example'
+                ValueName = 'Config'
+                JsonFile  = $jsonPath
+            }
+            $resource.Test() | Should -BeTrue
+            $resource.Set()
+            Should -Invoke Set-DscRegistryStringValue -Times 0 -Exactly
         }
     }
 
@@ -2485,6 +2665,20 @@ Describe 'EdgeLocalStateFlags' -Tag 'DscEdgeLocalStateFlags' {
             $doc['browser']['enabled_labs_experiments'].Count | Should -Be 2
             $resource.Test() | Should -BeTrue
             $resource.Get().InSync | Should -BeTrue
+        }
+    }
+
+    It 'does not rewrite Local State when flags are already in sync' {
+        [System.IO.File]::WriteAllText($script:edgeFlagsFile, '["flag-a@1","flag-b@2"]')
+        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($script:edgeLocalState))
+        [System.IO.File]::WriteAllText($script:edgeLocalState, '{"browser":{"enabled_labs_experiments":["flag-b@2","flag-a@1"]}}')
+        InModuleScope Shmuelie.Dsc -Parameters @{ LocalState = $script:edgeLocalState; FlagsFile = $script:edgeFlagsFile } {
+            param($LocalState, $FlagsFile)
+            Mock Write-DscUtf8NoBomFile { throw 'Set should be a no-op when Local State flags are already compliant.' }
+            $resource = [EdgeLocalStateFlags]@{ LocalStatePath = $LocalState; FlagsFile = $FlagsFile }
+            $resource.Test() | Should -BeTrue
+            $resource.Set()
+            Should -Invoke Write-DscUtf8NoBomFile -Times 0 -Exactly
         }
     }
 
