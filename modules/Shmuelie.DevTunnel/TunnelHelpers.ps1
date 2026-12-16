@@ -45,7 +45,9 @@ function New-DevTunnel {
     )
     if ($PSCmdlet.ShouldProcess($(if ($TunnelId) { $TunnelId } else { 'new persistent tunnel' }), 'Create tunnel')) {
         if ($AllowAnonymous) { Write-DevTunnelAnonymousWarning }
-        Invoke-DevTunnelCommand -Arguments (New-DevTunnelArguments -Command create -Parameters $PSBoundParameters -Json)
+        $result = Invoke-DevTunnelCommand -Arguments (New-DevTunnelArguments -Command create -Parameters $PSBoundParameters -Json)
+        Reset-DevTunnelPredictionCache
+        $result
     }
 }
 
@@ -96,7 +98,9 @@ function Remove-DevTunnel {
         if ($PSCmdlet.ShouldProcess($target, 'Delete tunnel')) {
             $command = if ($All) { 'delete-all' } else { 'delete' }
             $arguments = @(New-DevTunnelArguments -Command $command -Parameters $PSBoundParameters -Json) + '--force'
-            Invoke-DevTunnelCommand -Arguments $arguments
+            $result = Invoke-DevTunnelCommand -Arguments $arguments
+            Reset-DevTunnelPredictionCache
+            $result
         }
     }
 }
