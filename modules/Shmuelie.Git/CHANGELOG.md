@@ -6,6 +6,20 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- Extend the bundled `WorktreePredictor` PSReadLine command predictor to provide
+  AST-aware, case-insensitive substring suggestions for:
+  - `Set-Repository` (`-Name` and `-Org`), `Update-AllWorktrees`
+    (`-Organization`, `-Name`, `-Exclude`, including comma-separated lists), and
+    `Repair-RepositoryLayout` (`-Organization`, `-Name`), discovering
+    `<root>/<org>/<repo>` directories without invoking Git, qualifying ambiguous
+    `Set-Repository` names as `org/name`, and invalidating caches on
+    `New-Repository`, `Repair-RepositoryLayout`, and `Update-WorktreePrediction -Force`.
+  - `Move-Worktree`, `Lock-Worktree`, `Unlock-Worktree`, and `Get-WorktreePath`
+    (worktree branch names), plus `Set-Branch` and `Remove-Branch` (checkoutable
+    local branch names, failing closed for `-CreateNew`, `-Track`, `-Remote`,
+    and explicit `-Path`).
+
 ## [0.12.2] - 2026-12-11
 
 ### Changed

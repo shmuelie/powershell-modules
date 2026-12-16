@@ -43,6 +43,8 @@ are:
 `Shmuelie.Git` still performs predictor registration during import when the
 bundled `WorktreePredictor.dll` is present in the built module artifact, but it
 no longer eagerly imports PSReadLine before registering the predictor.
+`Shmuelie.Node` follows the same bundled-binary pattern for
+`NodePredictor.dll`, without `PowerShell.OnIdle` subscriptions.
 
 ## Shmuelie.Git
 
@@ -65,7 +67,12 @@ Highlights:
 - `Restore-Items` preserves staged changes unless `-IncludeIndex` is specified.
 - `Set-Config` writes literal local, global or system settings with confirmation.
 - `Update-Worktrees -ChangedOnly` limits output to actionable worktree results.
-- A bundled `WorktreePredictor.dll` suggests branch names for worktree commands.
+- A bundled `WorktreePredictor.dll` suggests worktree branches, checkoutable
+  local branches, and local repository/organization names for `Shmuelie.Git`
+  commands (`Set-Worktree`, `Remove-Worktree`, `Move-Worktree`, `Lock-Worktree`,
+  `Unlock-Worktree`, `Get-WorktreePath`, `Add-Worktree`, `Set-Branch`,
+  `Remove-Branch`, `Set-Repository`, `Update-AllWorktrees`, and
+  `Repair-RepositoryLayout`) using substring matching.
 
 **Worktree navigation change:** `New-Worktree` and `Add-Worktree` now enter the
 created worktree by default, like `New-Repository`, even with an explicit `-Path`.
@@ -140,6 +147,9 @@ Highlights:
 - Node version management via nvm-windows.
 - `Get-NpmPackage` / `Update-NpmPackage` for global packages.
 - `Update-AdoNpmToken` refreshes a token for an explicit Azure DevOps feed URL.
+- Bundled `NodePredictor.dll` adds fuzzy PSReadLine command prediction for
+  `Set-NodeVersion`, `Uninstall-NodeVersion`, `Remove-NodeAlias`, and
+  `Update-NpmPackage` value slots, with safe quoting for scoped package names.
 
 ## Shmuelie.DotNet
 
