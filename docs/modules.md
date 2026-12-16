@@ -140,6 +140,8 @@ Highlights:
 - Session tools: `Get-CopilotSession`, `Resume-CopilotSession`,
   `Merge-CopilotSession`, `Compress-CopilotSession`, `Repair-CopilotSessionEvents`.
 - Plugin, marketplace, and MCP management wrap the public `copilot` CLI.
+- A bundled `CopilotPredictor.dll` suggests session IDs, MCP servers, plugin and
+  marketplace names, and models via fuzzy local PSReadLine predictions.
 
 ## Shmuelie.Node
 
