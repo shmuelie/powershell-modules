@@ -147,14 +147,17 @@ function Build-PredictorProject {
             TMP = $dotnetScratchRoot
             TMPDIR = $dotnetScratchRoot
             NUGET_SCRATCH = $dotnetScratchRoot
-            DOTNET_CLI_HOME = $dotnetScratchRoot
             UseSharedCompilation = 'false'
             MSBUILDDISABLENODEREUSE = '1'
             DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER = '1'
         }
         foreach ($name in $envOverrides.Keys) {
-            $savedEnvironment[$name] = [System.Environment]::GetEnvironmentVariable($name)
-            [System.Environment]::SetEnvironmentVariable($name, $envOverrides[$name])
+            $savedEnvironment[$name] = if (Test-Path -LiteralPath "Env:$name") {
+                (Get-Item -LiteralPath "Env:$name").Value
+            } else {
+                $null
+            }
+            Set-Item -LiteralPath "Env:$name" -Value $envOverrides[$name]
         }
 
         $buildOutput = @(& dotnet build $projectToBuild `
@@ -167,7 +170,11 @@ function Build-PredictorProject {
         Copy-Item -LiteralPath (Join-Path $buildOutputToUse "$assemblyName.dll") -Destination (Join-Path $DestinationDirectory "$assemblyName.dll") -ErrorAction Stop
     } finally {
         foreach ($name in $savedEnvironment.Keys) {
-            [System.Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name])
+            if ($null -eq $savedEnvironment[$name]) {
+                Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
+            } else {
+                Set-Item -LiteralPath "Env:$name" -Value $savedEnvironment[$name]
+            }
         }
         if ($dotnetScratchRoot -and (Test-Path -LiteralPath $dotnetScratchRoot)) {
             Remove-Item -LiteralPath $dotnetScratchRoot -Recurse -Force -ErrorAction Stop
