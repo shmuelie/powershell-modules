@@ -6,6 +6,20 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- Add bundled `NodePredictor.dll` PSReadLine command prediction with
+  case-insensitive substring matching for `Set-NodeVersion`,
+  `Uninstall-NodeVersion`, `Remove-NodeAlias`, and `Update-NpmPackage`
+  argument value slots. Suggestions fail closed for unrelated parameter slots
+  and non-literal expressions, single-quote scoped package names such as
+  `@scope/pkg`, use background cache refresh with a 30-second TTL, and avoid
+  `PowerShell.OnIdle` subscriptions.
+
+### Changed
+- Invalidate Node predictor caches after successful `Install-NodeVersion`,
+  `Uninstall-NodeVersion`, `Set-NodeVersion`, `Set-NodeAlias`,
+  `Remove-NodeAlias`, and `Update-NpmPackage` mutations.
+
 ## [0.1.5] - 2026-09-18
 
 ### Fixed

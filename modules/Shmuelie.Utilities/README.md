@@ -21,7 +21,7 @@ Import-Module Shmuelie.Utilities
 | .NET tools (compatibility wrappers until 1.0) | `Get-DotNetTool`, `Install-DotNetTool`, `Update-DotNetTool`, `Uninstall-DotNetTool` |
 | Python | `Get-PipPackages`, `Update-PipPackage`, `Get-UvPackages`, `Update-UvPackage` |
 | PowerShell resources | `Update-InstalledPSResource` |
-| VS Code | `Start-VsCode`, `Start-VsCodeChat`, `Get-VsCodeExtension`, `Install-VsCodeExtension`, `Uninstall-VsCodeExtension`, `Update-VsCodeExtension` (bulk update, optional `-Profile`) |
+| VS Code | `Start-VsCode`, `Start-VsCodeChat`, `Get-VsCodeExtension`, `Install-VsCodeExtension`, `Uninstall-VsCodeExtension`, `Update-VsCodeExtension` (bulk update by default, or targeted update with `-Id`/`-Name`, optional `-Profile`) |
 
 ## Highlights
 
@@ -55,6 +55,11 @@ results. They do not add their own confirmation or native-invocation layer.
 
 - `Reset-TerminalModes` recovers a terminal left in a bad state (mouse tracking,
   alternate screen, bracketed paste, kitty keyboard flags) by a crashed TUI.
+- A bundled `VsCodePredictor.dll` suggests VS Code profile names and extension IDs
+  for `Start-VsCode`, `Start-VsCodeChat`, `Uninstall-VsCodeExtension`, and
+  `Update-VsCodeExtension` with case-insensitive substring matching. It uses
+  lazy background cache refresh with a 30-second TTL and does not subscribe to
+  `PowerShell.OnIdle`.
 - `Invoke-InLocation` runs a script block only after entering an existing container.
   Files and missing locations are rejected; entry failures stop before the callback,
   even under `-ErrorAction Continue`. Relative, wildcard, and provider-qualified
@@ -91,6 +96,7 @@ Update-InstalledPSResource -Path (Join-Path $HOME 'PowerShellModules')
 Update-InstalledPSResource -Path (($env:PSModulePath -split [IO.Path]::PathSeparator)[0]) -Name 'Shmuelie.*' -Exclude '*.Local'
 Reset-TerminalModes
 Update-VsCodeExtension -Profile 'Backend' -WhatIf
+Update-VsCodeExtension -Id ms-dotnettools.csharp -Profile 'Backend' -Confirm:$false
 ```
 
 ## Requirements
