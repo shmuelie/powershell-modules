@@ -175,7 +175,7 @@ if (Test-Path -LiteralPath (Join-Path $source 'Predictor')) {
         $bin = Join-Path $stage 'bin'
         $predictorBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.predictor-build'
         if (Test-Path -LiteralPath $predictorBuild) {
-            Remove-Item -LiteralPath $predictorBuild -Recurse -Force
+            Invoke-RetryingDelete $predictorBuild
         }
         New-Item -Path $bin -ItemType Directory -Force | Out-Null
         try {
@@ -197,7 +197,7 @@ if (Test-Path -LiteralPath (Join-Path $source 'Predictor')) {
             }
         } finally {
             if (Test-Path -LiteralPath $predictorBuild) {
-                Remove-Item -LiteralPath $predictorBuild -Recurse -Force
+                Invoke-RetryingDelete $predictorBuild
             }
         }
     }
@@ -278,9 +278,10 @@ if ($Module -eq 'Shmuelie.Windows') {
 # interpolated into the command string, eliminating any path-injection risk.
 $stagedManifest = Join-Path $stage "$Module.psd1"
 $envKey = 'PSMOD_VALIDATE_MANIFEST'
-$savedEnv = [System.Environment]::GetEnvironmentVariable($envKey)
+$hadSavedEnv = Test-Path -LiteralPath "Env:$envKey"
+$savedEnv = if ($hadSavedEnv) { (Get-Item -LiteralPath "Env:$envKey").Value } else { $null }
 try {
-    [System.Environment]::SetEnvironmentVariable($envKey, $stagedManifest)
+    Set-Item -LiteralPath "Env:$envKey" -Value $stagedManifest
     $childCommand = [scriptblock]::Create("function Test-BuildModuleManifest {`n${function:Test-BuildModuleManifest}`n}`n" + {
         $ErrorActionPreference = 'Stop'
         Test-BuildModuleManifest -LiteralPath $env:PSMOD_VALIDATE_MANIFEST | Out-Null
@@ -292,7 +293,11 @@ try {
         throw "Staged module validation failed (exit $LASTEXITCODE):`n$($childOut -join [System.Environment]::NewLine)"
     }
 } finally {
-    [System.Environment]::SetEnvironmentVariable($envKey, $savedEnv)
+    if ($hadSavedEnv) {
+        Set-Item -LiteralPath "Env:$envKey" -Value $savedEnv
+    } else {
+        Remove-Item -LiteralPath "Env:$envKey" -ErrorAction SilentlyContinue
+    }
 }
 
 Get-Item -LiteralPath $stage

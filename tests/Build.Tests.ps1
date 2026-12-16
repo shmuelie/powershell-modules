@@ -492,6 +492,29 @@ $ExecutionContext.SessionState.Module.OnRemove = {
             (Get-FileHash -LiteralPath $sentinel.Path).Hash | Should -Be $sentinel.Hash
         }
     }
+    It 'leaves previously unset PSMOD_VALIDATE_MANIFEST absent after building' {
+        $fixture = New-LiteralBuildFixture
+        $output = Join-Path $script:caseRoot 'output'
+        Remove-Item -LiteralPath Env:PSMOD_VALIDATE_MANIFEST -ErrorAction SilentlyContinue
+        try {
+            $null = & $fixture.Build -Module Shmuelie.Dsc -OutputPath $output
+            Test-Path -LiteralPath Env:PSMOD_VALIDATE_MANIFEST | Should -BeFalse
+        } finally {
+            Set-Item -LiteralPath Env:PSMOD_VALIDATE_MANIFEST -Value 'caller-owned-value'
+        }
+    }
+
+    It 'ignores generated .nuget, bin, and obj directories when scanning module markdown links' {
+        $testModulesScript = Join-Path $script:repoRoot 'build' 'Test-Modules.ps1'
+        $content = Get-Content -LiteralPath $testModulesScript -Raw
+        $content | Should -Match 'generatedDirPattern'
+        $pattern = '(?:^|[/\\])(?:\.nuget|bin|obj)(?:[/\\]|$)'
+        (Join-Path 'Shmuelie.Windows' 'Cmdlets' '.nuget' 'packages' 'pkg' 'readme.md') | Should -Match $pattern
+        (Join-Path 'Shmuelie.Git' 'Predictor' 'obj' 'Release' 'readme.md') | Should -Match $pattern
+        (Join-Path 'Shmuelie.Git' 'Predictor' 'bin' 'Release' 'readme.md') | Should -Match $pattern
+        (Join-Path 'Shmuelie.Git' 'README.md') | Should -Not -Match $pattern
+        (Join-Path 'Shmuelie.Dsc' 'CHANGELOG.md') | Should -Not -Match $pattern
+    }
 }
 
 Describe 'Build-Module repeat invocations' {
