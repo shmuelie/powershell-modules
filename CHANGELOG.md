@@ -39,6 +39,12 @@ between releases this file tracks catalog-level changes under `[Unreleased]`.
   build and import correctly on Linux and macOS. (Fixes #155.)
 
 ### Added
+- Extend `build/Publish-Module.ps1` and `.github/workflows/publish-module.yml`
+  to publish released modules to the GitHub Packages NuGet v3 feed
+  (`https://nuget.pkg.github.com/<owner>/index.json`) in addition to the
+  PowerShell Gallery, injecting `<repository type="git" url="..." />` metadata
+  into the packed `.nuspec` so `GITHUB_TOKEN` (`packages: write`) authenticates
+  without extra long-lived secrets. (Fixes #457.)
 - Add the independently versioned `Shmuelie.DevTunnel` module to build,
   validation, portable CI, publication, and documentation catalogs.
 - Existing portable CI selects the two owned DSC symbolic-link filesystem

@@ -125,7 +125,14 @@ A release is the only time a `ModuleVersion` changes:
    README (and the version shown in the root README and documentation site).
 3. Move the module's `[Unreleased]` notes into a dated version section in its
    `CHANGELOG.md`.
-4. Commit, tag the release as `<Module>-v<version>`, and publish.
+4. Commit, tag the release as `<Module>-v<version>`, and publish. Pushing a
+   release tag triggers `.github/workflows/publish-module.yml`, which validates
+   the catalog and publishes the built module to both the PowerShell Gallery
+   (`PSGallery`) and the owner's GitHub Packages NuGet v3 feed
+   (`https://nuget.pkg.github.com/<owner>/index.json`, with `<repository>`
+   metadata injected into the `.nuspec`). Push release tags one at a time (or in
+   batches of three or fewer), as GitHub does not dispatch tag workflows when
+   more than three tags are pushed together.
 
 ## Bash port parity
 

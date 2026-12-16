@@ -22,6 +22,10 @@ on:
           - Shmuelie.PackageManagement
           - Shmuelie.DevTunnel
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   publish:
     runs-on: windows-latest
@@ -65,3 +69,11 @@ jobs:
           PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
           MODULE_NAME: ${{ steps.module.outputs.name }}
         run: ./build/Publish-Module.ps1 -Module $env:MODULE_NAME -ApiKey $env:PSGALLERY_API_KEY
+      - name: Publish to GitHub Packages
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODULE_NAME: ${{ steps.module.outputs.name }}
+          GITHUB_OWNER: ${{ github.repository_owner }}
+          GITHUB_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: ./build/Publish-Module.ps1 -Module $env:MODULE_NAME -GitHubPackagesOwner $env:GITHUB_OWNER -GitHubRepositoryUrl $env:GITHUB_REPO_URL -ApiKey $env:GITHUB_TOKEN -SkipDuplicate
