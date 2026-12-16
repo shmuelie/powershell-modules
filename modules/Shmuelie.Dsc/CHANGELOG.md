@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
 ### Added
 - `SavePSResourceList` companion DSC resource to verify and save multiple
   PowerShell modules in declared order under a shared `Path` and `Repository`,
