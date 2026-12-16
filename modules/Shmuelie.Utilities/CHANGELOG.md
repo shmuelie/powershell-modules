@@ -6,6 +6,22 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- Bundle a compiled `VsCodePredictor.dll` PSReadLine command predictor that
+  performs case-insensitive substring matching for VS Code profiles
+  (`Start-VsCode`, `Start-VsCodeChat`) and extension IDs
+  (`Uninstall-VsCodeExtension`, `Update-VsCodeExtension`), with AST-aware slot
+  detection, safe literal quoting, and 30-second background cache refresh.
+
+### Changed
+- `Update-VsCodeExtension` now supports targeted extension updates via `-Id`
+  (alias `-Name`) while preserving the existing bulk update behavior when no ID
+  is supplied.
+
+### Fixed
+- VS Code extension mutations now invalidate the predictor cache after successful
+  install, uninstall, or update operations.
+
 ## [0.6.2] - 2026-09-29
 
 ### Fixed

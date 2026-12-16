@@ -142,9 +142,19 @@ function Build-PredictorProject {
 
         $dotnetScratchRoot = Join-Path $tempViewRoot 'dotnet-temp'
         $null = [System.IO.Directory]::CreateDirectory($dotnetScratchRoot)
-        foreach ($name in 'TEMP', 'TMP', 'TMPDIR', 'NUGET_SCRATCH', 'DOTNET_CLI_HOME') {
+        $envOverrides = @{
+            TEMP = $dotnetScratchRoot
+            TMP = $dotnetScratchRoot
+            TMPDIR = $dotnetScratchRoot
+            NUGET_SCRATCH = $dotnetScratchRoot
+            DOTNET_CLI_HOME = $dotnetScratchRoot
+            UseSharedCompilation = 'false'
+            MSBUILDDISABLENODEREUSE = '1'
+            DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER = '1'
+        }
+        foreach ($name in $envOverrides.Keys) {
             $savedEnvironment[$name] = [System.Environment]::GetEnvironmentVariable($name)
-            [System.Environment]::SetEnvironmentVariable($name, $dotnetScratchRoot)
+            [System.Environment]::SetEnvironmentVariable($name, $envOverrides[$name])
         }
 
         $buildOutput = @(& dotnet build $projectToBuild `
