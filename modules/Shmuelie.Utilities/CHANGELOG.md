@@ -7,6 +7,11 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `Update-InstalledPSResource` now accepts an optional `-Credential`
+  (`[PSCredential]`) parameter forwarded to `Find-PSResource` and
+  `Save-PSResource` for authenticated `PSResourceRepository` feeds; requires an
+  explicit `-Repository` to prevent cross-repository credential leakage. (Fixes
+  #459.)
 - Bundle a compiled `VsCodePredictor.dll` PSReadLine command predictor that
   performs case-insensitive substring matching for VS Code profiles
   (`Start-VsCode`, `Start-VsCodeChat`) and extension IDs
