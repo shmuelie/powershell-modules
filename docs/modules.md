@@ -253,6 +253,10 @@ Highlights:
   `Test-DscResourceState`, and `Set-DscResourceState` wrap `dsc` with real-time
   `--progress-format json` to native `Write-Progress` streaming and fail-closed
   structured JSON output.
+- A bundled `DscResourcePredictor.dll` registers the `DscResource` PSReadLine
+  command predictor when present and suggests DSC resource `Owner/Resource`
+  types with case-insensitive substring matching at the
+  `-Type`/`-Resource`/`-Name` positional slot for resource wrapper commands.
 
 ## Shmuelie.VisualStudio
 

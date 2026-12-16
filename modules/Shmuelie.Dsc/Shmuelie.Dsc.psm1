@@ -3935,6 +3935,22 @@ Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' -File | ForEach-Object 
     . $_.FullName
 }
 
+$script:dscResourcePredictorModule = $null
+$dscResourcePredictorPath = Join-Path $PSScriptRoot 'bin' 'DscResourcePredictor.dll'
+if (Test-Path -LiteralPath $dscResourcePredictorPath) {
+    $predictorRegistered = (Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'DscResource'
+    if (-not $predictorRegistered) {
+        $script:dscResourcePredictorModule = Import-Module -Name $dscResourcePredictorPath -Force -PassThru -ErrorAction Stop
+    }
+}
+
+$ExecutionContext.SessionState.Module.OnRemove = {
+    if ($script:dscResourcePredictorModule) {
+        Remove-Module -ModuleInfo $script:dscResourcePredictorModule -Force -ErrorAction Ignore
+        $script:dscResourcePredictorModule = $null
+    }
+}
+
 Export-ModuleMember -Function @(
     'Get-DscConfig',
     'Test-DscConfig',

@@ -80,6 +80,111 @@ function Test-BuildModuleManifest {
     }
 }
 
+function Test-RequiresLiteralBuildView {
+    param([Parameter(Mandatory)][string]$Path)
+
+    return ($Path.Contains('`') -or
+        [System.Management.Automation.WildcardPattern]::Escape($Path) -cne $Path)
+}
+
+function Get-WildcardSafeTemporaryRoot {
+    $tempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath())
+    if ([System.Management.Automation.WildcardPattern]::Escape($tempRoot) -cne $tempRoot) {
+        throw "Predictor build requires a temporary directory without wildcard or escape characters: '$tempRoot'."
+    }
+    return $tempRoot
+}
+
+function Get-ProjectAssemblyName {
+    param([Parameter(Mandatory)][string]$ProjectPath)
+
+    [xml]$xml = Get-Content -LiteralPath $ProjectPath -Raw -ErrorAction Stop
+    foreach ($group in @($xml.Project.PropertyGroup)) {
+        foreach ($candidate in @($group.AssemblyName)) {
+            $value = [string]$candidate
+            if (-not [string]::IsNullOrWhiteSpace($value)) {
+                return $value.Trim()
+            }
+        }
+    }
+    return [System.IO.Path]::GetFileNameWithoutExtension($ProjectPath)
+}
+
+function Build-PredictorProject {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ProjectPath,
+        [Parameter(Mandatory)][string]$BuildOutputPath,
+        [Parameter(Mandatory)][string]$DestinationDirectory,
+        [Parameter(Mandatory)][string]$ModuleName
+    )
+
+    $assemblyName = Get-ProjectAssemblyName -ProjectPath $ProjectPath
+    $tempViewRoot = $null
+    $projectToBuild = $null
+    $buildOutputToUse = $null
+    $dotnetScratchRoot = $null
+    $savedEnvironment = @{}
+
+    try {
+        if ((Test-RequiresLiteralBuildView -Path $ProjectPath) -or
+            (Test-RequiresLiteralBuildView -Path $BuildOutputPath)) {
+            $tempRoot = Get-WildcardSafeTemporaryRoot
+            $tempViewRoot = Join-Path $tempRoot "psmod-predictor-$([guid]::NewGuid().ToString('N'))"
+        } else {
+            $tempViewRoot = Join-Path ([System.IO.Path]::GetDirectoryName($BuildOutputPath)) ".predictor-view-$([guid]::NewGuid().ToString('N'))"
+        }
+        $null = [System.IO.Directory]::CreateDirectory($tempViewRoot)
+        $viewPredictor = Join-Path $tempViewRoot 'Predictor'
+        Copy-Item -LiteralPath ([System.IO.Path]::GetDirectoryName($ProjectPath)) -Destination $viewPredictor -Recurse -Force -ErrorAction Stop
+        $projectToBuild = Join-Path $viewPredictor ([System.IO.Path]::GetFileName($ProjectPath))
+        $buildOutputToUse = Join-Path $tempViewRoot 'build-output'
+
+        $dotnetScratchRoot = Join-Path $tempViewRoot 'dotnet-temp'
+        $null = [System.IO.Directory]::CreateDirectory($dotnetScratchRoot)
+        $envOverrides = @{
+            TEMP = $dotnetScratchRoot
+            TMP = $dotnetScratchRoot
+            TMPDIR = $dotnetScratchRoot
+            NUGET_SCRATCH = $dotnetScratchRoot
+            UseSharedCompilation = 'false'
+            MSBUILDDISABLENODEREUSE = '1'
+            DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER = '1'
+        }
+        foreach ($name in $envOverrides.Keys) {
+            $savedEnvironment[$name] = if (Test-Path -LiteralPath "Env:$name") {
+                (Get-Item -LiteralPath "Env:$name").Value
+            } else {
+                $null
+            }
+            Set-Item -LiteralPath "Env:$name" -Value $envOverrides[$name]
+        }
+
+        $buildOutput = @(& dotnet build $projectToBuild `
+            --configuration Release `
+            --output $buildOutputToUse `
+            --nologo 2>&1)
+        if ($LASTEXITCODE -ne 0) {
+            throw "$assemblyName build failed for $ModuleName.`n$($buildOutput -join [Environment]::NewLine)"
+        }
+        Copy-Item -LiteralPath (Join-Path $buildOutputToUse "$assemblyName.dll") -Destination (Join-Path $DestinationDirectory "$assemblyName.dll") -ErrorAction Stop
+    } finally {
+        foreach ($name in $savedEnvironment.Keys) {
+            if ($null -eq $savedEnvironment[$name]) {
+                Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
+            } else {
+                Set-Item -LiteralPath "Env:$name" -Value $savedEnvironment[$name]
+            }
+        }
+        if ($dotnetScratchRoot -and (Test-Path -LiteralPath $dotnetScratchRoot)) {
+            Remove-Item -LiteralPath $dotnetScratchRoot -Recurse -Force -ErrorAction Stop
+        }
+        if ($tempViewRoot -and (Test-Path -LiteralPath $tempViewRoot)) {
+            Remove-Item -LiteralPath $tempViewRoot -Recurse -Force -ErrorAction Stop
+        }
+    }
+}
+
 function Get-OwnedBuildDirectory {
     param(
         [Parameter(Mandatory)][string]$Root,
@@ -104,27 +209,6 @@ function Get-OwnedBuildDirectory {
         $current = [System.IO.Path]::GetDirectoryName($current)
     }
     return $path
-}
-
-function Get-BuildProjectAssemblyName {
-    param(
-        [Parameter(Mandatory)][string]$ProjectPath
-    )
-
-    [xml]$project = Get-Content -LiteralPath $ProjectPath -Raw
-    $assemblyName = @(
-        foreach ($propertyGroup in @($project.Project.PropertyGroup)) {
-            if ($propertyGroup.AssemblyName) {
-                $propertyGroup.AssemblyName
-            }
-        }
-    ) | Select-Object -First 1
-
-    if ([string]::IsNullOrWhiteSpace($assemblyName)) {
-        return [System.IO.Path]::GetFileNameWithoutExtension($ProjectPath)
-    }
-
-    return $assemblyName.Trim()
 }
 
 $ErrorActionPreference = 'Stop'
@@ -173,31 +257,24 @@ if (Test-Path -LiteralPath (Join-Path $source 'Predictor')) {
     $predictorProjects = @(Get-ChildItem -LiteralPath (Join-Path $source 'Predictor') -Filter '*.csproj' -File | Sort-Object Name)
     if ($predictorProjects.Count -gt 0) {
         $bin = Join-Path $stage 'bin'
-        $predictorBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.predictor-build'
-        if (Test-Path -LiteralPath $predictorBuild) {
-            Remove-Item -LiteralPath $predictorBuild -Recurse -Force
-        }
         New-Item -Path $bin -ItemType Directory -Force | Out-Null
-        try {
-            foreach ($project in $predictorProjects) {
-                dotnet build $project.FullName `
-                    --configuration Release `
-                    --output $predictorBuild `
-                    --nologo
-                if ($LASTEXITCODE -ne 0) {
-                    throw "$([System.IO.Path]::GetFileNameWithoutExtension($project.Name)) build failed."
-                }
-
-                $assemblyName = Get-BuildProjectAssemblyName -ProjectPath $project.FullName
-                $predictorBinary = Join-Path $predictorBuild "$assemblyName.dll"
-                if (-not (Test-Path -LiteralPath $predictorBinary)) {
-                    throw "Expected predictor binary '$predictorBinary' was not produced."
-                }
-                Copy-Item -LiteralPath $predictorBinary -Destination (Join-Path $bin "$assemblyName.dll")
+        foreach ($index in 0..($predictorProjects.Count - 1)) {
+            $project = $predictorProjects[$index]
+            $predictorBuildRelative = if ($predictorProjects.Count -eq 1) {
+                '.predictor-build'
+            } else {
+                ".predictor-build-$([System.IO.Path]::GetFileNameWithoutExtension($project.Name))"
             }
-        } finally {
+            $predictorBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath $predictorBuildRelative
             if (Test-Path -LiteralPath $predictorBuild) {
-                Remove-Item -LiteralPath $predictorBuild -Recurse -Force
+                Remove-Item -LiteralPath $predictorBuild -Recurse -Force -ErrorAction Stop
+            }
+            try {
+                Build-PredictorProject -ProjectPath $project.FullName -BuildOutputPath $predictorBuild -DestinationDirectory $bin -ModuleName $Module
+            } finally {
+                if (Test-Path -LiteralPath $predictorBuild) {
+                    Remove-Item -LiteralPath $predictorBuild -Recurse -Force -ErrorAction Stop
+                }
             }
         }
     }
