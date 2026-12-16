@@ -1,5 +1,10 @@
-foreach ($script in Get-ChildItem $PSScriptRoot -Filter '*.ps1' -File | Sort-Object Name) {
-    . $script.FullName
+foreach ($folder in @('Private', 'Public')) {
+    $folderPath = Join-Path $PSScriptRoot $folder
+    if (Test-Path -LiteralPath $folderPath -PathType Container) {
+        foreach ($script in Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -File | Sort-Object Name) {
+            . $script.FullName
+        }
+    }
 }
 
 foreach ($parameter in 'Name', 'Org') {
@@ -19,43 +24,10 @@ Register-ArgumentCompleter -CommandName Add-Worktree -ParameterName BranchName -
     Get-WorktreeBranchCompletion -WordToComplete $wordToComplete -CommandAst $commandAst -BoundParameters $fakeBoundParameters -AvailableBranch
 }
 
-function Reset-WorktreePredictionCache {
-    $predictorType = 'WorktreePredictor.WorktreeCommandPredictor' -as [type]
-    if ($null -ne $predictorType -and $null -ne $predictorType.GetMethod('InvalidateCache', [Type]::EmptyTypes)) {
-        $predictorType::InvalidateCache()
-    }
-}
-
-function Update-WorktreePrediction {
-    <#
-    .SYNOPSIS
-        Refresh the bundled PSReadLine worktree and repository predictor for the current directory.
-    .PARAMETER Force
-        Invalidate the cached branch and repository predictions so they are refreshed immediately.
-    .EXAMPLE
-        Update-WorktreePrediction
-    #>
-    [CmdletBinding()]
-    param(
-        [switch]$Force
-    )
-
-    $predictorType = 'WorktreePredictor.WorktreeCommandPredictor' -as [type]
-    if ($null -ne $predictorType) {
-        if ($Force) {
-            Reset-WorktreePredictionCache
-        }
-        $location = Get-Location
-        if ($location.Provider.Name -eq 'FileSystem') {
-            $predictorType::UpdateWorkingDirectory($location.ProviderPath)
-        }
-    }
-}
-
 $script:predictorModule = $null
 $script:locationChangedHandler = $null
 $predictorPath = Join-Path $PSScriptRoot 'bin' 'WorktreePredictor.dll'
-if (Test-Path $predictorPath) {
+if (Test-Path -LiteralPath $predictorPath) {
     $predictorRegistered = (Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'Worktree'
     if (-not $predictorRegistered) {
         $script:predictorModule = Import-Module $predictorPath -Force -PassThru -ErrorAction Stop

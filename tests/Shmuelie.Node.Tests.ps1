@@ -92,6 +92,12 @@ Describe 'Node predictor literal arguments' -Tag 'PredictorLiteralArguments' {
         $staged = Join-Path $Root 'Shmuelie.Node'
         $null = New-Item -ItemType Directory -Path $staged -ErrorAction Stop
         Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $staged -ErrorAction Stop
+        foreach ($folder in @('Private', 'Public')) {
+            $folderPath = Join-Path $Source $folder
+            if (Test-Path -LiteralPath $folderPath -PathType Container) {
+                Copy-Item -LiteralPath $folderPath -Destination (Join-Path $staged $folder) -Recurse -ErrorAction Stop
+            }
+        }
         Copy-Item -LiteralPath (Join-Path $Source 'Predictor') -Destination (Join-Path $staged 'Predictor') -Recurse -ErrorAction Stop
         $bin = Join-Path $staged 'bin'
         $dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source

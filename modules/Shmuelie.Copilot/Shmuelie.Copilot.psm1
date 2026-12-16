@@ -1,11 +1,9 @@
-foreach ($script in Get-ChildItem $PSScriptRoot -Filter '*.ps1' -File | Sort-Object Name) {
-    . $script.FullName
-}
-
-function Invoke-CopilotPredictorCacheInvalidation {
-    $predictorType = 'CopilotPredictor.CopilotCommandPredictor' -as [type]
-    if ($null -ne $predictorType -and $null -ne $predictorType.GetMethod('InvalidateCache', [Type]::EmptyTypes)) {
-        $predictorType::InvalidateCache()
+foreach ($folder in @('Private', 'Public')) {
+    $folderPath = Join-Path $PSScriptRoot $folder
+    if (Test-Path -LiteralPath $folderPath -PathType Container) {
+        foreach ($script in Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -File | Sort-Object Name) {
+            . $script.FullName
+        }
     }
 }
 
@@ -23,7 +21,7 @@ Register-ArgumentCompleter -CommandName Get-CopilotSession, Select-CopilotSessio
 
 $script:copilotPredictorModule = $null
 $copilotPredictorPath = Join-Path $PSScriptRoot 'bin' 'CopilotPredictor.dll'
-if (Test-Path $copilotPredictorPath) {
+if (Test-Path -LiteralPath $copilotPredictorPath) {
     $predictorRegistered = (Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'Copilot'
     if (-not $predictorRegistered) {
         $script:copilotPredictorModule = Import-Module $copilotPredictorPath -Force -PassThru -ErrorAction Stop

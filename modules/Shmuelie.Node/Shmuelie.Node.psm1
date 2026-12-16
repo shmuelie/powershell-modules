@@ -1,10 +1,3 @@
-function Reset-NodePredictorCache {
-    $predictorType = 'NodePredictor.NodeCommandPredictor' -as [type]
-    if ($null -ne $predictorType -and $null -ne $predictorType.GetMethod('InvalidateCache', [Type]::EmptyTypes)) {
-        $predictorType::InvalidateCache()
-    }
-}
-
 $script:predictorModule = $null
 $script:nodePredictorId = [Guid]'5e5e6f9c-d7f8-4de5-8fcb-09022ca95f69'
 $predictorPath = Join-Path $PSScriptRoot 'bin' 'NodePredictor.dll'
@@ -17,8 +10,13 @@ if (Test-Path -LiteralPath $predictorPath) {
     }
 }
 
-foreach ($script in Get-ChildItem $PSScriptRoot -Filter '*.ps1' -File | Sort-Object Name) {
-    . $script.FullName
+foreach ($folder in @('Private', 'Public')) {
+    $folderPath = Join-Path $PSScriptRoot $folder
+    if (Test-Path -LiteralPath $folderPath -PathType Container) {
+        foreach ($script in Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -File | Sort-Object Name) {
+            . $script.FullName
+        }
+    }
 }
 
 $ExecutionContext.SessionState.Module.OnRemove = {

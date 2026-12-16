@@ -811,7 +811,7 @@ Describe 'DevTunnel parameter boundaries' {
             BeforeAll {
                 # Restore private definitions in this captured module session state,
                 # not a replacement module object created by Import-Module -Force.
-                $sourcePath = Join-Path (Get-Module Shmuelie.DevTunnel).ModuleBase 'PrivateHelpers.ps1'
+                $sourcePath = Join-Path (Get-Module Shmuelie.DevTunnel).ModuleBase 'Private' 'PrivateHelpers.ps1'
                 $script:privateAst = [Management.Automation.Language.Parser]::ParseFile($sourcePath, [ref]$null, [ref]$null)
                 foreach ($definition in $script:privateAst.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
                     Set-Item -Path "Function:script:$($definition.Name)" -Value $definition.Body.GetScriptBlock()
@@ -1308,7 +1308,7 @@ Describe 'DevTunnel CLI resolution version and JSON boundary' {
     }
     InModuleScope Shmuelie.DevTunnel {
         BeforeAll {
-            $sourcePath = Join-Path (Get-Module Shmuelie.DevTunnel).ModuleBase 'PrivateHelpers.ps1'
+            $sourcePath = Join-Path (Get-Module Shmuelie.DevTunnel).ModuleBase 'Private' 'PrivateHelpers.ps1'
             $ast = [Management.Automation.Language.Parser]::ParseFile($sourcePath, [ref]$null, [ref]$null)
             foreach ($definition in $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
                 Set-Item -Path "Function:script:$($definition.Name)" -Value $definition.Body.GetScriptBlock()

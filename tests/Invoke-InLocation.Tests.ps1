@@ -1,8 +1,8 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.2.0' }
 
 Describe 'Invoke-InLocation <Implementation>' -ForEach @(
-    @{ Implementation = 'Utilities'; Module = 'Shmuelie.Utilities'; HelperFile = 'Utilities.ps1' }
-    @{ Implementation = 'DotNet private helper'; Module = 'Shmuelie.DotNet'; HelperFile = 'PrivateHelpers.ps1' }
+    @{ Implementation = 'Utilities'; Module = 'Shmuelie.Utilities'; HelperFile = (Join-Path 'Public' 'Invoke-InLocation.ps1') }
+    @{ Implementation = 'DotNet private helper'; Module = 'Shmuelie.DotNet'; HelperFile = (Join-Path 'Private' 'PrivateHelpers.ps1') }
 ) {
     BeforeAll {
         $repoRoot = Split-Path $PSScriptRoot -Parent

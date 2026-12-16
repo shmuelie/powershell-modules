@@ -1188,7 +1188,12 @@ try {
     Assert-LifecycleState ((Get-Location).ProviderPath -ceq $Root) 'Scenario location guard failed.'
     $staged = (New-Item -ItemType Directory -Path (Join-Path $Root 'Shmuelie.Git') -ErrorAction Stop).FullName
     Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $staged -ErrorAction Stop
-    Copy-Item -LiteralPath (Join-Path $Source 'Classes') -Destination $staged -Recurse -ErrorAction Stop
+    foreach ($folder in @('Classes', 'Private', 'Public')) {
+        $folderPath = Join-Path $Source $folder
+        if (Test-Path -LiteralPath $folderPath -PathType Container) {
+            Copy-Item -LiteralPath $folderPath -Destination (Join-Path $staged $folder) -Recurse -ErrorAction Stop
+        }
+    }
     $manifest = Join-Path $staged 'Shmuelie.Git.psd1'
 
     # This double exercises the real loader without starting Git on idle.
@@ -1432,7 +1437,12 @@ try {
 
     $staged = (New-Item -ItemType Directory -Path (Join-Path $Root 'Shmuelie.Git') -ErrorAction Stop).FullName
     Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $staged -ErrorAction Stop
-    Copy-Item -LiteralPath (Join-Path $Source 'Classes') -Destination $staged -Recurse -ErrorAction Stop
+    foreach ($folder in @('Classes', 'Private', 'Public')) {
+        $folderPath = Join-Path $Source $folder
+        if (Test-Path -LiteralPath $folderPath -PathType Container) {
+            Copy-Item -LiteralPath $folderPath -Destination (Join-Path $staged $folder) -Recurse -ErrorAction Stop
+        }
+    }
     $bin = (New-Item -ItemType Directory -Path (Join-Path $staged 'bin') -ErrorAction Stop).FullName
     $dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
     $buildOut = & $dotnet build (Join-Path $Source 'Predictor' 'WorktreePredictor.csproj') -c Release -o $bin --nologo -v q --disable-build-servers -p:UseSharedCompilation=false 2>&1

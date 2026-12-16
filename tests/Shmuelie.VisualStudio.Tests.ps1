@@ -1370,7 +1370,11 @@ Describe 'Developer bootstrap with controlled synthetic profiles' -Skip:(-not $I
     ) {
         $root = New-Item -ItemType Directory -Path (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
         $staged = New-Item -ItemType Directory -Path (Join-Path $root.FullName 'Staged module')
-        Copy-Item -Path (Join-Path (Split-Path $script:ModuleManifest) '*.ps*1') -Destination $staged.FullName
+        $moduleSource = Split-Path $script:ModuleManifest
+        Copy-Item -Path (Join-Path $moduleSource '*.ps*1') -Destination $staged.FullName
+        foreach ($folder in @('Private', 'Public')) {
+            Copy-Item -LiteralPath (Join-Path $moduleSource $folder) -Destination (Join-Path $staged.FullName $folder) -Recurse
+        }
         $selected = New-VsTestInstallation $root.FullName 'Selected exact instance'
         $other = New-VsTestInstallation $root.FullName 'Other same-year instance'
         foreach ($installation in @($selected, $other)) {

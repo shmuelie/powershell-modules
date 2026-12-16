@@ -1,11 +1,9 @@
-foreach ($script in Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.ps1' -File) {
-    . $script.FullName
-}
-
-function Reset-DevTunnelPredictionCache {
-    $predictorType = 'DevTunnelPredictor.DevTunnelCommandPredictor' -as [type]
-    if ($null -ne $predictorType -and $null -ne $predictorType.GetMethod('InvalidateCache', [Type]::EmptyTypes)) {
-        $predictorType::InvalidateCache()
+foreach ($folder in @('Private', 'Public')) {
+    $folderPath = Join-Path $PSScriptRoot $folder
+    if (Test-Path -LiteralPath $folderPath -PathType Container) {
+        foreach ($script in Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -File | Sort-Object Name) {
+            . $script.FullName
+        }
     }
 }
 
@@ -21,7 +19,6 @@ if (Test-Path -LiteralPath $predictorPath) {
 $ExecutionContext.SessionState.Module.OnRemove = {
     if ($script:predictorModule) {
         Remove-Module -ModuleInfo $script:predictorModule -Force -ErrorAction Ignore
-        $script:predictorModule = $null
     }
 }
 

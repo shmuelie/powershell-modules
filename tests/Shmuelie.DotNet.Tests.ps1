@@ -121,7 +121,20 @@ Describe 'Shmuelie.DotNet module contract' {
 
     It 'builds a self-contained publishable module with private helpers' {
         $artifact = & (Join-Path $script:repoRoot 'build' 'Build-Module.ps1') -Module Shmuelie.DotNet -OutputPath $TestDrive
-        foreach ($name in @('Shmuelie.DotNet.psd1', 'Shmuelie.DotNet.psm1', 'DotNetHelpers.ps1', 'SdkHelpers.ps1', 'PrivateHelpers.ps1', 'README.md', 'CHANGELOG.md')) {
+        foreach ($name in @(
+                'Shmuelie.DotNet.psd1',
+                'Shmuelie.DotNet.psm1',
+                (Join-Path 'Public' 'Get-DotNetTool.ps1'),
+                (Join-Path 'Public' 'Install-DotNetSdk.ps1'),
+                (Join-Path 'Public' 'Install-DotNetTool.ps1'),
+                (Join-Path 'Public' 'Uninstall-DotNetTool.ps1'),
+                (Join-Path 'Public' 'Update-DotNetTool.ps1'),
+                (Join-Path 'Private' 'PrivateHelpers.ps1'),
+                (Join-Path 'Private' 'SdkHelpers.ps1'),
+                (Join-Path 'Private' 'PredictorHelpers.ps1'),
+                'README.md',
+                'CHANGELOG.md'
+            )) {
             Join-Path $artifact.FullName $name | Should -Exist
         }
         Join-Path $artifact.FullName 'bin' 'DotNetToolPredictor.dll' | Should -Exist
@@ -1065,6 +1078,12 @@ Describe 'Shmuelie.DotNet tool commands' {
         $staged = Join-Path $Root 'Shmuelie.DotNet'
         $null = New-Item -ItemType Directory -Path $staged -ErrorAction Stop
         Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $staged -ErrorAction Stop
+        foreach ($folder in @('Private', 'Public')) {
+            $folderPath = Join-Path $Source $folder
+            if (Test-Path -LiteralPath $folderPath -PathType Container) {
+                Copy-Item -LiteralPath $folderPath -Destination (Join-Path $staged $folder) -Recurse -ErrorAction Stop
+            }
+        }
 
         $bin = Join-Path $staged 'bin'
         $null = New-Item -ItemType Directory -Path $bin -ErrorAction Stop
