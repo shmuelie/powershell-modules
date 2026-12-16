@@ -78,6 +78,18 @@ $ExecutionContext.SessionState.Module.OnRemove = {
         $script:caseRoots.Add($script:caseRoot)
         $script:validationTemp = Join-Path $script:caseRoot 'temp'
         $null = [System.IO.Directory]::CreateDirectory($script:validationTemp)
+        $script:hadDotnetFunction = Test-Path -LiteralPath Function:\dotnet
+        $script:dotnetFunction = if ($script:hadDotnetFunction) {
+            (Get-Item -LiteralPath Function:\dotnet).ScriptBlock
+        } else {
+            $null
+        }
+        $script:hadGlobalDotnetFunction = Test-Path -LiteralPath Function:\global:dotnet
+        $script:globalDotnetFunction = if ($script:hadGlobalDotnetFunction) {
+            (Get-Item -LiteralPath Function:\global:dotnet).ScriptBlock
+        } else {
+            $null
+        }
         $script:savedEnvironment = @{}
         foreach ($name in 'TEMP', 'TMP', 'TMPDIR', 'PSMOD_VALIDATE_MANIFEST') {
             $script:savedEnvironment[$name] = [System.Environment]::GetEnvironmentVariable($name)
@@ -91,6 +103,16 @@ $ExecutionContext.SessionState.Module.OnRemove = {
             [System.Environment]::GetEnvironmentVariable('PSMOD_VALIDATE_MANIFEST') | Should -Be 'caller-owned-value'
             @(Get-ChildItem -LiteralPath $script:validationTemp -Force) | Should -BeNullOrEmpty
         } finally {
+            if ($script:hadDotnetFunction) {
+                Set-Item -LiteralPath Function:\dotnet -Value $script:dotnetFunction
+            } else {
+                Remove-Item -LiteralPath Function:\dotnet -ErrorAction SilentlyContinue
+            }
+            if ($script:hadGlobalDotnetFunction) {
+                Set-Item -LiteralPath Function:\global:dotnet -Value $script:globalDotnetFunction
+            } else {
+                Remove-Item -LiteralPath Function:\global:dotnet -ErrorAction SilentlyContinue
+            }
             foreach ($name in $script:savedEnvironment.Keys) {
                 [System.Environment]::SetEnvironmentVariable($name, $script:savedEnvironment[$name])
             }
@@ -135,6 +157,7 @@ $ExecutionContext.SessionState.Module.OnRemove = {
             foreach ($file in 'imported.txt', 'removed.txt') {
                 (Get-Content -LiteralPath (Join-Path $stage $file) -Raw).Trim() | Should -BeExactly $stage
             }
+            Test-Path -LiteralPath (Join-Path $stage 'bin' 'DscResourcePredictor.dll') | Should -BeTrue
             foreach ($relative in 'helper-[ab].ps1', 'fixture-[ab].format.ps1xml', (Join-Path 'Classes' 'nested-[ab]' 'class-[ab].ps1')) {
                 (Get-FileHash -LiteralPath (Join-Path $stage $relative)).Hash |
                     Should -Be (Get-FileHash -LiteralPath (Join-Path $fixture.Source $relative)).Hash
@@ -288,6 +311,8 @@ if ((Get-Module -Name Issue257FixtureDependency).Version -ne [version]'1.2.3') {
         $fixture = New-LiteralBuildFixture -Module Shmuelie.Git
         $binaryOutput = Join-Path $script:caseRoot 'output-[ab]'
         $binaryProject = Join-Path $fixture.Source 'Predictor' 'WorktreePredictor.csproj'
+        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($binaryProject))
+        Copy-Item -LiteralPath (Join-Path $script:repoRoot 'modules' 'Shmuelie.Git' 'Predictor' 'WorktreePredictor.csproj') -Destination $binaryProject
         $binarySeed = Join-Path $script:caseRoot 'Fixture.dll'
         Add-Type -OutputAssembly $binarySeed -TypeDefinition @'
 using System.Management.Automation;
@@ -295,26 +320,34 @@ using System.Management.Automation;
 public sealed class Issue257FixtureCommand : PSCmdlet { }
 '@
         Add-Content -LiteralPath $fixture.Loader -Value @'
-$script:binaryFixture = Import-Module -Name (Join-Path $PSScriptRoot 'bin' 'WorktreePredictor.dll') -Force -PassThru -ErrorAction Stop
+$binaryFixturePath = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'bin' 'WorktreePredictor.dll') -ErrorAction Stop).FullName
+$script:binaryFixture = Import-Module -Name $binaryFixturePath -Force -PassThru -ErrorAction Stop
 Set-Content -LiteralPath (Join-Path $PSScriptRoot 'binary-path.txt') -Value $script:binaryFixture.Path
 $ExecutionContext.SessionState.Module.OnRemove = {
     Remove-Module -ModuleInfo $script:binaryFixture -Force -ErrorAction Stop
 }
 '@
         $binaryCalls = [System.Collections.Generic.List[string]]::new()
-        function dotnet {
-            if ($args[0] -ne 'build' -or $args[1] -ne $binaryProject -or
+        $existingDotnetFunction = if (Test-Path -LiteralPath Function:\global:dotnet) {
+            (Get-Item -LiteralPath Function:\global:dotnet).ScriptBlock
+        } else {
+            $null
+        }
+        $dotnetMock = {
+            if ($args[0] -ne 'build' -or
+                [System.IO.Path]::GetFileName($args[1]) -ne 'WorktreePredictor.csproj' -or
                 $args[2] -ne '--configuration' -or $args[3] -ne 'Release' -or
-                $args[4] -ne '--output' -or $args[5] -ne (Join-Path $binaryOutput '.predictor-build') -or
+                $args[4] -ne '--output' -or
+                [string]::IsNullOrWhiteSpace($args[5]) -or
                 $args[6] -ne '--nologo' -or $args.Count -ne 7) {
                 throw "Unexpected fixture build arguments: $args"
             }
             $null = [System.IO.Directory]::CreateDirectory($args[5])
             Copy-Item -LiteralPath $binarySeed -Destination (Join-Path $args[5] 'WorktreePredictor.dll')
-            $binaryCalls.Add($args[1])
+            $binaryCalls.Add($args[5])
             $global:LASTEXITCODE = 0
-        }
-        $function:dotnet = ${function:dotnet}.GetNewClosure()
+        }.GetNewClosure()
+        Set-Item -LiteralPath Function:\global:dotnet -Value $dotnetMock
         $sentinels = @(
             New-BuildSentinel (Join-Path $script:caseRoot 'output-a' '.predictor-build')
             New-BuildSentinel (Join-Path $script:caseRoot 'output-b' '.predictor-build')
@@ -322,16 +355,24 @@ $ExecutionContext.SessionState.Module.OnRemove = {
             New-BuildSentinel (Join-Path $script:caseRoot 'output-b' 'Shmuelie.Git' '0.1.0')
         )
         $null = New-BuildSentinel (Join-Path $binaryOutput '.predictor-build')
-        foreach ($iteration in 1, 2) {
-            $artifact = & $fixture.Build -Module Shmuelie.Git -OutputPath $binaryOutput
-            (Get-Content -LiteralPath (Join-Path $artifact.FullName 'binary-path.txt') -Raw).Trim() |
-                Should -BeExactly (Join-Path $artifact.FullName 'bin' 'WorktreePredictor.dll')
-            Test-Path -LiteralPath (Join-Path $binaryOutput '.predictor-build') | Should -BeFalse
-            foreach ($sentinel in $sentinels) {
-                (Get-FileHash -LiteralPath $sentinel.Path).Hash | Should -Be $sentinel.Hash
+        try {
+            foreach ($iteration in 1, 2) {
+                $artifact = & $fixture.Build -Module Shmuelie.Git -OutputPath $binaryOutput
+                (Get-Content -LiteralPath (Join-Path $artifact.FullName 'binary-path.txt') -Raw).Trim() |
+                    Should -BeExactly (Join-Path $artifact.FullName 'bin' 'WorktreePredictor.dll')
+                Test-Path -LiteralPath (Join-Path $binaryOutput '.predictor-build') | Should -BeFalse
+                foreach ($sentinel in $sentinels) {
+                    (Get-FileHash -LiteralPath $sentinel.Path).Hash | Should -Be $sentinel.Hash
+                }
+            }
+            $binaryCalls.Count | Should -Be 2
+        } finally {
+            if ($null -ne $existingDotnetFunction) {
+                Set-Item -LiteralPath Function:\global:dotnet -Value $existingDotnetFunction
+            } else {
+                Remove-Item -LiteralPath Function:\global:dotnet -ErrorAction SilentlyContinue
             }
         }
-        $binaryCalls.Count | Should -Be 2
     }
 
     It 'stages only supported Windows outputs with stale experimental assets = <Stale>' -ForEach @(
