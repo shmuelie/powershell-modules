@@ -3141,19 +3141,19 @@ Describe 'DSC v3 CLI wrapper cmdlets' -Tag 'DscCliWrappers' {
                 }
             }
 
-            $listResult = Find-DscResource -Name 'Shmuelie.Dsc/*' -Adapter 'Microsoft.DSC/PowerShell'
+            $listResult = Find-DscResource -Type 'Shmuelie.Dsc/*' -Adapter 'Microsoft.DSC/PowerShell'
             $listResult.Results.Count | Should -Be 2
             $listResult.Results[0].type | Should -Be 'Shmuelie.Dsc/Directory'
             $script:resourceCalls[0] | Should -Be '--progress-format json resource list --adapter Microsoft.DSC/PowerShell --output-format json Shmuelie.Dsc/*'
 
-            $getResult = Get-DscResourceState -Resource 'Shmuelie.Dsc/Directory' -Properties @{ Path = 'C:\repos' }
+            $getResult = Get-DscResourceState -Type 'Shmuelie.Dsc/Directory' -Properties @{ Path = 'C:\repos' }
             $getResult.RawResult.actualState.Exists | Should -BeTrue
             $script:resourceCalls[1] | Should -Be '--progress-format json resource get --resource Shmuelie.Dsc/Directory --input {"Path":"C:\\repos"} --output-format json'
 
-            $testResult = Test-DscResourceState -Resource 'Shmuelie.Dsc/Directory' -Properties @{ Path = 'C:\repos' }
+            $testResult = Test-DscResourceState -Type 'Shmuelie.Dsc/Directory' -Properties @{ Path = 'C:\repos' }
             $testResult.ExitCode | Should -Be 0
 
-            $setPreview = Set-DscResourceState -Resource 'Shmuelie.Dsc/Directory' -Properties @{ Path = 'C:\repos' } -WhatIf
+            $setPreview = Set-DscResourceState -Type 'Shmuelie.Dsc/Directory' -Properties @{ Path = 'C:\repos' } -WhatIf
             $setPreview.WhatIf | Should -BeTrue
             $script:resourceCalls[3] | Should -Be '--progress-format json resource set --resource Shmuelie.Dsc/Directory --input {"Path":"C:\\repos"} --output-format json --what-if'
         }
@@ -3248,6 +3248,197 @@ exit 0
             $seenStderr[0] | Should -BeLike '*"completedItems":0*'
             $seenStderr[1] | Should -BeLike '*"completedItems":1*'
         }
+    }
+}
+
+Describe 'DscResource predictor literal arguments' -Tag 'PredictorLiteralArguments' {
+    BeforeAll {
+        $script:dscPredictionRoot = (New-Item -ItemType Directory -Path (
+            Join-Path $TestDrive "dsc-predictor-literals-$([guid]::NewGuid().ToString('N'))"
+        ) -ErrorAction Stop).FullName
+        $script:dscPredictionSource = Join-Path $repoRoot 'modules' 'Shmuelie.Dsc' 'Predictor'
+        Copy-Item -LiteralPath @(
+            Join-Path $script:dscPredictionSource 'DscResourcePredictor.cs'
+            Join-Path $script:dscPredictionSource 'DscResourcePredictor.csproj'
+        ) -Destination $script:dscPredictionRoot -ErrorAction Stop
+        $script:dscPredictionBin = Join-Path $script:dscPredictionRoot 'bin'
+        $script:dscPredictionDotNet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        $script:dscPredictionPwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        $buildOutput = & $script:dscPredictionDotNet build (Join-Path $script:dscPredictionRoot 'DscResourcePredictor.csproj') `
+            -c Release -o $script:dscPredictionBin --nologo -v q --disable-build-servers -p:UseSharedCompilation=false 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "DscResource predictor source build failed (exit $LASTEXITCODE): $($buildOutput -join [Environment]::NewLine)"
+        }
+    }
+
+    AfterAll {
+        if ($script:dscPredictionRoot -and (Test-Path -LiteralPath $script:dscPredictionRoot)) {
+            if ((Split-Path $script:dscPredictionRoot -Parent) -cne $TestDrive) {
+                throw 'Refusing cleanup outside the owned dsc prediction TestDrive.'
+            }
+            Remove-Item -LiteralPath $script:dscPredictionRoot -Recurse -Force -ErrorAction Stop
+        }
+    }
+
+    It 'supports fuzzy matching, safe literal quoting, slot parsing, and fail-closed parser behavior' {
+        $output = & $script:dscPredictionPwsh -NoProfile -NonInteractive -File (
+            Join-Path $PSScriptRoot 'fixtures' 'Test-DscResourcePrediction.ps1'
+        ) -AssemblyPath (Join-Path $script:dscPredictionBin 'DscResourcePredictor.dll') 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated DscResource prediction test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.Failed | Should -Be 0
+        $result.PositiveCases | Should -Be 11
+        $result.NegativeCases | Should -Be 10
+        $result.ParserCases | Should -Be 5
+        $result.Passed | Should -Be 27
+    }
+}
+
+Describe 'DscResource predictor lifecycle ownership' -Tag 'PredictorLifecycle' {
+    BeforeAll {
+        $script:dscLifecycleRoot = (New-Item -ItemType Directory -Path (
+            Join-Path $TestDrive "dsc-predictor-lifecycle-$([guid]::NewGuid().ToString('N'))"
+        ) -ErrorAction Stop).FullName
+        $script:dscLifecyclePwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        $script:dscLifecycleSource = Join-Path $repoRoot 'modules' 'Shmuelie.Dsc'
+        if (-not $script:dscPredictionBin -or -not (Test-Path -LiteralPath (Join-Path $script:dscPredictionBin 'DscResourcePredictor.dll'))) {
+            $script:dscPredictionRoot = (New-Item -ItemType Directory -Path (
+                Join-Path $TestDrive "dsc-predictor-lifecycle-build-$([guid]::NewGuid().ToString('N'))"
+            ) -ErrorAction Stop).FullName
+            Copy-Item -LiteralPath @(
+                Join-Path $script:dscLifecycleSource 'Predictor' 'DscResourcePredictor.cs'
+                Join-Path $script:dscLifecycleSource 'Predictor' 'DscResourcePredictor.csproj'
+            ) -Destination $script:dscPredictionRoot -ErrorAction Stop
+            $script:dscPredictionBin = Join-Path $script:dscPredictionRoot 'bin'
+            $dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+            $buildOutput = & $dotnet build (Join-Path $script:dscPredictionRoot 'DscResourcePredictor.csproj') `
+                -c Release -o $script:dscPredictionBin --nologo -v q --disable-build-servers -p:UseSharedCompilation=false 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                throw "DscResource predictor lifecycle source build failed (exit $LASTEXITCODE): $($buildOutput -join [Environment]::NewLine)"
+            }
+        }
+        $script:dscLifecyclePredictor = Join-Path $script:dscPredictionBin 'DscResourcePredictor.dll'
+        $script:dscLifecycleChild = Join-Path $script:dscLifecycleRoot 'predictor-lifecycle.ps1'
+        Set-Content -LiteralPath $script:dscLifecycleChild -Encoding utf8 -Value @'
+param(
+    [Parameter(Mandatory)][string]$Source,
+    [Parameter(Mandatory)][string]$Root,
+    [Parameter(Mandatory)][string]$PredictorDll,
+    [Parameter(Mandatory)][string]$Mode
+)
+$ErrorActionPreference = 'Stop'
+$externalModule = $null
+$module = $null
+$timer = [System.Timers.Timer]::new()
+try {
+    $staged = Join-Path $Root 'Shmuelie.Dsc'
+    Copy-Item -LiteralPath $Source -Destination $staged -Recurse -Force -ErrorAction Stop
+    $bin = Join-Path $staged 'bin'
+    $null = [System.IO.Directory]::CreateDirectory($bin)
+    Copy-Item -LiteralPath $PredictorDll -Destination (Join-Path $bin 'DscResourcePredictor.dll') -Force -ErrorAction Stop
+    if ($Mode -eq 'Preloaded') {
+        $externalModule = Import-Module -Name (Join-Path $bin 'DscResourcePredictor.dll') -PassThru -ErrorAction Stop
+    }
+
+    $subscribersBefore = @(Get-EventSubscriber -Force)
+    $jobsBefore = @(Get-Job)
+    $idleBefore = @($subscribersBefore | Where-Object SourceIdentifier -eq 'PowerShell.OnIdle').Count
+    $module = Import-Module -Name (Join-Path $staged 'Shmuelie.Dsc.psd1') -Force -PassThru -ErrorAction Stop
+
+    if (-not ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'DscResource')) {
+        throw 'DscResource predictor was not registered.'
+    }
+
+    $subscribersAfterImport = @(Get-EventSubscriber -Force)
+    $jobsAfterImport = @(Get-Job)
+    $idleAfterImport = @($subscribersAfterImport | Where-Object SourceIdentifier -eq 'PowerShell.OnIdle').Count
+    if ($subscribersAfterImport.Count -ne $subscribersBefore.Count) {
+        throw "Unexpected event subscriber ownership drift on import: before=$($subscribersBefore.Count) after=$($subscribersAfterImport.Count)"
+    }
+    if ($jobsAfterImport.Count -ne $jobsBefore.Count) {
+        throw "Unexpected job ownership drift on import: before=$($jobsBefore.Count) after=$($jobsAfterImport.Count)"
+    }
+    if ($idleAfterImport -ne $idleBefore) {
+        throw 'Predictor import unexpectedly created PowerShell.OnIdle subscribers.'
+    }
+
+    Remove-Module -ModuleInfo $module -Force -ErrorAction Stop
+    $module = $null
+    $subscribersAfterRemove = @(Get-EventSubscriber -Force)
+    $jobsAfterRemove = @(Get-Job)
+    $idleAfterRemove = @($subscribersAfterRemove | Where-Object SourceIdentifier -eq 'PowerShell.OnIdle').Count
+    if ($subscribersAfterRemove.Count -ne $subscribersBefore.Count) {
+        throw "Unexpected event subscriber ownership drift on removal: before=$($subscribersBefore.Count) after=$($subscribersAfterRemove.Count)"
+    }
+    if ($jobsAfterRemove.Count -ne $jobsBefore.Count) {
+        throw "Unexpected job ownership drift on removal: before=$($jobsBefore.Count) after=$($jobsAfterRemove.Count)"
+    }
+    if ($idleAfterRemove -ne $idleBefore) {
+        throw 'Predictor removal unexpectedly changed PowerShell.OnIdle subscribers.'
+    }
+
+    if ($Mode -eq 'Preloaded') {
+        if (-not (Get-Module -Name DscResourcePredictor)) {
+            throw 'Caller-owned predictor module was removed.'
+        }
+        if (-not ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'DscResource')) {
+            throw 'Caller-owned DscResource predictor registration was removed.'
+        }
+    } else {
+        if (Get-Module -Name DscResourcePredictor) {
+            throw 'Loader-owned predictor module leaked after Shmuelie.Dsc removal.'
+        }
+        if ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'DscResource') {
+            throw 'Loader-owned DscResource predictor registration leaked.'
+        }
+    }
+
+    [pscustomobject]@{
+        Mode                    = $Mode
+        SubscribersPreserved    = $subscribersBefore.Count
+        JobsPreserved           = $jobsBefore.Count
+        OnIdleSubscribersStable = $idleAfterRemove -eq $idleBefore
+    } | ConvertTo-Json -Compress
+} finally {
+    if ($module) { Remove-Module -ModuleInfo $module -Force -ErrorAction SilentlyContinue }
+    if ($externalModule) { Remove-Module -ModuleInfo $externalModule -Force -ErrorAction SilentlyContinue }
+    $timer.Dispose()
+}
+'@
+    }
+
+    AfterAll {
+        if ($script:dscLifecycleRoot -and (Test-Path -LiteralPath $script:dscLifecycleRoot)) {
+            if ((Split-Path $script:dscLifecycleRoot -Parent) -cne $TestDrive) {
+                throw 'Refusing cleanup outside the owned dsc lifecycle TestDrive.'
+            }
+            Remove-Item -LiteralPath $script:dscLifecycleRoot -Recurse -Force -ErrorAction Stop
+        }
+        if ($script:dscPredictionRoot -and
+            (Split-Path $script:dscPredictionRoot -Leaf) -like 'dsc-predictor-lifecycle-build-*' -and
+            (Test-Path -LiteralPath $script:dscPredictionRoot)) {
+            if ((Split-Path $script:dscPredictionRoot -Parent) -cne $TestDrive) {
+                throw 'Refusing cleanup outside the owned dsc lifecycle predictor build root.'
+            }
+            Remove-Item -LiteralPath $script:dscPredictionRoot -Recurse -Force -ErrorAction Stop
+        }
+    }
+
+    It 'preserves ownership and avoids OnIdle subscriptions for <Mode> predictor mode' -ForEach @(
+        @{ Mode = 'Bundled' }
+        @{ Mode = 'Preloaded' }
+    ) {
+        $scenarioRoot = Join-Path $script:dscLifecycleRoot ([guid]::NewGuid().ToString('N'))
+        $output = & $script:dscLifecyclePwsh -NoProfile -NonInteractive -File $script:dscLifecycleChild `
+            -Source $script:dscLifecycleSource -Root $scenarioRoot -PredictorDll $script:dscLifecyclePredictor -Mode $Mode 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated DscResource lifecycle test failed for $Mode (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.Mode | Should -Be $Mode
+        $result.OnIdleSubscribersStable | Should -BeTrue
     }
 }
 

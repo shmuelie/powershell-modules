@@ -957,6 +957,7 @@ function Find-DscResource {
     [CmdletBinding()]
     param(
         [Parameter(Position = 0)]
+        [Alias('Type')]
         [string]$Name = '*',
 
         [string]$Adapter = '',
@@ -1025,6 +1026,7 @@ function Get-DscResourceState {
     [CmdletBinding(DefaultParameterSetName = 'ByProperties')]
     param(
         [Parameter(Mandatory, Position = 0)]
+        [Alias('Type')]
         [string]$Resource,
 
         [string]$RequiredVersion = '',
@@ -1079,6 +1081,7 @@ function Test-DscResourceState {
     [CmdletBinding(DefaultParameterSetName = 'ByProperties')]
     param(
         [Parameter(Mandatory, Position = 0)]
+        [Alias('Type')]
         [string]$Resource,
 
         [string]$RequiredVersion = '',
@@ -1133,6 +1136,7 @@ function Set-DscResourceState {
     [CmdletBinding(DefaultParameterSetName = 'ByProperties', SupportsShouldProcess)]
     param(
         [Parameter(Mandatory, Position = 0)]
+        [Alias('Type')]
         [string]$Resource,
 
         [string]$RequiredVersion = '',

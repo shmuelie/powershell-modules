@@ -3,10 +3,12 @@
 Class-based [DSC v3](https://learn.microsoft.com/powershell/dsc/overview)
 resources for developer machine setup, plus PowerShell wrapper cmdlets for
 invoking `dsc` with native `Write-Progress` reporting and structured JSON
-results. Each resource is a PowerShell class implementing `Get()`, `Test()`,
-and `Set()`, exported via `DscResourcesToExport`. External-CLI resources wrap
-`copilot`, `uv`, `dotnet`, `pymanager`, and `claude`; the wrapper cmdlets wrap
-`dsc`; the others use built-in PowerShell and .NET APIs.
+results. A bundled `DscResourcePredictor.dll` provides PSReadLine predictions
+for DSC resource types while typing wrapper commands. Each resource is a
+PowerShell class implementing `Get()`, `Test()`, and `Set()`, exported via
+`DscResourcesToExport`. External-CLI resources wrap `copilot`, `uv`, `dotnet`,
+`pymanager`, and `claude`; the wrapper cmdlets wrap `dsc`; the others use
+built-in PowerShell and .NET APIs.
 
 **Version:** 0.3.0
 
@@ -49,10 +51,10 @@ Install-PSResource Shmuelie.Dsc
 | `Set-DscConfig` | `dsc config set` | Apply a DSC v3 configuration document (`-WhatIf` maps to `--what-if`; `-Confirm` gates mutation). |
 | `Export-DscConfig` | `dsc config export` | Export resources defined in a DSC v3 configuration document. |
 | `Resolve-DscConfig` | `dsc config resolve` | Resolve includes, parameters, and expressions in a DSC v3 configuration document. |
-| `Find-DscResource` | `dsc resource list` | List or filter available DSC v3 resources from NDJSON output. |
-| `Get-DscResourceState` | `dsc resource get` | Invoke `get` on a single DSC v3 resource (supports `-Properties`, `-File`, or `-All`). |
-| `Test-DscResourceState` | `dsc resource test` | Invoke `test` on a single DSC v3 resource. |
-| `Set-DscResourceState` | `dsc resource set` | Invoke `set` on a single DSC v3 resource (`-WhatIf` maps to `--what-if`; `-Confirm` gates mutation). |
+| `Find-DscResource` | `dsc resource list` | List or filter available DSC v3 resources from NDJSON output (`-Type` aliases `-Name`). |
+| `Get-DscResourceState` | `dsc resource get` | Invoke `get` on a single DSC v3 resource (supports `-Properties`, `-File`, or `-All`; `-Type` aliases `-Resource`). |
+| `Test-DscResourceState` | `dsc resource test` | Invoke `test` on a single DSC v3 resource (`-Type` aliases `-Resource`). |
+| `Set-DscResourceState` | `dsc resource set` | Invoke `set` on a single DSC v3 resource (`-Type` aliases `-Resource`; `-WhatIf` maps to `--what-if`; `-Confirm` gates mutation). |
 
 ## Usage
 
@@ -225,6 +227,14 @@ These are DSC v3 resources, addressed as `Shmuelie.Dsc/<ResourceName>`:
   forms. For a URL source the name cannot be derived reliably — set the optional
   `Name` property so the presence check matches, otherwise the plugin is
   re-installed on every apply.
+- **PSReadLine predictor for DSC resource types.** When the built
+  `bin/DscResourcePredictor.dll` is present, module import registers a
+  `DscResource` command predictor that asynchronously caches `dsc resource list`
+  results and suggests `Owner/Resource` values for `Find-DscResource`,
+  `Get-DscResourceState`, `Test-DscResourceState`, and `Set-DscResourceState`
+  at the `-Type`/`-Resource`/`-Name` positional slot. Matching is
+  case-insensitive substring and suggestions are emitted as safe literal
+  arguments.
 - **`SavePSResource` presence.** Empty directories do not count as saved modules.
   `Test()` and `Get().Installed` require a readable `<Name>.psd1` with a valid
   `ModuleVersion`, plus any declared root module and local startup files

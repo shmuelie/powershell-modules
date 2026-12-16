@@ -6,6 +6,15 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- Bundled `DscResourcePredictor` PSReadLine command predictor for
+  `Find-DscResource`, `Get-DscResourceState`, `Test-DscResourceState`, and
+  `Set-DscResourceState`, with case-insensitive substring matching on DSC
+  resource types, AST-aware `-Type`/`-Resource`/`-Name` positional slot parsing,
+  safe PowerShell literal quoting, asynchronous `dsc resource list` discovery
+  cache refresh, and fail-closed behavior when `dsc` output is unavailable or
+  malformed. (Fixes #432.)
+
 ### Fixed
 - Guarded `Set()` in all `Shmuelie.Dsc` resources so already-compliant state is
   a direct no-op while preserving required validation, preventing redundant
