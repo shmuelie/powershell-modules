@@ -92,6 +92,28 @@ BeforeAll {
             'commit', '-m', $Message, '--quiet'
         )
     }
+
+    # Bounded retry for transient Windows file locks (Defender / git / background
+    # handles) when tearing down temporary TestDrive repositories.
+    function Remove-TestDirectory {
+        param(
+            [Parameter(Mandatory)][string]$Path,
+            [int]$MaxAttempts = 6,
+            [int]$DelayMs = 250
+        )
+
+        for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+            if (-not (Test-Path -LiteralPath $Path)) { return }
+            try {
+                Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
+                return
+            }
+            catch [System.IO.IOException], [System.UnauthorizedAccessException] {
+                if ($attempt -ge $MaxAttempts) { throw }
+                Start-Sleep -Milliseconds ($DelayMs * $attempt)
+            }
+        }
+    }
 }
 
 Describe 'Set-Repository' -Tag 'SetRepository' {
@@ -965,7 +987,7 @@ Describe 'Worktree predictor literal arguments' -Tag 'PredictorLiteralArguments'
             if ((Split-Path $predictionRoot -Parent) -cne $TestDrive) {
                 throw 'Refusing cleanup outside the owned prediction TestDrive.'
             }
-            Remove-Item -LiteralPath $predictionRoot -Recurse -Force -ErrorAction Stop
+            Remove-TestDirectory -Path $predictionRoot
         }
     }
 
@@ -1355,7 +1377,7 @@ namespace WorktreePredictor {
             if ((Split-Path $lifecycleRoot -Parent) -cne $TestDrive) {
                 throw 'Refusing cleanup outside the owned lifecycle TestDrive.'
             }
-            Remove-Item -LiteralPath $lifecycleRoot -Recurse -Force -ErrorAction Stop
+            Remove-TestDirectory -Path $lifecycleRoot
         }
     }
 
@@ -5826,7 +5848,7 @@ Describe 'Get-GitStatusSummary native type changes' -Tag 'TrackedTypeChange' {
             if ((Split-Path $nativeTypeRoot -Parent) -cne $TestDrive) {
                 throw 'Refusing cleanup outside the owned type-change TestDrive.'
             }
-            Remove-Item -LiteralPath $nativeTypeRoot -Recurse -Force -ErrorAction Stop
+            Remove-TestDirectory -Path $nativeTypeRoot
         }
     }
 
@@ -6006,7 +6028,7 @@ Describe 'Repair-RepositoryLayout standalone targets' {
         }
         if ($layoutRoot -and (Test-Path -LiteralPath $layoutRoot)) {
             if ((Split-Path $layoutRoot -Parent) -cne $TestDrive) { throw 'Layout cleanup escaped TestDrive.' }
-            Remove-Item -LiteralPath $layoutRoot -Recurse -Force -ErrorAction Stop
+            Remove-TestDirectory -Path $layoutRoot
         }
     }
 
@@ -7116,7 +7138,7 @@ Describe 'Update-Worktrees owned stash restoration' -Tag 'OwnedUpdateStash' {
             if ((Split-Path $ownedUpdateRoot -Parent) -cne $TestDrive) {
                 throw 'Refusing cleanup outside the owned TestDrive root.'
             }
-            Remove-Item -LiteralPath $ownedUpdateRoot -Recurse -Force -ErrorAction Stop
+            Remove-TestDirectory -Path $ownedUpdateRoot
         }
     }
 
