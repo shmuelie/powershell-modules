@@ -1,6 +1,6 @@
 # Shmuelie.DevTunnel
 
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 PowerShell 7.4+ wrappers for the Microsoft `devtunnel` CLI on Windows, Linux,
 and macOS. Install the CLI separately using Microsoft's

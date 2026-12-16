@@ -5,6 +5,8 @@ Versions change only when a release is cut; pending work lives under [Unreleased
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
 ### Added
 
 - Bundle `DotNetToolPredictor.dll` and register a `DotNetTool` PSReadLine

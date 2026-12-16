@@ -2,7 +2,7 @@
 
 Git repository, worktree, status, completion, and PSReadLine prediction helpers.
 
-**Version:** 0.12.2
+**Version:** 0.13.0
 
 ## Install
 

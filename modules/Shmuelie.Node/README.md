@@ -2,7 +2,7 @@
 
 Node.js, nvm-windows, npm package, and Azure DevOps npm credential helpers.
 
-**Version:** 0.1.5
+**Version:** 0.2.0
 
 ## Install
 

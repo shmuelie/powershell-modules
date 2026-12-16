@@ -15,16 +15,16 @@ install and upgrade each module on its own.
 
 | Module | Description | Version |
 |---|---|---|
-| [Shmuelie.Git](modules.md#shmuelie-git) | Git worktrees, layout, status, completion, and prediction | 0.12.2 |
-| [Shmuelie.Copilot](modules.md#shmuelie-copilot) | Copilot CLI sessions, plugins, marketplaces, MCP, and launcher | 0.8.0 |
-| [Shmuelie.Node](modules.md#shmuelie-node) | Node.js, nvm-windows, npm, and ADO npm credentials | 0.1.5 |
-| [Shmuelie.DotNet](modules.md#shmuelie-dotnet) | User-local .NET SDK installation and tool management | 0.2.2 |
-| [Shmuelie.Utilities](modules.md#shmuelie-utilities) | Python, VS Code, terminal helpers, and legacy .NET tool entry points | 0.6.2 |
-| [Shmuelie.Windows](modules.md#shmuelie-windows) | Windows-only installed-apps, Terminal, WPR, and service helpers | 0.2.3 |
-| [Shmuelie.Dsc](modules.md#shmuelie-dsc) | DSC v3 resources for developer setup and `dsc` CLI wrapper cmdlets with native `Write-Progress` | 0.3.0 |
+| [Shmuelie.Git](modules.md#shmuelie-git) | Git worktrees, layout, status, completion, and prediction | 0.13.0 |
+| [Shmuelie.Copilot](modules.md#shmuelie-copilot) | Copilot CLI sessions, plugins, marketplaces, MCP, and launcher | 0.9.0 |
+| [Shmuelie.Node](modules.md#shmuelie-node) | Node.js, nvm-windows, npm, and ADO npm credentials | 0.2.0 |
+| [Shmuelie.DotNet](modules.md#shmuelie-dotnet) | User-local .NET SDK installation and tool management | 0.3.0 |
+| [Shmuelie.Utilities](modules.md#shmuelie-utilities) | Python, VS Code, terminal helpers, and legacy .NET tool entry points | 0.7.0 |
+| [Shmuelie.Windows](modules.md#shmuelie-windows) | Windows-only installed-apps, Terminal, WPR, and service helpers | 0.3.0 |
+| [Shmuelie.Dsc](modules.md#shmuelie-dsc) | DSC v3 resources for developer setup and `dsc` CLI wrapper cmdlets with native `Write-Progress` | 0.4.0 |
 | [Shmuelie.VisualStudio](modules.md#shmuelie-visualstudio) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells | 0.4.0 |
 | [Shmuelie.PackageManagement](modules.md#shmuelie-packagemanagement) | Package update orchestration; see the module README for provider availability | 0.3.0 |
-| [Shmuelie.DevTunnel](modules.md#shmuelie-devtunnel) | Microsoft devtunnel CLI accounts, tunnels, hosting, ports, access, and diagnostics | 0.1.0 |
+| [Shmuelie.DevTunnel](modules.md#shmuelie-devtunnel) | Microsoft devtunnel CLI accounts, tunnels, hosting, ports, access, and diagnostics | 0.2.0 |
 
 ## Quick start
 

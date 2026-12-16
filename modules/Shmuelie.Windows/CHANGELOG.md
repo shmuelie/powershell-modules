@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
 ### Added
 - Added a bundled `WindowsTerminal` PSReadLine command predictor
   (`WindowsTerminalPredictor.dll`) that suggests
