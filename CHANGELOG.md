@@ -7,6 +7,13 @@ between releases this file tracks catalog-level changes under `[Unreleased]`.
 ## [Unreleased]
 
 ### Changed
+- Improved CI validation speed in `.github/workflows/ci.yml` and
+  `.github/workflows/publish-module.yml` by caching NuGet packages and Pester
+  6.x, building modules in parallel in `build/Test-Modules.ps1` and
+  `validate-portable`, adding `-ExcludePath` and deterministic balanced
+  `-ShardIndex`/`-ShardCount` test sharding to `build/Invoke-Tests.ps1`, and
+  fanning out Windows build and test suites across parallel jobs behind the
+  required `validate` aggregator check. (Fixes #465.)
 - Standardized every catalog module onto a one-file-per-command layout
   (`Public/<Verb-Noun>.ps1` for exported functions, `Private/<Topic>.ps1` for
   internal helpers, `DscResources/<Resource>.ps1` for `Shmuelie.Dsc` class-based
