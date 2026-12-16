@@ -124,6 +124,7 @@ Describe 'Shmuelie.DotNet module contract' {
         foreach ($name in @('Shmuelie.DotNet.psd1', 'Shmuelie.DotNet.psm1', 'DotNetHelpers.ps1', 'SdkHelpers.ps1', 'PrivateHelpers.ps1', 'README.md', 'CHANGELOG.md')) {
             Join-Path $artifact.FullName $name | Should -Exist
         }
+        Join-Path $artifact.FullName 'bin' 'DotNetToolPredictor.dll' | Should -Exist
         $manifest = Test-ModuleManifest (Join-Path $artifact.FullName 'Shmuelie.DotNet.psd1')
         $manifest.ExportedFunctions.Count | Should -Be 5
         $manifest.RequiredModules.Count | Should -Be 0
@@ -978,6 +979,287 @@ Describe 'Shmuelie.DotNet tool commands' {
     BeforeEach {
         Mock -ModuleName Shmuelie.DotNet dotnet {
             $global:LASTEXITCODE = 0
+        }
+    }
+
+    Describe 'DotNet tool predictor literal arguments' -Tag 'PredictorLiteralArguments' {
+        BeforeAll {
+            $predictionRoot = (New-Item -ItemType Directory -Path (
+                Join-Path $TestDrive "dotnet-predictor-literals-$([guid]::NewGuid().ToString('N'))"
+            ) -ErrorAction Stop).FullName
+            $predictionSource = Join-Path $script:repoRoot 'modules' 'Shmuelie.DotNet' 'Predictor'
+            Copy-Item -LiteralPath @(
+                Join-Path $predictionSource 'DotNetToolPredictor.cs'
+                Join-Path $predictionSource 'DotNetToolPredictor.csproj'
+            ) -Destination $predictionRoot -ErrorAction Stop
+            $predictionBin = Join-Path $predictionRoot 'bin'
+            $dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+            $previousBuildLogPath = $env:MSBUILDDEBUGPATH
+            try {
+                $env:MSBUILDDEBUGPATH = Join-Path $predictionRoot 'build-logs'
+                $buildOutput = & $dotnet build (Join-Path $predictionRoot 'DotNetToolPredictor.csproj') `
+                    -c Release -o $predictionBin --nologo -v q --disable-build-servers -p:UseSharedCompilation=false 2>&1
+                $buildExitCode = $LASTEXITCODE
+            } finally {
+                $env:MSBUILDDEBUGPATH = $previousBuildLogPath
+            }
+            if ($buildExitCode -ne 0) {
+                throw "Predictor source build failed (exit $buildExitCode): $($buildOutput -join [Environment]::NewLine)"
+            }
+            $predictionPwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        }
+
+        AfterAll {
+            if ($predictionRoot -and (Test-Path -LiteralPath $predictionRoot)) {
+                if ((Split-Path $predictionRoot -Parent) -cne $TestDrive) {
+                    throw 'Refusing cleanup outside the owned prediction TestDrive.'
+                }
+                Remove-Item -LiteralPath $predictionRoot -Recurse -Force -ErrorAction Stop
+            }
+        }
+
+        It 'suggests substring matches only at package-id slots with safe literal quoting' {
+            $output = & $predictionPwsh -NoProfile -NonInteractive -File (
+                Join-Path $PSScriptRoot 'fixtures' 'Test-DotNetToolPrediction.ps1'
+            ) -AssemblyPath (Join-Path $predictionBin 'DotNetToolPredictor.dll') 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                throw "Isolated prediction test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+            }
+            $result = ($output -join "`n") | ConvertFrom-Json
+            $result.Failed | Should -Be 0
+            $result.LiteralCases | Should -Be 8
+            $result.NegativeCases | Should -Be 8
+            $result.InvalidateCases | Should -Be 1
+            $result.Passed | Should -Be 17
+        }
+    }
+
+    Describe 'DotNet predictor lifecycle ownership' -Tag 'PredictorLifecycle' {
+        BeforeAll {
+            $lifecycleRoot = (New-Item -ItemType Directory -Path (
+                Join-Path $TestDrive "dotnet-predictor-lifecycle-$([guid]::NewGuid().ToString('N'))"
+            ) -ErrorAction Stop).FullName
+            $lifecycleChild = Join-Path $lifecycleRoot 'lifecycle.ps1'
+            $lifecycleSource = Join-Path $script:repoRoot 'modules' 'Shmuelie.DotNet'
+            $lifecyclePwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+            Set-Content -LiteralPath $lifecycleChild -Encoding utf8 -Value @'
+    param(
+        [Parameter(Mandatory)][string]$Source,
+        [Parameter(Mandatory)][string]$Root
+    )
+
+    $ErrorActionPreference = 'Stop'
+    $originalLocation = Get-Location
+    $timer = [System.Timers.Timer]::new()
+    $module = $null
+    $externalSubscriber = $null
+    $externalJob = $null
+    $externalLocationHandler = $null
+
+    function Assert-LifecycleState([bool]$Condition, [string]$Message) {
+        if (-not $Condition) { throw $Message }
+    }
+
+    try {
+        $null = New-Item -ItemType Directory -Path $Root -ErrorAction Stop
+        $staged = Join-Path $Root 'Shmuelie.DotNet'
+        $null = New-Item -ItemType Directory -Path $staged -ErrorAction Stop
+        Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $staged -ErrorAction Stop
+
+        $bin = Join-Path $staged 'bin'
+        $null = New-Item -ItemType Directory -Path $bin -ErrorAction Stop
+        $predictorSource = @(
+            'using System;',
+            'using System.Collections.Generic;',
+            'using System.Management.Automation;',
+            'using System.Management.Automation.Subsystem;',
+            'using System.Management.Automation.Subsystem.Prediction;',
+            'using System.Threading;',
+            'namespace DotNetToolPredictor {',
+            '    public sealed class DotNetToolCommandPredictor : ICommandPredictor {',
+            '        public static readonly Guid PredictorId = new Guid("5cce4c17-7d54-4f4f-a490-f64f5c6333bf");',
+            '        public static int Imports;',
+            '        public static int Removals;',
+            '        public static int Updates;',
+            '        public static int Invalidations;',
+            '        public static void UpdateWorkingDirectory(string path) { Updates++; }',
+            '        public static void InvalidateCache() { Invalidations++; }',
+            '        public Guid Id => PredictorId;',
+            '        public string Name => "DotNetTool";',
+            '        public string Description => "Lifecycle fixture predictor";',
+            '        public SuggestionPackage GetSuggestion(PredictionClient client, PredictionContext context, CancellationToken token) => default;',
+            '        public bool CanAcceptFeedback(PredictionClient client, PredictorFeedbackKind feedback) => false;',
+            '        public void OnSuggestionDisplayed(PredictionClient client, uint session, int countOrIndex) { }',
+            '        public void OnSuggestionAccepted(PredictionClient client, uint session, string acceptedSuggestion) { }',
+            '        public void OnCommandLineAccepted(PredictionClient client, IReadOnlyList<string> history) { }',
+            '        public void OnCommandLineExecuted(PredictionClient client, string commandLine, bool success) { }',
+            '    }',
+            '',
+            '    public sealed class Init : IModuleAssemblyInitializer, IModuleAssemblyCleanup {',
+            '        public void OnImport() {',
+            '            SubsystemManager.RegisterSubsystem(SubsystemKind.CommandPredictor, new DotNetToolCommandPredictor());',
+            '            DotNetToolCommandPredictor.Imports++;',
+            '        }',
+            '',
+            '        public void OnRemove(PSModuleInfo module) {',
+            '            SubsystemManager.UnregisterSubsystem(SubsystemKind.CommandPredictor, DotNetToolCommandPredictor.PredictorId);',
+            '            DotNetToolCommandPredictor.Removals++;',
+            '        }',
+            '    }',
+            '}'
+        ) -join [Environment]::NewLine
+        $predictorSourcePath = Join-Path $Root 'DotNetToolPredictor.cs'
+        Set-Content -LiteralPath $predictorSourcePath -Encoding utf8 -Value $predictorSource
+        $compileScriptPath = Join-Path $Root 'compile-predictor.ps1'
+        $compileScript = @(
+            'param(',
+            '    [Parameter(Mandatory)][string]$OutputPath,',
+            '    [Parameter(Mandatory)][string]$SourcePath',
+            ')',
+            '',
+            'Add-Type -OutputAssembly $OutputPath -TypeDefinition ([System.IO.File]::ReadAllText($SourcePath))'
+        ) -join [Environment]::NewLine
+        Set-Content -LiteralPath $compileScriptPath -Encoding utf8 -Value $compileScript
+        $compilerPwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        $predictorAssemblyPath = Join-Path $bin 'DotNetToolPredictor.dll'
+        & $compilerPwsh -NoProfile -NonInteractive -File $compileScriptPath -OutputPath $predictorAssemblyPath -SourcePath $predictorSourcePath
+        Assert-LifecycleState ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $predictorAssemblyPath)) 'Failed to compile fixture predictor assembly.'
+
+        $externalSubscriber = Register-ObjectEvent -InputObject $timer -EventName Elapsed -SourceIdentifier 'DotNetPredictorFixture.Elapsed'
+        $externalJob = Start-Job -ScriptBlock { 'fixture job' }
+        $null = Wait-Job -Job $externalJob -Timeout 30
+        Assert-LifecycleState ($externalJob.State -eq 'Completed') 'Fixture job did not complete.'
+
+        $externalLocationCalls = 0
+        $externalLocationHandler = [EventHandler[System.Management.Automation.LocationChangedEventArgs]] {
+            param($sender, $eventArgs)
+            $script:externalLocationCalls++
+        }
+        $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = [Delegate]::Combine(
+            $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction,
+            $externalLocationHandler
+        )
+
+        $baselineSubscribers = @(Get-EventSubscriber -Force)
+        $baselineSubscriberIds = @($baselineSubscribers | Select-Object -ExpandProperty SubscriptionId)
+        $baselineJobs = @(Get-Job)
+        $baselineJobIds = @($baselineJobs | Select-Object -ExpandProperty Id)
+        $baselineOnIdle = @($baselineSubscribers | Where-Object SourceIdentifier -eq 'PowerShell.OnIdle').Count
+
+        $manifest = Join-Path $staged 'Shmuelie.DotNet.psd1'
+        $module = Import-Module $manifest -Force -PassThru -ErrorAction Stop
+        Assert-LifecycleState ($null -ne ('DotNetToolPredictor.DotNetToolCommandPredictor' -as [type])) 'Expected DotNetTool predictor type to load.'
+        Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'DotNetTool') 'Expected DotNetTool predictor to be registered.'
+        Assert-LifecycleState ([DotNetToolPredictor.DotNetToolCommandPredictor]::Imports -eq 1) 'Expected one predictor import.'
+
+        $newSubscribers = @(Get-EventSubscriber -Force | Where-Object SubscriptionId -NotIn $baselineSubscriberIds)
+        Assert-LifecycleState ($newSubscribers.Count -eq 0) "Expected no owned subscribers, saw $($newSubscribers.Count)."
+        $newJobs = @(Get-Job | Where-Object Id -NotIn $baselineJobIds)
+        Assert-LifecycleState ($newJobs.Count -eq 0) "Expected no owned jobs, saw $($newJobs.Count)."
+        Assert-LifecycleState (@((Get-EventSubscriber -Force) | Where-Object SourceIdentifier -eq 'PowerShell.OnIdle').Count -eq $baselineOnIdle) 'Module added PowerShell.OnIdle subscriptions.'
+
+        $subDir = (New-Item -ItemType Directory -Path (Join-Path $Root 'subdir') -ErrorAction Stop).FullName
+        $updatesBeforeMove = [DotNetToolPredictor.DotNetToolCommandPredictor]::Updates
+        $externalBeforeMove = $script:externalLocationCalls
+        Push-Location -LiteralPath $subDir -ErrorAction Stop
+        Pop-Location -ErrorAction Stop
+        Assert-LifecycleState ([DotNetToolPredictor.DotNetToolCommandPredictor]::Updates -ge ($updatesBeforeMove + 2)) 'Module location delegate did not run.'
+        Assert-LifecycleState ($script:externalLocationCalls -eq ($externalBeforeMove + 2)) 'Existing location delegate was not preserved.'
+
+        & $module {
+            $script:predictorFixtureMode = 'Success'
+            function script:Get-DotNetTool { @() }
+            function script:dotnet {
+                if ($script:predictorFixtureMode -eq 'Failure' -and $args[0] -eq 'tool' -and $args[1] -eq 'update') {
+                    $global:LASTEXITCODE = 1
+                    'Synthetic update failure'
+                    return
+                }
+
+                $global:LASTEXITCODE = 0
+                if ($args[0] -ne 'tool') {
+                    throw "Unexpected command: $args"
+                }
+
+                switch ($args[1]) {
+                    'install' { "Tool '$($args[3])' was successfully installed." }
+                    'update' { "Tool '$($args[2])' was successfully updated from version '1.0.0' to version '1.1.0'." }
+                    'uninstall' { "Tool '$($args[3])' was successfully uninstalled." }
+                    default { throw "Unexpected tool verb: $($args[1])" }
+                }
+            }
+        }
+
+        Install-DotNetTool -Name example.tool -Confirm:$false | Out-Null
+        Update-DotNetTool -Name example.tool -Confirm:$false | Out-Null
+        Uninstall-DotNetTool -Name example.tool -Confirm:$false | Out-Null
+        Assert-LifecycleState ([DotNetToolPredictor.DotNetToolCommandPredictor]::Invalidations -eq 3) 'Expected successful mutations to invalidate cache.'
+
+        & $module { $script:predictorFixtureMode = 'Failure' }
+        $null = Update-DotNetTool -Name example.tool -Confirm:$false -ErrorAction SilentlyContinue
+        Assert-LifecycleState ([DotNetToolPredictor.DotNetToolCommandPredictor]::Invalidations -eq 3) 'Failed updates must not invalidate cache.'
+
+        Remove-Module $module -Force -ErrorAction Stop
+        $module = $null
+        Assert-LifecycleState (@(Get-Module | Where-Object Path -eq $predictorAssemblyPath).Count -eq 0) 'Expected loader-owned binary module to be removed.'
+        Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -notcontains 'DotNetTool') 'Expected DotNetTool predictor to be unregistered.'
+        Assert-LifecycleState ([DotNetToolPredictor.DotNetToolCommandPredictor]::Removals -eq 1) 'Expected one predictor removal.'
+
+        Assert-LifecycleState ([bool](Get-Job | Where-Object Id -eq $externalJob.Id)) 'Removed unrelated job.'
+        Assert-LifecycleState (@((Get-EventSubscriber -Force) | Where-Object SourceIdentifier -eq 'PowerShell.OnIdle').Count -eq $baselineOnIdle) 'OnIdle subscriptions changed after removal.'
+
+        $updatesAfterRemove = [DotNetToolPredictor.DotNetToolCommandPredictor]::Updates
+        $externalBeforeAfter = $script:externalLocationCalls
+        Push-Location -LiteralPath $subDir -ErrorAction Stop
+        Pop-Location -ErrorAction Stop
+        Assert-LifecycleState ([DotNetToolPredictor.DotNetToolCommandPredictor]::Updates -eq $updatesAfterRemove) 'Module location delegate leaked after removal.'
+        Assert-LifecycleState ($script:externalLocationCalls -eq ($externalBeforeAfter + 2)) 'Removed unrelated location delegate.'
+
+        [pscustomobject]@{
+            ExternalSubscribers = $baselineSubscribers.Count
+            ExternalJobs = $baselineJobs.Count
+            CacheInvalidations = [DotNetToolPredictor.DotNetToolCommandPredictor]::Invalidations
+            PredictorImports = [DotNetToolPredictor.DotNetToolCommandPredictor]::Imports
+            PredictorRemovals = [DotNetToolPredictor.DotNetToolCommandPredictor]::Removals
+        } | ConvertTo-Json -Compress
+    }
+    finally {
+        if ($module) { Remove-Module $module -Force -ErrorAction SilentlyContinue }
+        if ($externalLocationHandler) {
+            $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = [Delegate]::Remove(
+                $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction,
+                $externalLocationHandler
+            )
+        }
+        Get-EventSubscriber -Force | ForEach-Object {
+            Unregister-Event -SubscriptionId $_.SubscriptionId -ErrorAction SilentlyContinue
+        }
+        Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
+        $timer.Dispose()
+        Set-Location -LiteralPath $originalLocation.ProviderPath -ErrorAction Stop
+    }
+'@
+        }
+
+        AfterAll {
+            if ($lifecycleRoot -and (Test-Path -LiteralPath $lifecycleRoot)) {
+                if ((Split-Path $lifecycleRoot -Parent) -cne $TestDrive) {
+                    throw 'Refusing cleanup outside the owned lifecycle TestDrive.'
+                }
+                Remove-Item -LiteralPath $lifecycleRoot -Recurse -Force -ErrorAction Stop
+            }
+        }
+
+        It 'preserves unrelated subscribers, jobs, and location delegates while owning predictor lifecycle' {
+            $scenarioRoot = Join-Path $lifecycleRoot ([guid]::NewGuid().ToString('N'))
+            $output = & $lifecyclePwsh -NoProfile -NonInteractive -File $lifecycleChild -Source $lifecycleSource -Root $scenarioRoot 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                throw "Isolated lifecycle test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+            }
+            $result = ($output -join "`n") | ConvertFrom-Json
+            $result.CacheInvalidations | Should -Be 3
+            $result.PredictorImports | Should -Be 1
+            $result.PredictorRemovals | Should -Be 1
         }
     }
 
