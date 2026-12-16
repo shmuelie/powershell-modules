@@ -43,6 +43,17 @@ Describe 'Build-Module literal paths' -Tag 'LiteralPaths' {
                 Set-Content -LiteralPath (Join-Path $source "$Module.psm1") -Value '# Isolated build fixture.'
                 Set-Content -LiteralPath (Join-Path $source 'README.md') -Value 'Fixture'
                 Set-Content -LiteralPath (Join-Path $source 'CHANGELOG.md') -Value 'Fixture'
+                if ($Module -eq 'Shmuelie.Git') {
+                    $predictor = Join-Path $source 'Predictor'
+                    $null = [System.IO.Directory]::CreateDirectory($predictor)
+                    Set-Content -LiteralPath (Join-Path $predictor 'WorktreePredictor.csproj') -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+'@
+                }
             }
             Add-Content -LiteralPath (Join-Path $source "$Module.psm1") -Value @'
 Set-Content -LiteralPath (Join-Path $PSScriptRoot 'imported.txt') -Value $PSScriptRoot
@@ -332,6 +343,42 @@ $ExecutionContext.SessionState.Module.OnRemove = {
             }
         }
         $binaryCalls.Count | Should -Be 2
+    }
+
+    It 'builds predictor projects for non-Git modules and stages the configured assembly name' {
+        $fixture = New-LiteralBuildFixture -Module Shmuelie.Node
+        $predictor = Join-Path $fixture.Source 'Predictor'
+        $null = [System.IO.Directory]::CreateDirectory($predictor)
+        $projectPath = Join-Path $predictor 'NodePredictor.csproj'
+        Set-Content -LiteralPath $projectPath -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Custom.NodePrediction</AssemblyName>
+  </PropertyGroup>
+</Project>
+'@
+        $output = Join-Path $script:caseRoot 'output-[ab]'
+        $calls = [System.Collections.Generic.List[string]]::new()
+        function dotnet {
+            if ($args[0] -ne 'build' -or $args[1] -ne $projectPath -or
+                $args[2] -ne '--configuration' -or $args[3] -ne 'Release' -or
+                $args[4] -ne '--output' -or $args[5] -ne (Join-Path $output '.predictor-build') -or
+                $args[6] -ne '--nologo' -or $args.Count -ne 7) {
+                throw "Unexpected predictor build arguments: $args"
+            }
+            $null = [System.IO.Directory]::CreateDirectory($args[5])
+            Set-Content -LiteralPath (Join-Path $args[5] 'Custom.NodePrediction.dll') -Value 'fixture predictor'
+            $calls.Add($args[1])
+            $global:LASTEXITCODE = 0
+        }
+        $function:dotnet = ${function:dotnet}.GetNewClosure()
+        $artifact = & $fixture.Build -Module Shmuelie.Node -OutputPath $output
+
+        (Get-Content -LiteralPath (Join-Path $artifact.FullName 'bin' 'Custom.NodePrediction.dll') -Raw).Trim() |
+            Should -BeExactly 'fixture predictor'
+        Test-Path -LiteralPath (Join-Path $output '.predictor-build') | Should -BeFalse
+        $calls.Count | Should -Be 1
     }
 
     It 'stages only supported Windows outputs with stale experimental assets = <Stale>' -ForEach @(
