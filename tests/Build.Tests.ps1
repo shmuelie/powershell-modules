@@ -43,16 +43,35 @@ Describe 'Build-Module literal paths' -Tag 'LiteralPaths' {
                 Set-Content -LiteralPath (Join-Path $source "$Module.psm1") -Value '# Isolated build fixture.'
                 Set-Content -LiteralPath (Join-Path $source 'README.md') -Value 'Fixture'
                 Set-Content -LiteralPath (Join-Path $source 'CHANGELOG.md') -Value 'Fixture'
-                if ($Module -eq 'Shmuelie.Git') {
-                    $predictor = Join-Path $source 'Predictor'
-                    $null = [System.IO.Directory]::CreateDirectory($predictor)
-                    Set-Content -LiteralPath (Join-Path $predictor 'WorktreePredictor.csproj') -Value @'
+                switch ($Module) {
+                    'Shmuelie.Git' {
+                        $predictor = Join-Path $source 'Predictor'
+                        $null = [System.IO.Directory]::CreateDirectory($predictor)
+                        Set-Content -LiteralPath (Join-Path $predictor 'WorktreePredictor.csproj') -Value @'
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
   </PropertyGroup>
 </Project>
 '@
+                    }
+                    'Shmuelie.Windows' {
+                        $predictor = Join-Path $source 'Predictor'
+                        $null = [System.IO.Directory]::CreateDirectory($predictor)
+                        Set-Content -LiteralPath (Join-Path $predictor 'WindowsTerminalPredictor.csproj') -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+'@
+                        $cmdlets = Join-Path $source 'Cmdlets'
+                        $null = [System.IO.Directory]::CreateDirectory($cmdlets)
+                        Set-Content -LiteralPath (Join-Path $cmdlets 'Shmuelie.Windows.Cmdlets.csproj') -Value '<Project Sdk="Microsoft.NET.Sdk" />'
+                        $appInstaller = Join-Path $source 'Cmdlets.AppInstaller'
+                        $null = [System.IO.Directory]::CreateDirectory($appInstaller)
+                        Set-Content -LiteralPath (Join-Path $appInstaller 'Shmuelie.Windows.AppInstaller.csproj') -Value '<Project Sdk="Microsoft.NET.Sdk" />'
+                    }
                 }
             }
             Add-Content -LiteralPath (Join-Path $source "$Module.psm1") -Value @'
@@ -388,12 +407,16 @@ $ExecutionContext.SessionState.Module.OnRemove = {
         $fixture = New-LiteralBuildFixture -Module Shmuelie.Windows
         $windowsOutput = Join-Path $script:caseRoot 'output-[ab]'
         $windowsProjects = @{
+            (Join-Path $fixture.Source 'Predictor' 'WindowsTerminalPredictor.csproj') = @{
+                Operation = 'build'; Directory = '.predictor-build'; Binlog = $false
+                Files = @('WindowsTerminalPredictor.dll')
+            }
             (Join-Path $fixture.Source 'Cmdlets' 'Shmuelie.Windows.Cmdlets.csproj') = @{
-                Operation = 'build'; Directory = '.windows-cmdlets-build'
+                Operation = 'build'; Directory = '.windows-cmdlets-build'; Binlog = $true
                 Files = @('Shmuelie.Windows.Cmdlets.dll')
             }
             (Join-Path $fixture.Source 'Cmdlets.AppInstaller' 'Shmuelie.Windows.AppInstaller.csproj') = @{
-                Operation = 'publish'; Directory = '.windows-appinstaller-build'
+                Operation = 'publish'; Directory = '.windows-appinstaller-build'; Binlog = $true
                 Files = @(
                     'Shmuelie.Windows.AppInstaller.dll', 'Microsoft.Windows.SDK.NET.dll', 'WinRT.Runtime.dll',
                     (Join-Path 'en-US' 'Shmuelie.Windows.AppInstaller.dll-Help.xml')
@@ -405,8 +428,14 @@ $ExecutionContext.SessionState.Module.OnRemove = {
             $project = $windowsProjects[$args[1]]
             if (-not $project -or $args[0] -ne $project.Operation -or
                 $args[2] -ne '--configuration' -or $args[3] -ne 'Release' -or
-                $args[4] -ne '--output' -or $args[5] -ne (Join-Path $windowsOutput $project.Directory) -or
-                -not $args[6].StartsWith("-bl:$windowsOutput") -or $args[7] -ne '--nologo' -or $args.Count -ne 8) {
+                $args[4] -ne '--output' -or $args[5] -ne (Join-Path $windowsOutput $project.Directory)) {
+                throw "Unexpected fixture build arguments: $args"
+            }
+            if ($project.Binlog) {
+                if (-not $args[6].StartsWith("-bl:$windowsOutput") -or $args[7] -ne '--nologo' -or $args.Count -ne 8) {
+                    throw "Unexpected fixture build arguments: $args"
+                }
+            } elseif ($args[6] -ne '--nologo' -or $args.Count -ne 7) {
                 throw "Unexpected fixture build arguments: $args"
             }
             foreach ($file in $project.Files) {
@@ -420,12 +449,12 @@ $ExecutionContext.SessionState.Module.OnRemove = {
         $function:dotnet = ${function:dotnet}.GetNewClosure()
         $sentinels = @(
             foreach ($neighbor in 'output-a', 'output-b') {
-                foreach ($directory in '.windows-cmdlets-build', '.windows-appinstaller-build', '.experimental-appinstall-build', (Join-Path 'Shmuelie.Windows' '0.1.0')) {
+                foreach ($directory in '.predictor-build', '.windows-cmdlets-build', '.windows-appinstaller-build', '.experimental-appinstall-build', (Join-Path 'Shmuelie.Windows' '0.1.0')) {
                     New-BuildSentinel (Join-Path $script:caseRoot $neighbor $directory)
                 }
             }
         )
-        foreach ($directory in '.windows-cmdlets-build', '.windows-appinstaller-build') {
+        foreach ($directory in '.predictor-build', '.windows-cmdlets-build', '.windows-appinstaller-build') {
             $null = New-BuildSentinel (Join-Path $windowsOutput $directory)
         }
         $experimentalNeighbor = New-BuildSentinel (Join-Path $windowsOutput '.experimental-appinstall-build')
@@ -445,11 +474,11 @@ $ExecutionContext.SessionState.Module.OnRemove = {
             Test-Path -LiteralPath (Join-Path $artifact.FullName 'bin' 'en-US' 'Shmuelie.Windows.AppInstall.dll-Help.xml') | Should -BeFalse
             @(Get-ChildItem -LiteralPath (Join-Path $artifact.FullName 'bin' 'en-US') -File).Name |
                 Should -Be @('Shmuelie.Windows.AppInstaller.dll-Help.xml')
-            foreach ($directory in '.windows-cmdlets-build', '.windows-appinstaller-build') {
+            foreach ($directory in '.predictor-build', '.windows-cmdlets-build', '.windows-appinstaller-build') {
                 Test-Path -LiteralPath (Join-Path $windowsOutput $directory) | Should -BeFalse
             }
         }
-        $windowsCalls.Count | Should -Be 4
+        $windowsCalls.Count | Should -Be 6
         foreach ($sentinel in $sentinels + $experimentalNeighbor) {
             (Get-FileHash -LiteralPath $sentinel.Path).Hash | Should -Be $sentinel.Hash
         }

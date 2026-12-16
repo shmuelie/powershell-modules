@@ -204,6 +204,9 @@ Highlights:
 - `Get-AppInstallerApp` and `Update-AppInstallerApp` provide existing
   AppInstaller-managed application discovery and update-check requests.
 - `Get-WindowsTerminalSettings` and `Get-WindowsTerminalProfile` inspect Windows Terminal configuration.
+- Bundled `WindowsTerminalPredictor.dll` adds a `WindowsTerminal` PSReadLine
+  predictor for fuzzy `Get-WindowsTerminalProfile -Name` suggestions, with
+  optional fragment profile discovery when `-IncludeFragments` is present.
 - `Start-WindowsPerformanceRecorder` and `Stop-WindowsPerformanceRecorder` wrap WPR tracing.
 
 AppInstallManager is separate from these AppInstaller commands. Its five
