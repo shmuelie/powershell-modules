@@ -7,6 +7,13 @@ between releases this file tracks catalog-level changes under `[Unreleased]`.
 ## [Unreleased]
 
 ### Changed
+- Switched the GitHub Pages documentation site under `docs/` from Jekyll
+  (`docs/_config.yml`, `actions/jekyll-build-pages`) to DocFX (`docs/docfx.json`,
+  `docs/toc.yml`, `modern` template with search and GitHub source links) pinned
+  in `.config/dotnet-tools.json`. Updated `.github/workflows/pages.yml` to
+  validate DocFX builds with `--warningsAsErrors` on pull requests and deploy
+  `docs/_site` on pushes to `main`, and updated `build/Test-Modules.ps1` and
+  contributor docs accordingly. (Fixes #473.)
 - Improved CI validation speed in `.github/workflows/ci.yml` and
   `.github/workflows/publish-module.yml` by caching NuGet packages and Pester
   6.x, building modules in parallel in `build/Test-Modules.ps1` and

@@ -2,8 +2,6 @@
 title: Installation
 ---
 
-**[Home](index.md) · [Modules](modules.md) · [Installation](installation.md) · [Contributing](contributing.md) · [GitHub](https://github.com/shmuelie/powershell-modules)**
-
 # Installation
 
 ## PowerShell Gallery

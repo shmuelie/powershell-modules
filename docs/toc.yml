@@ -1,0 +1,12 @@
+- name: Home
+  href: index.md
+- name: Modules
+  href: modules.md
+- name: Installation
+  href: installation.md
+- name: Contributing
+  href: contributing.md
+- name: Experimental AppInstall
+  href: appinstall.md
+- name: GitHub
+  href: https://github.com/shmuelie/powershell-modules

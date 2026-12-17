@@ -1,4 +1,6 @@
 artifacts/
+docs/_site/
+_site/
 **/bin/
 **/obj/
 *.nupkg
