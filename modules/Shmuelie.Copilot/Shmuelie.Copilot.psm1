@@ -36,9 +36,11 @@ $ExecutionContext.SessionState.Module.OnRemove = {
 
 Export-ModuleMember -Function @(
     'Get-CopilotMarketplace', 'Register-CopilotMarketplace',
-    'Unregister-CopilotMarketplace', 'Get-CopilotMarketplacePlugin',
+    'Unregister-CopilotMarketplace', 'Update-CopilotMarketplace',
+    'Get-CopilotMarketplacePlugin',
     'Get-CopilotMcpServer', 'Register-CopilotMcpServer', 'Unregister-CopilotMcpServer',
-    'Get-CopilotPlugin', 'Update-CopilotPlugin', 'Install-CopilotPlugin',
+    'Get-CopilotPlugin', 'Enable-CopilotPlugin', 'Disable-CopilotPlugin',
+    'Update-CopilotPlugin', 'Install-CopilotPlugin',
     'Uninstall-CopilotPlugin', 'Merge-CopilotSession', 'Compress-CopilotSession',
     'Repair-CopilotSessionEvents', 'Get-CopilotSession', 'Select-CopilotSession',
     'Remove-CopilotSession', 'Rename-CopilotSession', 'Resume-CopilotSession',
