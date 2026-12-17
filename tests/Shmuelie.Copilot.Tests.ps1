@@ -8135,3 +8135,139 @@ Describe 'Copilot launch flags, MCP enhancements, and remote/import sessions' -T
         }
     }
 }
+
+Describe 'Copilot config, skill, instruction, and LSP cmdlets' -Tag 'CopilotConfigSkillInspect' {
+    It 'reads, sets, and removes Copilot config settings across scopes with -- safety for dash values' {
+        InModuleScope Shmuelie.Copilot {
+            $script:captured = [System.Collections.Generic.List[string]]::new()
+            Mock Invoke-CopilotPredictorCacheInvalidation { }
+            Mock Invoke-CopilotCliCapture {
+                param($Arguments)
+                $joined = $Arguments -join ' '
+                $script:captured.Add($joined)
+                if ($joined -eq 'config --repo --list --json') {
+                    return [pscustomobject]@{ ExitCode = 0; Output = @('{"theme":"github","autoUpdate":true}') }
+                }
+                if ($joined -eq 'config footer.showQuota') {
+                    return [pscustomobject]@{ ExitCode = 0; Output = @('off') }
+                }
+                return [pscustomobject]@{ ExitCode = 0; Output = @() }
+            }
+
+            $all = @(Get-CopilotConfig -Scope Repo)
+            $all | Should -HaveCount 2
+            $all[0].PSTypeNames | Should -Contain 'CopilotConfigSetting'
+            $all[0].Key | Should -Be 'autoUpdate'
+            $all[0].Value | Should -BeTrue
+            $all[0].Scope | Should -Be 'Repo'
+            $all[1].Key | Should -Be 'theme'
+            $all[1].Value | Should -Be 'github'
+
+            (Get-CopilotConfig -Key 'footer.showQuota') | Should -Be 'off'
+
+            Set-CopilotConfig -Key 'powershellFlags' -Value '-NoProfile' -Scope Local -Confirm:$false
+            Set-CopilotConfig -Key 'theme' -Value 'dark' -WhatIf
+            Remove-CopilotConfig -Key 'allowedUrls' -Value 'github.com' -Scope Repo -Confirm:$false
+            Remove-CopilotConfig -Key 'theme' -Confirm:$false
+            Remove-CopilotConfig -Key 'theme' -WhatIf
+
+            $script:captured | Should -Be @(
+                'config --repo --list --json'
+                'config footer.showQuota'
+                'config --local powershellFlags -- -NoProfile'
+                'config --repo --rm allowedUrls github.com'
+                'config --rm theme'
+            )
+
+            { Set-CopilotConfig -Key 'bad&key' -Value 'ok' -Confirm:$false } | Should -Throw '*Unsafe*'
+            { Remove-CopilotConfig -Key 'bad|key' -Confirm:$false } | Should -Throw '*Unsafe*'
+        }
+    }
+
+    It 'lists, adds, enables, disables, and removes skills while protecting builtin/plugin skills' {
+        InModuleScope Shmuelie.Copilot {
+            $script:captured = [System.Collections.Generic.List[string]]::new()
+            Mock Invoke-CopilotPredictorCacheInvalidation { }
+            Mock Invoke-CopilotCliCapture {
+                param($Arguments)
+                $joined = $Arguments -join ' '
+                $script:captured.Add($joined)
+                if ($joined -eq 'skill list --json') {
+                    return [pscustomobject]@{
+                        ExitCode = 0
+                        Output   = @('[{"name":"my-skill","description":"Custom","source":"personal","path":"C:\\skills\\my-skill","enabled":true},{"name":"core-skill","description":"Built-in","source":"builtin","path":"C:\\pkg\\core","enabled":false}]')
+                    }
+                }
+                return [pscustomobject]@{ ExitCode = 0; Output = @() }
+            }
+
+            $skills = @(Get-CopilotSkill)
+            $skills | Should -HaveCount 2
+            $skills[0].PSTypeNames | Should -Contain 'CopilotSkill'
+            $skills[0].Removable | Should -BeTrue
+            $skills[1].Removable | Should -BeFalse
+
+            @(Get-CopilotSkill -Source personal) | Should -HaveCount 1
+
+            Add-CopilotSkill -Source '.\demo\SKILL.md' -Project -Confirm:$false
+            Add-CopilotSkill -Source '.\demo\SKILL.md' -WhatIf
+            $skills[0] | Disable-CopilotSkill -Confirm:$false
+            $skills[1] | Enable-CopilotSkill -Confirm:$false
+            $skills[0] | Remove-CopilotSkill -Confirm:$false
+
+            $errs = @()
+            $skills[1] | Remove-CopilotSkill -Confirm:$false -ErrorAction Continue -ErrorVariable errs 2>$null
+            $errs | Should -HaveCount 1
+            $errs[0].Exception.Message | Should -Match 'not removable'
+
+            $script:captured | Should -Be @(
+                'skill list --json'
+                'skill list --json'
+                'skill add --project .\demo\SKILL.md'
+                'skill disable my-skill'
+                'skill enable core-skill'
+                'skill remove my-skill'
+            )
+
+            { Enable-CopilotSkill -Name 'bad&skill' -Confirm:$false } | Should -Throw '*Unsafe*'
+        }
+    }
+
+    It 'inspects instructions and LSP servers via --json and fails closed on invalid JSON' {
+        InModuleScope Shmuelie.Copilot {
+            Mock Invoke-CopilotCliCapture {
+                [pscustomobject]@{
+                    ExitCode = 0
+                    Output   = @('[{"id":"repo-copilot","label":".github/copilot-instructions.md","location":"repository","type":"repo","sourcePath":".github/copilot-instructions.md","defaultDisabled":false},{"id":"home-copilot","label":"Home","location":"user","type":"home","sourcePath":"C:\\u\\.copilot\\copilot-instructions.md","defaultDisabled":false}]')
+                }
+            } -ParameterFilter { ($Arguments -join ' ') -eq 'instruction list --json' }
+
+            $repoInst = @(Get-CopilotInstruction -Location repository)
+            $repoInst | Should -HaveCount 1
+            $repoInst[0].PSTypeNames | Should -Contain 'CopilotInstruction'
+            $repoInst[0].Id | Should -Be 'repo-copilot'
+
+            Mock Invoke-CopilotCliCapture {
+                [pscustomobject]@{
+                    ExitCode = 0
+                    Output   = @('[{"name":"csharp","command":"csharp-ls","extensions":[".cs",".csx"],"source":"plugin","sourcePlugin":"dotnet","enabled":true}]')
+                }
+            } -ParameterFilter { ($Arguments -join ' ') -eq 'lsp list --json' }
+
+            $lsps = @(Get-CopilotLspServer 'cs*')
+            $lsps | Should -HaveCount 1
+            $lsps[0].PSTypeNames | Should -Contain 'CopilotLspServer'
+            $lsps[0].Name | Should -Be 'csharp'
+            $lsps[0].Extensions | Should -Be @('.cs', '.csx')
+            $lsps[0].Plugin | Should -Be 'dotnet'
+
+            Mock Invoke-CopilotCliCapture {
+                [pscustomobject]@{ ExitCode = 0; Output = @('{broken') }
+            } -ParameterFilter { ($Arguments -join ' ') -eq 'lsp list --json' }
+            $errs = @()
+            @(Get-CopilotLspServer -ErrorAction Continue -ErrorVariable errs 2>$null) | Should -HaveCount 0
+            $errs | Should -Not -BeNullOrEmpty
+            $errs[-1].FullyQualifiedErrorId | Should -BeLike 'CopilotDiscoveryInvalidResult,*'
+        }
+    }
+}
