@@ -39,10 +39,11 @@ Export-ModuleMember -Function @(
     'Unregister-CopilotMarketplace', 'Update-CopilotMarketplace',
     'Get-CopilotMarketplacePlugin',
     'Get-CopilotMcpServer', 'Register-CopilotMcpServer', 'Unregister-CopilotMcpServer',
+    'Enable-CopilotMcpServer', 'Disable-CopilotMcpServer',
     'Get-CopilotPlugin', 'Enable-CopilotPlugin', 'Disable-CopilotPlugin',
     'Update-CopilotPlugin', 'Install-CopilotPlugin',
     'Uninstall-CopilotPlugin', 'Merge-CopilotSession', 'Compress-CopilotSession',
-    'Repair-CopilotSessionEvents', 'Get-CopilotSession', 'Select-CopilotSession',
+    'Repair-CopilotSessionEvents', 'Get-CopilotSession', 'Import-CopilotSession', 'Select-CopilotSession',
     'Remove-CopilotSession', 'Rename-CopilotSession', 'Resume-CopilotSession',
     'Get-CopilotLaunchPlan', 'Start-Copilot'
 )

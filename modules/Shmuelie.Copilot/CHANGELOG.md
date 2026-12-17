@@ -7,6 +7,25 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- New native CLI launch flags on `Get-CopilotLaunchPlan` and `Start-Copilot`:
+  `-Sandbox` (`--sandbox`), `-SyncSession` (`--sync-session=<on|off>`),
+  `-TrustFolder` (`--trust-folder`, prompt-mode only), `-Decision`
+  (`--decision <boolean|choice>`), `-Choice` (repeatable `--choice`, requires
+  `-Prompt` and `-Decision choice` with at least two choices), `-Blind`
+  (`--blind`, requires `-Model`), `-DisableClientTelemetry`
+  (`--disable-client-telemetry`), and `-ExtensionPreload` (repeatable
+  `--extension-preload`). (Fixes #438.)
+- `Enable-CopilotMcpServer` and `Disable-CopilotMcpServer` cmdlets wrapping
+  `copilot mcp enable`/`disable` with `-Name`, pipeline `-InputObject`,
+  symlink-protection checks, `SupportsShouldProcess`, and predictor cache
+  invalidation; `-Detailed` / `-ShowSecrets` on `Get-CopilotMcpServer`
+  (`copilot mcp get <name> --json [--show-secrets]`); and `-ShowSecrets` /
+  `-PassThru` (`--json`) on `Register-CopilotMcpServer`. (Fixes #444.)
+- `-Remote` (with optional `-Repository` and `-Limit`) on `Get-CopilotSession`
+  backed by `copilot sessions list --remote --json`, plus
+  `Import-CopilotSession` wrapping `copilot sessions import` with `-Path`,
+  `-Name`, `-WorkingDirectory`, `-DryRun`, `SupportsShouldProcess`, and
+  predictor cache invalidation. (Fixes #445.)
 - `Enable-CopilotPlugin` and `Disable-CopilotPlugin` cmdlets wrapping
   `copilot plugin enable <name>` and `copilot plugin disable <name>`, supporting
   `-Name`, pipeline `-InputObject` from `Get-CopilotPlugin`, unmanaged plugin
@@ -27,6 +46,10 @@ Versions change only when a release is cut; unreleased work stays under
   installs. (Fixes #443.)
 
 ### Changed
+- Relaxed `-AutoTier` on `Get-CopilotLaunchPlan` and `Start-Copilot` from a
+  hardcoded `[ValidateSet]` to an `ArgumentCompleter` + non-empty validation so
+  newly advertised catalog routing profile IDs are passed through, and refreshed
+  `Get-CopilotModelCompletion` suggestions. (Fixes #438.)
 - `Get-CopilotMarketplace` and `Get-CopilotMarketplacePlugin` now prefer native
   `--json` output (`copilot plugin marketplace list --json` and
   `copilot plugin marketplace browse <name> --json`) with schema validation and

@@ -138,8 +138,10 @@ function Start-Copilot {
         Set the reasoning effort level.
 
     .PARAMETER AutoTier
-        Set the Auto routing preference: efficiency, balance, or intelligence.
-        If combined with -Model, the model must be 'auto'.
+        Set the Auto routing profile by its advertised catalog ID (for example,
+        efficiency, balance, or intelligence). Tab completion suggests common
+        profile IDs without restricting newly advertised catalog values. If
+        combined with -Model, the model must be 'auto'.
 
     .PARAMETER AddDir
         One or more directories to grant file access to.
@@ -362,6 +364,41 @@ function Start-Copilot {
         subprocesses with a local copilot-sdk/ folder (advanced; invalid paths
         fall back to the bundled SDK).
 
+    .PARAMETER Sandbox
+        Run this session's shell commands inside the OS-level sandbox for this
+        run only (maps to --sandbox; does not change your saved sandbox setting).
+
+    .PARAMETER SyncSession
+        Enable or disable read-only account history sync for this run only
+        ('on' or 'off'; maps to --sync-session=<on|off>). Does not enable
+        incoming remote control.
+
+    .PARAMETER TrustFolder
+        Trust the resolved working directory's configuration for one new
+        prompt-mode session only (maps to --trust-folder; requires -Prompt).
+
+    .PARAMETER Decision
+        Use one-shot decision inference instead of the agent loop ('boolean' or
+        'choice'; maps to --decision; requires -Prompt). When set to 'choice',
+        provide at least two -Choice values.
+
+    .PARAMETER Choice
+        Allowed answers for -Decision choice (maps to repeatable --choice;
+        requires -Prompt and -Decision choice, with at least two values).
+
+    .PARAMETER Blind
+        Hide model identity and usage details for blind model evaluation for
+        this launch (maps to --blind; requires -Model).
+
+    .PARAMETER DisableClientTelemetry
+        Disable Copilot-owned GitHub and Entra client telemetry for this launch
+        (maps to --disable-client-telemetry).
+
+    .PARAMETER ExtensionPreload
+        One or more trusted Node.js module paths (.cjs or .mjs) to preload into
+        every extension process in load order (maps to repeatable
+        --extension-preload).
+
     .PARAMETER Acp
         Start as an Agent Client Protocol (ACP) server.
 
@@ -496,7 +533,11 @@ function Start-Copilot {
         [ValidateSet('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')]
         [string]$ReasoningEffort,
 
-        [ValidateSet('efficiency', 'balance', 'intelligence')]
+        [ArgumentCompleter({
+            param($commandName, $parameterName, $wordToComplete)
+            @('efficiency', 'balance', 'intelligence') | Where-Object { $_ -like "$wordToComplete*" }
+        })]
+        [ValidateNotNullOrEmpty()]
         [string]$AutoTier,
 
         [string[]]$AddDir,
@@ -636,6 +677,26 @@ function Start-Copilot {
         [switch]$NoEagerPowerShellResolution,
 
         [string]$ExtensionSdkPath,
+
+        [switch]$Sandbox,
+
+        [ValidateSet('on', 'off')]
+        [string]$SyncSession,
+
+        [switch]$TrustFolder,
+
+        [ValidateSet('boolean', 'choice')]
+        [string]$Decision,
+
+        [ValidateNotNullOrEmpty()]
+        [string[]]$Choice,
+
+        [switch]$Blind,
+
+        [switch]$DisableClientTelemetry,
+
+        [ValidateNotNullOrEmpty()]
+        [string[]]$ExtensionPreload,
 
         [switch]$Acp,
 

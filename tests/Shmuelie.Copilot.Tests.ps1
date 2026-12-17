@@ -7961,3 +7961,177 @@ Describe 'Copilot plugin and marketplace CLI enhancements' -Tag 'CopilotPluginMa
         }
     }
 }
+
+Describe 'Copilot launch flags, MCP enhancements, and remote/import sessions' -Tag 'CopilotLaunchMcpSessions' {
+    BeforeEach {
+        $testHome = Join-Path $TestDrive ('launch-mcp-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $testHome -Force | Out-Null
+        Mock -ModuleName Shmuelie.Copilot -CommandName Get-CopilotHome -MockWith { $testHome }
+        Add-FakeCopilot -Path (Join-Path $TestDrive 'bin')
+    }
+
+    It 'maps all new launch flags and accepts custom -AutoTier IDs in Get-CopilotLaunchPlan and Start-Copilot -PassThru' {
+        $plan = Start-Copilot -PassThru -DeferResume -Prompt 'Classify this issue' `
+            -Model auto -AutoTier 'custom-tier-v2' `
+            -Sandbox -SyncSession off -TrustFolder `
+            -Decision choice -Choice 'bug', 'feature' `
+            -Blind -DisableClientTelemetry `
+            -ExtensionPreload 'C:\ext\one.mjs', 'C:\ext\two.cjs'
+
+        $plan.Args | Should -Contain '--sandbox'
+        $plan.Args | Should -Contain '--sync-session=off'
+        $plan.Args | Should -Contain '--trust-folder'
+        $plan.Args | Should -Contain '--blind'
+        $plan.Args | Should -Contain '--disable-client-telemetry'
+
+        $autoTierIdx = [array]::IndexOf($plan.Args, '--auto-tier')
+        $autoTierIdx | Should -BeGreaterOrEqual 0
+        $plan.Args[$autoTierIdx + 1] | Should -Be 'custom-tier-v2'
+
+        $decisionIdx = [array]::IndexOf($plan.Args, '--decision')
+        $decisionIdx | Should -BeGreaterOrEqual 0
+        $plan.Args[$decisionIdx + 1] | Should -Be 'choice'
+
+        $choices = for ($i = 0; $i -lt $plan.Args.Count - 1; $i++) { if ($plan.Args[$i] -eq '--choice') { $plan.Args[$i + 1] } }
+        $choices | Should -Be @('bug', 'feature')
+
+        $preloads = for ($i = 0; $i -lt $plan.Args.Count - 1; $i++) { if ($plan.Args[$i] -eq '--extension-preload') { $plan.Args[$i + 1] } }
+        $preloads | Should -Be @('C:\ext\one.mjs', 'C:\ext\two.cjs')
+    }
+
+    It 'enforces launch flag preconditions for -Blind, -TrustFolder, -Decision, and -Choice' {
+        { Get-CopilotLaunchPlan -DeferResume -Blind } | Should -Throw '*-Blind requires -Model*'
+        { Get-CopilotLaunchPlan -DeferResume -TrustFolder } | Should -Throw '*-TrustFolder requires -Prompt*'
+        { Get-CopilotLaunchPlan -DeferResume -Decision boolean } | Should -Throw '*-Decision requires -Prompt*'
+        { Get-CopilotLaunchPlan -DeferResume -Prompt 'test' -Choice 'a', 'b' } | Should -Throw '*-Choice requires -Decision choice*'
+        { Get-CopilotLaunchPlan -DeferResume -Prompt 'test' -Decision choice -Choice 'only-one' } | Should -Throw '*at least two -Choice values*'
+    }
+
+    It 'enables and disables MCP servers with symlink protection and honors -WhatIf' {
+        $mcpHome = Join-Path $TestDrive ('mcp-toggle-' + [guid]::NewGuid().ToString('N'))
+        $cfgDir = Join-Path $mcpHome '.copilot'
+        $null = New-Item -Path $cfgDir -ItemType Directory -Force
+        $cfgPath = Join-Path $cfgDir 'mcp-config.json'
+        Set-Content -LiteralPath $cfgPath -Value '{"mcpServers":{}}'
+
+        InModuleScope Shmuelie.Copilot -Parameters @{ McpHome = $mcpHome; CfgPath = $cfgPath } {
+            param($McpHome, $CfgPath)
+            $script:captured = [System.Collections.Generic.List[string]]::new()
+            function script:FakeCopilotCli {
+                $script:captured.Add(($args -join ' '))
+                $global:LASTEXITCODE = 0
+            }
+            Mock Get-CopilotHome { $McpHome }
+            Mock Resolve-CliExe { 'FakeCopilotCli' }
+            Mock Invoke-CopilotPredictorCacheInvalidation { }
+
+            Enable-CopilotMcpServer -Name 'github' -Confirm:$false
+            Disable-CopilotMcpServer -Name 'github' -Confirm:$false
+            [pscustomobject]@{ Name = 'context7' } | Enable-CopilotMcpServer -Confirm:$false
+            Enable-CopilotMcpServer -Name 'github' -WhatIf
+            Disable-CopilotMcpServer -Name 'github' -WhatIf
+
+            $script:captured | Should -Be @(
+                'mcp enable github'
+                'mcp disable github'
+                'mcp enable context7'
+            )
+
+            { Enable-CopilotMcpServer -Name 'bad&name' -Confirm:$false } | Should -Throw '*Unsafe*'
+            { Disable-CopilotMcpServer -Name 'bad|name' -Confirm:$false } | Should -Throw '*Unsafe*'
+
+            Mock Get-Item {
+                [pscustomobject]@{ LinkType = 'SymbolicLink'; LinkTarget = 'C:\dotfiles\mcp-config.json' }
+            } -ParameterFilter { $LiteralPath -eq $CfgPath }
+            { Enable-CopilotMcpServer -Name 'github' -Confirm:$false } | Should -Throw '*symbolic link*'
+            { Disable-CopilotMcpServer -Name 'github' -Confirm:$false } | Should -Throw '*symbolic link*'
+        }
+    }
+
+    It 'fetches MCP server details via Get-CopilotMcpServer -Detailed and supports Register-CopilotMcpServer -PassThru/-ShowSecrets' {
+        $mcpHome = Join-Path $TestDrive ('mcp-detail-' + [guid]::NewGuid().ToString('N'))
+        $null = New-Item -Path (Join-Path $mcpHome '.copilot') -ItemType Directory -Force
+        Set-Content -LiteralPath (Join-Path $mcpHome '.copilot' 'mcp-config.json') -Value '{"mcpServers":{}}'
+
+        InModuleScope Shmuelie.Copilot -Parameters @{ McpHome = $mcpHome } {
+            param($McpHome)
+            Mock Get-CopilotHome { $McpHome }
+            Mock Invoke-CopilotDiscovery {
+                @('{"github":{"type":"stdio","command":"npx","args":["-y","mcp-github"],"source":"user","enabled":true,"tools":["*"],"env":{"TOKEN":"visible"},"timeout":30000}}')
+            } -ParameterFilter { ($Arguments -join ' ') -eq 'mcp get github --json --show-secrets' }
+
+            $detail = Get-CopilotMcpServer -Name 'github' -Detailed -ShowSecrets
+            $detail.PSTypeNames | Should -Contain 'CopilotMcpServerDetail'
+            $detail.Name | Should -Be 'github'
+            $detail.Type | Should -Be 'stdio'
+            $detail.Command | Should -Be 'npx'
+            $detail.Args | Should -Be '-y mcp-github'
+            $detail.Tools | Should -Be '*'
+            $detail.Env['TOKEN'] | Should -Be 'visible'
+            $detail.Timeout | Should -Be 30000
+
+            $script:addCaptured = [System.Collections.Generic.List[string]]::new()
+            function script:FakeCopilotAdd {
+                $script:addCaptured.Add(($args -join ' '))
+                $global:LASTEXITCODE = 0
+                '{"docs":{"type":"http","url":"https://docs.example.test/mcp","source":"user","enabled":true,"tools":"*"}}'
+            }
+            Mock Resolve-CliExe { 'FakeCopilotAdd' }
+            Mock Invoke-CopilotPredictorCacheInvalidation { }
+
+            $added = Register-CopilotMcpServer -Name 'docs' -Transport http -Url 'https://docs.example.test/mcp' -ShowSecrets -PassThru -Confirm:$false
+            $script:addCaptured | Should -Be @('mcp add --transport http --show-secrets --json docs https://docs.example.test/mcp')
+            $added.Name | Should -Be 'docs'
+            $added.Url | Should -Be 'https://docs.example.test/mcp'
+        }
+    }
+
+    It 'lists remote sessions via Get-CopilotSession -Remote and imports transcripts via Import-CopilotSession' {
+        $transcript = Join-Path $TestDrive ('transcript-' + [guid]::NewGuid().ToString('N') + '.jsonl')
+        $workDir = Join-Path $TestDrive ('import-wd-' + [guid]::NewGuid().ToString('N'))
+        $null = New-Item -Path $workDir -ItemType Directory -Force
+        Set-Content -LiteralPath $transcript -Value '{"type":"session.start"}'
+
+        InModuleScope Shmuelie.Copilot -Parameters @{ Transcript = $transcript; WorkDir = $workDir } {
+            param($Transcript, $WorkDir)
+            Mock Invoke-CopilotCliCapture {
+                [pscustomobject]@{
+                    ExitCode = 0
+                    Output   = @('{"sessions":[{"source":"remote","resumeId":"rem-1","taskId":"task-1","name":"Older Remote","createdAt":"2026-12-15T10:00:00Z","modifiedAt":"2026-12-15T12:00:00Z","repository":"owner/repo","branch":"main"},{"source":"remote","resumeId":"rem-2","taskId":"task-2","name":"Newer Remote","createdAt":"2026-12-16T10:00:00Z","modifiedAt":"2026-12-16T12:00:00Z","repository":"owner/repo","branch":"feat"}]}')
+                }
+            } -ParameterFilter { ($Arguments -join ' ') -eq 'sessions list --remote --json --repo owner/repo --limit 5' }
+
+            $remote = @(Get-CopilotSession -Remote -Repository 'owner/repo' -Limit 5)
+            $remote | Should -HaveCount 2
+            $remote[0].Id | Should -Be 'rem-2'
+            $remote[0].TaskId | Should -Be 'task-2'
+            $remote[0].Source | Should -Be 'remote'
+            $remote[0].Summary | Should -Be 'Newer Remote'
+            $remote[1].Id | Should -Be 'rem-1'
+
+            $script:importCalls = [System.Collections.Generic.List[string]]::new()
+            $script:invalidations = 0
+            Mock Invoke-CopilotPredictorCacheInvalidation { $script:invalidations++ }
+            Mock Invoke-CopilotCliCapture {
+                param($Arguments)
+                $script:importCalls.Add(($Arguments -join ' '))
+                [pscustomobject]@{ ExitCode = 0; Output = @('{"sessionId":"imported-123","valid":true}') }
+            } -ParameterFilter { $Arguments[0] -eq 'sessions' -and $Arguments[1] -eq 'import' }
+
+            $dry = Import-CopilotSession -Path $Transcript -DryRun -Confirm:$false
+            $dry.valid | Should -BeTrue
+            $script:invalidations | Should -Be 0
+
+            $imported = Import-CopilotSession -Path $Transcript -Name 'Imported Review' -WorkingDirectory $WorkDir -Confirm:$false
+            $imported.sessionId | Should -Be 'imported-123'
+            $script:invalidations | Should -Be 1
+
+            Import-CopilotSession -Path $Transcript -WhatIf
+            $script:importCalls.Count | Should -Be 2
+            $script:importCalls[0] | Should -Be "sessions import --output json --dry-run $Transcript"
+            $script:importCalls[1] | Should -Be "sessions import --output json --name Imported Review --working-directory $WorkDir $Transcript"
+
+            { Import-CopilotSession -Path $WorkDir -Confirm:$false } | Should -Throw '*existing filesystem file*'
+        }
+    }
+}

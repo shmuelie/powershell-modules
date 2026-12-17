@@ -91,6 +91,16 @@ function Get-CopilotSession {
         Skip reading events.jsonl to count EventCount. Metadata and EventSize are
         still populated, making queries faster when EventCount is not needed.
 
+    .PARAMETER Remote
+        List remote Mission Control sessions for the signed-in account using
+        'copilot sessions list --remote --json' without starting an interactive
+        session or login flow. Optionally filter by exact -Repository
+        (owner/name) and cap results with -Limit (1-100).
+
+    .PARAMETER Limit
+        Maximum number of remote sessions to return (1-100). Only valid with
+        -Remote.
+
     .EXAMPLE
         Get-CopilotSession
         # Lists sessions for the current repository and branch, or current directory.
@@ -123,6 +133,7 @@ function Get-CopilotSession {
         [string]$Id,
 
         [Parameter(ParameterSetName = 'Filter')]
+        [Parameter(ParameterSetName = 'Remote')]
         [SupportsWildcards()]
         [ValidateNotNullOrEmpty()]
         [string]$Repository,
@@ -149,8 +160,53 @@ function Get-CopilotSession {
         [ValidateScript({ $_ -gt [timespan]::Zero }, ErrorMessage = 'OlderThan must be a positive TimeSpan.')]
         [timespan]$OlderThan,
 
-        [switch]$SkipEventCount
+        [Parameter(ParameterSetName = 'Filter')]
+        [Parameter(ParameterSetName = 'ById')]
+        [switch]$SkipEventCount,
+
+        [Parameter(ParameterSetName = 'Remote', Mandatory)]
+        [switch]$Remote,
+
+        [Parameter(ParameterSetName = 'Remote')]
+        [ValidateRange(1, 100)]
+        [int]$Limit
     )
+
+    if ($Remote) {
+        $remoteArgs = @('sessions', 'list', '--remote', '--json')
+        if ($PSBoundParameters.ContainsKey('Repository')) {
+            Assert-CopilotShimArgument -Value $Repository -ParameterName 'Repository' -Pattern '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'
+            $remoteArgs += '--repo', $Repository
+        }
+        if ($PSBoundParameters.ContainsKey('Limit')) {
+            $remoteArgs += '--limit', "$Limit"
+        }
+
+        $result = Invoke-CopilotCliCapture -Arguments $remoteArgs
+        if ($result.ExitCode -isnot [int] -or $result.ExitCode -ne 0) {
+            Write-CopilotDiscoveryFailure -Arguments $remoteArgs -Result $result
+            return
+        }
+
+        try {
+            $remoteSessions = @(ConvertFrom-CopilotRemoteSessionJson -Output $result.Output)
+        } catch {
+            $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
+                $_.Exception,
+                'CopilotDiscoveryInvalidResult',
+                [System.Management.Automation.ErrorCategory]::InvalidData,
+                ($result.Output -join [Environment]::NewLine)))
+            return
+        }
+
+        if ($remoteSessions.Count -eq 1) {
+            return $remoteSessions[0]
+        }
+        if ($remoteSessions.Count -gt 1) {
+            $remoteSessions | Sort-Object UpdatedAt -Descending
+        }
+        return
+    }
 
     $stringFilters = @{}
     foreach ($field in 'Repository', 'Branch', 'Cwd', 'Summary') {

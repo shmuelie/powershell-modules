@@ -28,6 +28,12 @@ function Register-CopilotMcpServer {
         list of tool names.
     .PARAMETER TimeoutMilliseconds
         Timeout in milliseconds. Must be between 1 and 4294967295.
+    .PARAMETER ShowSecrets
+        Include unmasked environment variable and header values in the CLI
+        output (maps to --show-secrets).
+    .PARAMETER PassThru
+        Pass --json to 'copilot mcp add' and return the parsed added server
+        configuration object.
     .EXAMPLE
         Register-CopilotMcpServer -Name context7 -Transport http -Url https://mcp.context7.com/mcp
         Adds a remote HTTP MCP server.
@@ -62,7 +68,11 @@ function Register-CopilotMcpServer {
 
         [Alias('Timeout')]
         [ValidateRange(1, [uint32]::MaxValue)]
-        [uint32]$TimeoutMilliseconds
+        [uint32]$TimeoutMilliseconds,
+
+        [switch]$ShowSecrets,
+
+        [switch]$PassThru
     )
     Assert-CopilotShimArgument -Value $Name -ParameterName 'Name' -Pattern '^[A-Za-z0-9][A-Za-z0-9._-]*$'
     if ($Command) { Assert-CopilotShimTextArgument -Value $Command -ParameterName 'Command' }
@@ -96,6 +106,8 @@ function Register-CopilotMcpServer {
             if ($Tools -eq '') { $addArgs += '--tools=' } else { $addArgs += '--tools', $Tools }
         }
         if ($PSBoundParameters.ContainsKey('TimeoutMilliseconds')) { $addArgs += '--timeout', "$TimeoutMilliseconds" }
+        if ($ShowSecrets) { $addArgs += '--show-secrets' }
+        if ($PassThru) { $addArgs += '--json' }
         $addArgs += $Name
         if ($Transport -eq 'stdio') {
             $addArgs += '--'
@@ -105,11 +117,21 @@ function Register-CopilotMcpServer {
             if ($Url) { $addArgs += $Url }
         }
         Assert-CopilotMcpConfigNotSymbolicLink
-        & $copilotExe @addArgs 2>&1
+        $output = & $copilotExe @addArgs 2>&1
         if ($LASTEXITCODE -ne 0) {
             Write-Error "Failed to add MCP server: $Name"
         } else {
             Invoke-CopilotPredictorCacheInvalidation
+            if ($PassThru) {
+                $json = ($output | ForEach-Object { "$_" }) -join [Environment]::NewLine
+                try {
+                    ConvertFrom-CopilotMcpServerDetailJson -Json $json -Name $Name
+                } catch {
+                    Write-Error -Exception $_.Exception -ErrorId CopilotMcpServerJsonInvalid -Category InvalidData
+                }
+            } else {
+                $output
+            }
         }
     }
 }

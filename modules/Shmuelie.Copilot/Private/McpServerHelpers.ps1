@@ -168,3 +168,86 @@ function ConvertFrom-CopilotMcpServerListJson {
         }
     }
 }
+
+function ConvertFrom-CopilotMcpServerDetailJson {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Json,
+
+        [Parameter(Mandatory)]
+        [string]$Name
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Json)) {
+        throw [System.IO.InvalidDataException]::new('copilot mcp get --json returned an empty response.')
+    }
+
+    try {
+        $data = $Json | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+    } catch {
+        throw [System.IO.InvalidDataException]::new('copilot mcp get --json returned invalid JSON.', $_.Exception)
+    }
+
+    if ($data -isnot [System.Collections.IDictionary] -or $data.Count -eq 0) {
+        throw [System.IO.InvalidDataException]::new('copilot mcp get --json did not return a server object.')
+    }
+
+    $serverName = $Name
+    $server = $null
+    if ($data.Contains($Name) -and $data[$Name] -is [System.Collections.IDictionary]) {
+        $server = $data[$Name]
+    } elseif ($data.Count -eq 1) {
+        foreach ($kv in $data.GetEnumerator()) {
+            if ($kv.Value -is [System.Collections.IDictionary]) {
+                $serverName = [string]$kv.Key
+                $server = $kv.Value
+            }
+        }
+    }
+    if ($null -eq $server) {
+        $server = $data
+    }
+
+    $toolsText = ''
+    if ($server.Contains('tools') -and $null -ne $server['tools']) {
+        if ($server['tools'] -is [string]) {
+            $toolsText = [string]$server['tools']
+        } elseif ($server['tools'] -is [System.Collections.IEnumerable]) {
+            $toolsText = (@($server['tools']) | ForEach-Object { "$_" }) -join ','
+        } else {
+            throw [System.IO.InvalidDataException]::new("copilot mcp get --json returned an invalid 'tools' field.")
+        }
+    }
+
+    $typeValue = Get-CopilotMcpServerStringField -Server $server -Name 'type' -AllowEmpty
+    if (-not $typeValue) {
+        $typeValue = if ($server.Contains('url') -and $server['url']) { 'http' } elseif ($server.Contains('command') -and $server['command']) { 'stdio' } else { '' }
+    }
+
+    $enabledValue = $true
+    if ($server.Contains('enabled') -and $null -ne $server['enabled']) {
+        if ($server['enabled'] -isnot [bool]) {
+            throw [System.IO.InvalidDataException]::new("copilot mcp get --json returned a non-Boolean 'enabled' field.")
+        }
+        $enabledValue = [bool]$server['enabled']
+    }
+
+    [PSCustomObject]@{
+        PSTypeName   = 'CopilotMcpServerDetail'
+        Name         = $serverName
+        Type         = $typeValue
+        Command      = Get-CopilotMcpServerStringField -Server $server -Name 'command' -AllowEmpty
+        Args         = Get-CopilotMcpServerArgsText -Server $server
+        Url          = Get-CopilotMcpServerStringField -Server $server -Name 'url' -AllowEmpty
+        Cwd          = Get-CopilotMcpServerStringField -Server $server -Name 'cwd' -AllowEmpty
+        Source       = Get-CopilotMcpServerStringField -Server $server -Name 'source' -AllowEmpty
+        SourcePlugin = Get-CopilotMcpServerStringField -Server $server -Name 'sourcePlugin' -AllowEmpty
+        Enabled      = $enabledValue
+        Tools        = $toolsText
+        Env          = if ($server.Contains('env') -and $server['env'] -is [System.Collections.IDictionary]) { $server['env'] } else { @{} }
+        Headers      = if ($server.Contains('headers') -and $server['headers'] -is [System.Collections.IDictionary]) { $server['headers'] } else { @{} }
+        Timeout      = if ($server.Contains('timeout')) { $server['timeout'] } else { $null }
+    }
+}

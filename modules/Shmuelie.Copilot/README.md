@@ -17,12 +17,12 @@ Start-Copilot
 
 | Area | Commands |
 |---|---|
-| Launcher | `Start-Copilot`, `Get-CopilotLaunchPlan` (directory-aware planning with `-ChangeDir` / `-C`; GitHub-origin-gated `-Remote`; native host choices; optional `-SessionSelector`) |
-| Sessions | `Get-CopilotSession` / `Select-CopilotSession` (composable metadata and age filters; native host choices or `-SessionSelector` on selection), `Resume-CopilotSession`, `Rename-CopilotSession`, `Remove-CopilotSession` |
+| Launcher | `Start-Copilot`, `Get-CopilotLaunchPlan` (directory-aware planning with `-ChangeDir` / `-C`; GitHub-origin-gated `-Remote`; sandbox/decision/blind/telemetry/preload/sync-session flags; unconstrained catalog `-AutoTier`; native host choices; optional `-SessionSelector`) |
+| Sessions | `Get-CopilotSession` (local store scanning plus `-Remote` via native `copilot sessions list --remote --json`), `Import-CopilotSession`, `Select-CopilotSession` (composable metadata and age filters; native host choices or `-SessionSelector` on selection), `Resume-CopilotSession`, `Rename-CopilotSession`, `Remove-CopilotSession` |
 | Session maintenance | `Merge-CopilotSession`, `Compress-CopilotSession`, `Repair-CopilotSessionEvents` |
 | Plugins | `Get-CopilotPlugin`, `Install-CopilotPlugin` (marketplace, verified `--from-github`, or deprecated direct sources), `Enable-CopilotPlugin`, `Disable-CopilotPlugin`, `Update-CopilotPlugin` (per-plugin or `-All`), `Uninstall-CopilotPlugin` |
 | Marketplaces | `Get-CopilotMarketplace`, `Register-CopilotMarketplace`, `Update-CopilotMarketplace`, `Unregister-CopilotMarketplace`, `Get-CopilotMarketplacePlugin` |
-| MCP servers | `Get-CopilotMcpServer`, `Register-CopilotMcpServer`, `Unregister-CopilotMcpServer` (registration/removal protect symlink-managed configuration; MCP inventory includes enabled state and tool filters) |
+| MCP servers | `Get-CopilotMcpServer` (list or `-Detailed`/`-ShowSecrets` via `mcp get`), `Register-CopilotMcpServer` (`-ShowSecrets`, `-PassThru`), `Enable-CopilotMcpServer`, `Disable-CopilotMcpServer`, `Unregister-CopilotMcpServer` (mutating commands protect symlink-managed configuration; MCP inventory includes enabled state and tool filters) |
 
 When `bin/CopilotPredictor.dll` is present in the built module artifact, import
 registers a bundled PSReadLine command predictor named `Copilot`. It provides
