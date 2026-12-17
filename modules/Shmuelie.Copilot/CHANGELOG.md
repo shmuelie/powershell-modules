@@ -7,6 +7,17 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `Get-CopilotConfig`, `Set-CopilotConfig`, and `Remove-CopilotConfig` cmdlets
+  wrapping `copilot config` across Global, Repo, and Local scopes, with JSON
+  list parsing, safe `--` handling for dash-prefixed values, and
+  `SupportsShouldProcess`. (Fixes #476.)
+- `Get-CopilotSkill`, `Add-CopilotSkill`, `Remove-CopilotSkill`,
+  `Enable-CopilotSkill`, and `Disable-CopilotSkill` cmdlets wrapping
+  `copilot skill` with JSON discovery, `-Project` support, non-removable
+  builtin/plugin guardrails, and `SupportsShouldProcess`. (Fixes #477.)
+- `Get-CopilotInstruction` and `Get-CopilotLspServer` inspection cmdlets
+  wrapping `copilot instruction list --json` and `copilot lsp list --json` with
+  typed output and fail-closed error handling. (Fixes #478.)
 - New native CLI launch flags on `Get-CopilotLaunchPlan` and `Start-Copilot`:
   `-Sandbox` (`--sandbox`), `-SyncSession` (`--sync-session=<on|off>`),
   `-TrustFolder` (`--trust-folder`, prompt-mode only), `-Decision`

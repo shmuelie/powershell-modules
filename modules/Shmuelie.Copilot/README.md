@@ -23,6 +23,9 @@ Start-Copilot
 | Plugins | `Get-CopilotPlugin`, `Install-CopilotPlugin` (marketplace, verified `--from-github`, or deprecated direct sources), `Enable-CopilotPlugin`, `Disable-CopilotPlugin`, `Update-CopilotPlugin` (per-plugin or `-All`), `Uninstall-CopilotPlugin` |
 | Marketplaces | `Get-CopilotMarketplace`, `Register-CopilotMarketplace`, `Update-CopilotMarketplace`, `Unregister-CopilotMarketplace`, `Get-CopilotMarketplacePlugin` |
 | MCP servers | `Get-CopilotMcpServer` (list or `-Detailed`/`-ShowSecrets` via `mcp get`), `Register-CopilotMcpServer` (`-ShowSecrets`, `-PassThru`), `Enable-CopilotMcpServer`, `Disable-CopilotMcpServer`, `Unregister-CopilotMcpServer` (mutating commands protect symlink-managed configuration; MCP inventory includes enabled state and tool filters) |
+| Config | `Get-CopilotConfig`, `Set-CopilotConfig`, `Remove-CopilotConfig` (Global, Repo, and Local scopes) |
+| Skills | `Get-CopilotSkill`, `Add-CopilotSkill`, `Remove-CopilotSkill`, `Enable-CopilotSkill`, `Disable-CopilotSkill` |
+| Inspection | `Get-CopilotInstruction`, `Get-CopilotLspServer` |
 
 When `bin/CopilotPredictor.dll` is present in the built module artifact, import
 registers a bundled PSReadLine command predictor named `Copilot`. It provides

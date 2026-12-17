@@ -9,6 +9,10 @@
     PowerShellVersion = '7.4'
     CompatiblePSEditions = @('Core')
     FunctionsToExport = @(
+        'Get-CopilotConfig', 'Set-CopilotConfig', 'Remove-CopilotConfig',
+        'Get-CopilotSkill', 'Add-CopilotSkill', 'Remove-CopilotSkill',
+        'Enable-CopilotSkill', 'Disable-CopilotSkill',
+        'Get-CopilotInstruction', 'Get-CopilotLspServer',
         'Get-CopilotMarketplace',
         'Register-CopilotMarketplace', 'Unregister-CopilotMarketplace',
         'Update-CopilotMarketplace',
