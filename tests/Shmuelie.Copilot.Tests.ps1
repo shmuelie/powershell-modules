@@ -7963,6 +7963,13 @@ Describe 'Copilot plugin and marketplace CLI enhancements' -Tag 'CopilotPluginMa
 }
 
 Describe 'Copilot launch flags, MCP enhancements, and remote/import sessions' -Tag 'CopilotLaunchMcpSessions' {
+    BeforeEach {
+        $testHome = Join-Path $TestDrive ('launch-mcp-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $testHome -Force | Out-Null
+        Mock -ModuleName Shmuelie.Copilot -CommandName Get-CopilotHome -MockWith { $testHome }
+        Add-FakeCopilot -Path (Join-Path $TestDrive 'bin')
+    }
+
     It 'maps all new launch flags and accepts custom -AutoTier IDs in Get-CopilotLaunchPlan and Start-Copilot -PassThru' {
         $plan = Start-Copilot -PassThru -DeferResume -Prompt 'Classify this issue' `
             -Model auto -AutoTier 'custom-tier-v2' `
