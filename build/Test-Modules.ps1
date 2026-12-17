@@ -178,13 +178,16 @@ foreach ($module in $modules) {
 }
 
 # ---------------------------------------------------------------------------
-# Documentation checks: Markdown-only site with the expected pages and no
-# broken local links.
+# Documentation checks: DocFX Markdown-only site with the expected pages and
+# no broken local links.
 # ---------------------------------------------------------------------------
-foreach ($docFile in @('index.md', 'modules.md', 'installation.md', 'contributing.md', '_config.yml')) {
+foreach ($docFile in @('index.md', 'modules.md', 'installation.md', 'contributing.md', 'docfx.json', 'toc.yml')) {
     if (-not (Test-Path (Join-Path $repoRoot 'docs' $docFile))) {
         throw "Missing documentation site file: docs/$docFile"
     }
+}
+if (-not (Test-Path (Join-Path $repoRoot '.config' 'dotnet-tools.json'))) {
+    throw 'Missing .config/dotnet-tools.json tool manifest for DocFX.'
 }
 
 if (Get-ChildItem (Join-Path $repoRoot 'docs') -Filter '*.html' -File -ErrorAction SilentlyContinue) {

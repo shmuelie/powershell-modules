@@ -2,8 +2,6 @@
 title: Contributing
 ---
 
-**[Home](index.md) · [Modules](modules.md) · [Installation](installation.md) · [Contributing](contributing.md) · [GitHub](https://github.com/shmuelie/powershell-modules)**
-
 # Contributing
 
 ## Where code lives
@@ -263,6 +261,19 @@ temporary directory must itself have no wildcard or escape characters when a
 copy is needed. Ordinary paths continue to use direct manifest validation.
 The final import and removal always run against the **actual staged artifact**
 in a short-lived child PowerShell process, not against a validation copy.
+
+## Documentation site
+
+The GitHub Pages site under `docs/` is built with
+[DocFX](https://dotnet.github.io/docfx/) (`docs/docfx.json`, `docs/toc.yml`,
+`modern` template), pinned in `.config/dotnet-tools.json`. Keep site pages
+authored in Markdown and preview or validate locally with:
+
+```powershell
+dotnet tool restore
+dotnet docfx docs/docfx.json --warningsAsErrors
+dotnet docfx docs/docfx.json --serve
+```
 
 ## Validate
 

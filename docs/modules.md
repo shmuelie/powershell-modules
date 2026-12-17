@@ -2,8 +2,6 @@
 title: Modules
 ---
 
-**[Home](index.md) · [Modules](modules.md) · [Installation](installation.md) · [Contributing](contributing.md) · [GitHub](https://github.com/shmuelie/powershell-modules)**
-
 # Modules
 
 Each module is self-contained and independently versioned.
