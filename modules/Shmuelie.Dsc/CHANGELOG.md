@@ -6,6 +6,13 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Fixed
+- Normalized `ScheduledTask` `RunLevel` values (`Limited` / `LeastPrivilege` →
+  `Limited`, `Highest` / `HighestAvailable` → `Highest`) across argument
+  validation, `New-ScheduledTaskPrincipal`, and both property and `XmlPath`
+  `Test()` comparisons so non-elevated and XML-based tasks register and test
+  without enum conversion errors or false drift. (Fixes #480.)
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

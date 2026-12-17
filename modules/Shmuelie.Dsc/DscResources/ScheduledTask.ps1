@@ -28,7 +28,9 @@
     Optional user account for the task principal. Mutually exclusive with GroupId.
 
 .PROPERTY RunLevel
-    Optional privilege level ('LeastPrivilege' or 'Highest').
+    Optional privilege level ('Limited' / 'LeastPrivilege' or 'Highest' /
+    'HighestAvailable'). Normalized to Windows ScheduledTasks enum values
+    ('Limited' or 'Highest') during verification and registration.
 
 .PROPERTY TriggerAtLogOn
     When $true, verifies/configures a logon trigger.
@@ -163,8 +165,12 @@ class ScheduledTask {
                 if ($principalNode.GroupId -and -not [string]::Equals([string]$task.Principal.GroupId, [string]$principalNode.GroupId, [System.StringComparison]::OrdinalIgnoreCase)) {
                     return $false
                 }
-                if ($principalNode.RunLevel -and -not [string]::Equals([string]$task.Principal.RunLevel, [string]$principalNode.RunLevel, [System.StringComparison]::OrdinalIgnoreCase)) {
-                    return $false
+                if ($principalNode.RunLevel) {
+                    $actualRunLevel = ConvertTo-DscScheduledTaskRunLevel -RunLevel ([string]$task.Principal.RunLevel)
+                    $expectedRunLevel = ConvertTo-DscScheduledTaskRunLevel -RunLevel ([string]$principalNode.RunLevel)
+                    if (-not [string]::Equals($actualRunLevel, $expectedRunLevel, [System.StringComparison]::OrdinalIgnoreCase)) {
+                        return $false
+                    }
                 }
             }
             return $true
@@ -184,8 +190,12 @@ class ScheduledTask {
         if ($this.UserId -and -not [string]::Equals([string]$task.Principal.UserId, $this.UserId, [System.StringComparison]::OrdinalIgnoreCase)) {
             return $false
         }
-        if ($this.RunLevel -and -not [string]::Equals([string]$task.Principal.RunLevel, $this.RunLevel, [System.StringComparison]::OrdinalIgnoreCase)) {
-            return $false
+        if ($this.RunLevel) {
+            $actualRunLevel = ConvertTo-DscScheduledTaskRunLevel -RunLevel ([string]$task.Principal.RunLevel)
+            $expectedRunLevel = ConvertTo-DscScheduledTaskRunLevel -RunLevel $this.RunLevel
+            if (-not [string]::Equals($actualRunLevel, $expectedRunLevel, [System.StringComparison]::OrdinalIgnoreCase)) {
+                return $false
+            }
         }
         if ($this.TriggerAtLogOn) {
             $hasLogon = @($task.Triggers) | Where-Object {
