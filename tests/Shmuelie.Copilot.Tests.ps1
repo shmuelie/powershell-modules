@@ -1811,7 +1811,7 @@ exit $response.ExitCode
             @{ ExitCode = 0; Action = 'Stop' }
             @{ ExitCode = 17; Action = 'Stop' }
         ) {
-            $response = if ($Reader -eq 'Get-CopilotPlugin' -and $ExitCode -eq 0) {
+            $response = if ($ExitCode -eq 0) {
                 @{ ExitCode = 0; Output = '[]' }
             } else {
                 @{ ExitCode = $ExitCode; Diagnostics = 'synthetic diagnostic' }
