@@ -1,3 +1,29 @@
+function ConvertTo-DscScheduledTaskRunLevel {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [AllowEmptyString()]
+        [string]$RunLevel = ''
+    )
+
+    if ([string]::IsNullOrWhiteSpace($RunLevel)) {
+        return ''
+    }
+
+    switch ($RunLevel.Trim().ToLowerInvariant()) {
+        'limited'          { return 'Limited' }
+        'leastprivilege'   { return 'Limited' }
+        'highest'          { return 'Highest' }
+        'highestavailable' { return 'Highest' }
+        default {
+            throw [System.ArgumentException]::new(
+                "RunLevel must be 'Limited', 'LeastPrivilege', 'Highest', or 'HighestAvailable': '$RunLevel'.",
+                'RunLevel'
+            )
+        }
+    }
+}
+
 function Get-DscScheduledTask {
     [CmdletBinding()]
     param(
@@ -49,7 +75,7 @@ function Set-DscScheduledTask {
         if ($GroupId) { $principalParams['GroupId'] = $GroupId }
         elseif ($UserId) { $principalParams['UserId'] = $UserId }
         else { $principalParams['UserId'] = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name }
-        if ($RunLevel) { $principalParams['RunLevel'] = $RunLevel }
+        if ($RunLevel) { $principalParams['RunLevel'] = ConvertTo-DscScheduledTaskRunLevel -RunLevel $RunLevel }
         $registerParams['Principal'] = New-ScheduledTaskPrincipal @principalParams
     }
     $settingsParams = @{}
@@ -96,8 +122,8 @@ function Assert-DscScheduledTaskArguments {
     if (-not [string]::IsNullOrWhiteSpace($GroupId) -and -not [string]::IsNullOrWhiteSpace($UserId)) {
         throw [System.ArgumentException]::new('Specify either GroupId or UserId, not both.', 'GroupId')
     }
-    if ($RunLevel -and $RunLevel -notin @('LeastPrivilege', 'Highest')) {
-        throw [System.ArgumentException]::new("RunLevel must be 'LeastPrivilege' or 'Highest': '$RunLevel'.", 'RunLevel')
+    if ($RunLevel) {
+        $null = ConvertTo-DscScheduledTaskRunLevel -RunLevel $RunLevel
     }
     if ($ExecutionTimeLimitHours -lt 0) {
         throw [System.ArgumentOutOfRangeException]::new('ExecutionTimeLimitHours', 'ExecutionTimeLimitHours must not be negative.')

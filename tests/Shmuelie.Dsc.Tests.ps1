@@ -1938,6 +1938,95 @@ Describe 'ScheduledTask' -Tag 'DscScheduledTask' {
             { $resource.Set() } | Should -Throw $Error
         }
     }
+
+    It 'normalizes RunLevel <InputLevel> to <ExpectedEnum> in Test() and New-ScheduledTaskPrincipal' -ForEach @(
+        @{ InputLevel = 'Limited'; ExpectedEnum = 'Limited' }
+        @{ InputLevel = 'LeastPrivilege'; ExpectedEnum = 'Limited' }
+        @{ InputLevel = 'Highest'; ExpectedEnum = 'Highest' }
+        @{ InputLevel = 'HighestAvailable'; ExpectedEnum = 'Highest' }
+    ) {
+        InModuleScope Shmuelie.Dsc -Parameters @{ InputLevel = $InputLevel; ExpectedEnum = $ExpectedEnum } {
+            param($InputLevel, $ExpectedEnum)
+            Mock Get-DscScheduledTask {
+                [pscustomobject]@{
+                    Actions   = @([pscustomobject]@{ Execute = 'C:\Tools\tool.exe'; Arguments = '--run' })
+                    Principal = [pscustomobject]@{ GroupId = ''; UserId = 'CONTOSO\user'; RunLevel = $ExpectedEnum }
+                    Triggers  = @()
+                    Settings  = [pscustomobject]@{ AllowStartIfOnBatteries = $false; ExecutionTimeLimit = '' }
+                }
+            } -ParameterFilter { $Name -eq 'RunLevelTask' }
+
+            ([ScheduledTask]@{
+                Name      = 'RunLevelTask'
+                Execute   = 'C:\Tools\tool.exe'
+                Arguments = '--run'
+                UserId    = 'CONTOSO\user'
+                RunLevel  = $InputLevel
+            }).Test() | Should -BeTrue
+        }
+    }
+
+    It 'normalizes Task Scheduler XML RunLevel (<XmlLevel>) against CIM Principal.RunLevel (<CimLevel>)' -ForEach @(
+        @{ XmlLevel = 'LeastPrivilege'; CimLevel = 'Limited'; Expected = $true }
+        @{ XmlLevel = 'HighestAvailable'; CimLevel = 'Highest'; Expected = $true }
+        @{ XmlLevel = 'LeastPrivilege'; CimLevel = 'Highest'; Expected = $false }
+        @{ XmlLevel = 'HighestAvailable'; CimLevel = 'Limited'; Expected = $false }
+    ) {
+        $xmlFile = Join-Path $TestDrive ("task-$XmlLevel-$CimLevel.xml")
+        Set-Content -LiteralPath $xmlFile -Value @"
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Principals>
+    <Principal id="Author">
+      <GroupId>S-1-5-32-545</GroupId>
+      <RunLevel>$XmlLevel</RunLevel>
+    </Principal>
+  </Principals>
+  <Actions>
+    <Exec>
+      <Command>C:\Tools\bg.exe</Command>
+      <Arguments>/silent</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+"@
+        InModuleScope Shmuelie.Dsc -Parameters @{ XmlFile = $xmlFile; CimLevel = $CimLevel; Expected = $Expected } {
+            param($XmlFile, $CimLevel, $Expected)
+            Mock Get-DscScheduledTask {
+                [pscustomobject]@{
+                    Actions   = @([pscustomobject]@{ Execute = 'C:\Tools\bg.exe'; Arguments = '/silent' })
+                    Principal = [pscustomobject]@{ GroupId = 'S-1-5-32-545'; UserId = ''; RunLevel = $CimLevel }
+                }
+            } -ParameterFilter { $Name -eq 'XmlRunLevelTask' }
+
+            ([ScheduledTask]@{ Name = 'XmlRunLevelTask'; XmlPath = $XmlFile }).Test() | Should -Be $Expected
+        }
+    }
+}
+
+Describe 'ScheduledTask Set-DscScheduledTask RunLevel normalization' -Tag 'DscScheduledTask' {
+    It 'passes <ExpectedEnum> to New-ScheduledTaskPrincipal for RunLevel <InputLevel>' -ForEach @(
+        @{ InputLevel = 'Limited'; ExpectedEnum = 'Limited' }
+        @{ InputLevel = 'LeastPrivilege'; ExpectedEnum = 'Limited' }
+        @{ InputLevel = 'Highest'; ExpectedEnum = 'Highest' }
+        @{ InputLevel = 'HighestAvailable'; ExpectedEnum = 'Highest' }
+    ) {
+        InModuleScope Shmuelie.Dsc -Parameters @{ InputLevel = $InputLevel; ExpectedEnum = $ExpectedEnum } {
+            param($InputLevel, $ExpectedEnum)
+            $script:capturedPrincipalRunLevel = $null
+            Mock Assert-DscWindowsPlatform { }
+            function New-ScheduledTaskAction { param($Execute, $Argument) [pscustomobject]@{ Execute = $Execute } }
+            function New-ScheduledTaskPrincipal {
+                param($UserId, $GroupId, $RunLevel)
+                $script:capturedPrincipalRunLevel = $RunLevel
+                [pscustomobject]@{ RunLevel = $RunLevel }
+            }
+            function Register-ScheduledTask { param($TaskName, $Action, $Principal, $Trigger, $Settings, [switch]$Force) }
+
+            Set-DscScheduledTask -Name 'RunLevelTask' -Execute 'C:\Tools\tool.exe' -UserId 'CONTOSO\user' -RunLevel $InputLevel
+            $script:capturedPrincipalRunLevel | Should -Be $ExpectedEnum
+        }
+    }
 }
 
 Describe 'LocalGroupMember' -Tag 'DscLocalGroupMember' {
