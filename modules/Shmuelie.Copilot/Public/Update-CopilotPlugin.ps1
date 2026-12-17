@@ -3,7 +3,8 @@ function Update-CopilotPlugin {
     .SYNOPSIS
         Update installed Copilot CLI plugins to the latest version.
     .DESCRIPTION
-        Calls 'copilot plugin update <name>' for each plugin. Accepts pipeline
+        Calls 'copilot plugin update <name>' for each plugin, or
+        'copilot plugin update --all' when -All is specified. Accepts pipeline
         input from Get-CopilotPlugin or explicit plugin names.
 
         When the update fails with EBUSY (file lock), retries once after a short
@@ -13,9 +14,15 @@ function Update-CopilotPlugin {
     .PARAMETER Name
         The plugin name to update. For marketplace plugins, use the full
         'plugin@marketplace' format.
+    .PARAMETER All
+        Update all installed plugins using native 'copilot plugin update --all'.
+        Mutually exclusive with -Name and -InputObject.
     .EXAMPLE
         Get-CopilotPlugin | Update-CopilotPlugin
-        Updates all installed plugins.
+        Updates all installed plugins individually.
+    .EXAMPLE
+        Update-CopilotPlugin -All
+        Updates all installed plugins in one CLI invocation.
     .EXAMPLE
         Update-CopilotPlugin -Name my-plugin
         Updates a specific plugin by name.
@@ -27,11 +34,24 @@ function Update-CopilotPlugin {
         [PSObject]$InputObject,
 
         [Parameter(ParameterSetName = 'ByName', Position = 0, Mandatory)]
-        [string]$Name
+        [string]$Name,
+
+        [Parameter(ParameterSetName = 'All', Mandatory)]
+        [switch]$All
     )
     process {
-        $updateName = if ($PSCmdlet.ParameterSetName -eq 'ByName') { $Name } else { $InputObject.FullName }
-        Assert-CopilotShimArgument -Value $updateName -ParameterName 'Name'
+        $isAll = $PSCmdlet.ParameterSetName -eq 'All'
+        $updateName = if ($isAll) {
+            'all'
+        } elseif ($PSCmdlet.ParameterSetName -eq 'ByName') {
+            $Name
+        } else {
+            $InputObject.FullName
+        }
+
+        if (-not $isAll) {
+            Assert-CopilotShimArgument -Value $updateName -ParameterName 'Name'
+        }
 
         if ($PSCmdlet.ParameterSetName -eq 'ByObject' -and
             $InputObject.PSObject.Properties['Managed'] -and
@@ -47,13 +67,17 @@ function Update-CopilotPlugin {
             return
         }
 
+        $cliArgs = if ($isAll) { @('plugin', 'update', '--all') } else { @('plugin', 'update', $updateName) }
+        $target = if ($isAll) { 'all plugins' } else { $updateName }
+        $action = if ($isAll) { 'copilot plugin update --all' } else { 'copilot plugin update' }
+
         $exe = Resolve-CliExe -Name copilot
-        if (-not $PSCmdlet.ShouldProcess($updateName, 'copilot plugin update')) {
+        if (-not $PSCmdlet.ShouldProcess($target, $action)) {
             return
         }
 
-        Write-Verbose "Updating plugin: $updateName"
-        $output = & $exe plugin update $updateName 2>&1
+        Write-Verbose "Updating plugin: $target"
+        $output = & $exe @cliArgs 2>&1
         $success = $LASTEXITCODE -eq 0
         $errorMsg = $null
 
@@ -63,9 +87,9 @@ function Update-CopilotPlugin {
 
             # Retry once on EBUSY (file lock from running sessions)
             if ($errorMsg -match 'EBUSY') {
-                Write-Verbose "EBUSY detected for $updateName — retrying in 2 seconds..."
+                Write-Verbose "EBUSY detected for $target — retrying in 2 seconds..."
                 Start-Sleep -Seconds 2
-                $output = & $exe plugin update $updateName 2>&1
+                $output = & $exe @cliArgs 2>&1
                 $success = $LASTEXITCODE -eq 0
                 if (-not $success) {
                     $errorMsg = ($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] -or $_ -match 'Failed|Error' }) -join '; '
@@ -86,9 +110,9 @@ function Update-CopilotPlugin {
                         "PID $($_.Id)$(if ($sessionId) { " (session $sessionId)" })"
                     }
                 $pidList = ($sessionPids | Select-Object -Unique) -join ', '
-                Write-Warning "Failed to update $updateName — plugin directory is locked by running sessions. Close other sessions and retry. Running: $pidList"
+                Write-Warning "Failed to update $target — plugin directory is locked by running sessions. Close other sessions and retry. Running: $pidList"
             } else {
-                Write-Warning "Failed to update plugin: $updateName — $errorMsg"
+                Write-Warning "Failed to update plugin: $target — $errorMsg"
             }
         }
         else {

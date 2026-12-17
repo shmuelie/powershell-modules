@@ -20,8 +20,8 @@ Start-Copilot
 | Launcher | `Start-Copilot`, `Get-CopilotLaunchPlan` (directory-aware planning with `-ChangeDir` / `-C`; GitHub-origin-gated `-Remote`; native host choices; optional `-SessionSelector`) |
 | Sessions | `Get-CopilotSession` / `Select-CopilotSession` (composable metadata and age filters; native host choices or `-SessionSelector` on selection), `Resume-CopilotSession`, `Rename-CopilotSession`, `Remove-CopilotSession` |
 | Session maintenance | `Merge-CopilotSession`, `Compress-CopilotSession`, `Repair-CopilotSessionEvents` |
-| Plugins | `Get-CopilotPlugin`, `Install-CopilotPlugin`, `Update-CopilotPlugin`, `Uninstall-CopilotPlugin` |
-| Marketplaces | `Get-CopilotMarketplace`, `Register-CopilotMarketplace`, `Unregister-CopilotMarketplace`, `Get-CopilotMarketplacePlugin` |
+| Plugins | `Get-CopilotPlugin`, `Install-CopilotPlugin` (marketplace, verified `--from-github`, or deprecated direct sources), `Enable-CopilotPlugin`, `Disable-CopilotPlugin`, `Update-CopilotPlugin` (per-plugin or `-All`), `Uninstall-CopilotPlugin` |
+| Marketplaces | `Get-CopilotMarketplace`, `Register-CopilotMarketplace`, `Update-CopilotMarketplace`, `Unregister-CopilotMarketplace`, `Get-CopilotMarketplacePlugin` |
 | MCP servers | `Get-CopilotMcpServer`, `Register-CopilotMcpServer`, `Unregister-CopilotMcpServer` (registration/removal protect symlink-managed configuration; MCP inventory includes enabled state and tool filters) |
 
 When `bin/CopilotPredictor.dll` is present in the built module artifact, import
@@ -43,13 +43,19 @@ caller's `$LASTEXITCODE` and console encoding. `Install-CopilotPlugin` and
 `Register-CopilotMarketplace` terminate if their existing-item discovery fails,
 even under `-ErrorAction Continue`, rather than proceeding with a mutation.
 
-`Get-CopilotPlugin` uses `copilot plugin list --json` when the CLI supports it
-and falls back to legacy text parsing on older releases. Plugin results retain
-the existing `Name`, `FullName`, `Marketplace`, and `Version` contract, and now
-also expose `Enabled`, `Source`, `InstalledFrom`, and `Managed`. Built-in plugins
-and `--plugin-dir` mounts are discoverable, but mutation pipelines treat them as
-unmanaged so duplicate detection, uninstall, and update flows do not confuse them
-with installable marketplace or direct plugins.
+`Get-CopilotPlugin`, `Get-CopilotMarketplace`, and `Get-CopilotMarketplacePlugin`
+prefer native `--json` CLI output (`plugin list --json`, `plugin marketplace list --json`,
+and `plugin marketplace browse <name> --json`) with schema validation and fall back
+to legacy text parsing only when the CLI reports `--json` as unsupported. Plugin
+results retain the existing `Name`, `FullName`, `Marketplace`, and `Version`
+contract, and also expose `Enabled`, `Source`, `InstalledFrom`, and `Managed`.
+Built-in plugins and `--plugin-dir` mounts are discoverable, but mutation pipelines
+(`Enable-CopilotPlugin`, `Disable-CopilotPlugin`, `Update-CopilotPlugin`, and
+`Uninstall-CopilotPlugin`) treat them as unmanaged so duplicate detection, enable/disable,
+uninstall, and update flows do not confuse them with installable marketplace or direct
+plugins. Direct non-marketplace installs (`owner/repo`, git URLs, local directories)
+are deprecated by the Copilot CLI; prefer `plugin@marketplace` or verified
+`Install-CopilotPlugin -FromGitHub <resource@revision> -DescriptorDigest <sha256:...> -BundleDigest <sha256:...>`.
 
 Compression and file-backed event repair require a successful `.bak` backup before
 rewriting events, unless `-NoBackup` is explicitly supplied. Backup copies are

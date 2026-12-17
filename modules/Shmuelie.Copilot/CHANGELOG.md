@@ -6,6 +6,33 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- `Enable-CopilotPlugin` and `Disable-CopilotPlugin` cmdlets wrapping
+  `copilot plugin enable <name>` and `copilot plugin disable <name>`, supporting
+  `-Name`, pipeline `-InputObject` from `Get-CopilotPlugin`, unmanaged plugin
+  rejection, `SupportsShouldProcess`, and predictor cache invalidation.
+  (Fixes #440.)
+- `Update-CopilotMarketplace` cmdlet wrapping
+  `copilot plugin marketplace update [name]` to refresh one or all registered
+  marketplace catalogs, supporting optional `-Name`, pipeline `-InputObject`,
+  `SupportsShouldProcess`, and predictor cache invalidation. (Fixes #441.)
+- `-All` parameter set on `Update-CopilotPlugin` wrapping native
+  `copilot plugin update --all`, mutually exclusive with `-Name` and
+  `-InputObject`, retaining `SupportsShouldProcess` and `EBUSY` retry/diagnostics.
+  (Fixes #442.)
+- Verified GitHub resource installation (`ByGitHubResource` parameter set with
+  `-FromGitHub`, `-DescriptorDigest`, `-BundleDigest`, and optional
+  `-SchemaVersion`) on `Install-CopilotPlugin` with strict `sha256:<64 hex>`
+  digest validation, plus CLI deprecation guidance for direct non-marketplace
+  installs. (Fixes #443.)
+
+### Changed
+- `Get-CopilotMarketplace` and `Get-CopilotMarketplacePlugin` now prefer native
+  `--json` output (`copilot plugin marketplace list --json` and
+  `copilot plugin marketplace browse <name> --json`) with schema validation and
+  fail-closed error handling, falling back to legacy text parsing only when the
+  CLI reports `--json` as unsupported. (Fixes #439.)
+
 ## [0.9.0] - 2026-12-16
 
 ### Added

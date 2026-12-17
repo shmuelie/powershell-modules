@@ -144,7 +144,7 @@ function ConvertFrom-CopilotPluginTextOutput {
     }
 }
 
-function Test-CopilotPluginListJsonUnsupported {
+function Test-CopilotJsonFlagUnsupported {
     param(
         [Parameter(Mandatory)]
         [pscustomobject]$Result
@@ -156,6 +156,154 @@ function Test-CopilotPluginListJsonUnsupported {
 
     $diagnostics = ($Result.Output | ForEach-Object { "$_" }) -join [Environment]::NewLine
     [bool]($diagnostics -match '(?is)(?:unexpected|unknown|unrecognized|invalid)[^\r\n]*--json|--json[^\r\n]*(?:unexpected|unknown|unrecognized|invalid)')
+}
+
+function Test-CopilotPluginListJsonUnsupported {
+    param(
+        [Parameter(Mandatory)]
+        [pscustomobject]$Result
+    )
+
+    Test-CopilotJsonFlagUnsupported -Result $Result
+}
+
+function ConvertFrom-CopilotMarketplaceJsonOutput {
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Output
+    )
+
+    $json = ($Output | ForEach-Object { "$_" }) -join [Environment]::NewLine
+    if ([string]::IsNullOrWhiteSpace($json)) {
+        return @()
+    }
+
+    try {
+        $parsed = $json | ConvertFrom-Json -AsHashtable -NoEnumerate -Depth 16
+    } catch {
+        throw "Invalid JSON. $($_.Exception.Message)"
+    }
+
+    if ($parsed -isnot [System.Collections.IList]) {
+        throw 'The JSON result must be an array.'
+    }
+
+    foreach ($entry in $parsed) {
+        if ($entry -isnot [System.Collections.IDictionary]) {
+            throw 'Each marketplace row must be an object.'
+        }
+
+        $mktName = Get-CopilotPluginJsonStringProperty -Entry $entry -Name 'name' -Required
+        $rawSource = Get-CopilotPluginJsonStringProperty -Entry $entry -Name 'source' -Required
+        $repository = if ($rawSource -match '^(?:GitHub|URL):\s+(.+)$') {
+            $Matches[1].Trim()
+        } else {
+            $rawSource.Trim()
+        }
+
+        $isDefault = $false
+        if ($entry.Contains('isDefault') -and $null -ne $entry['isDefault']) {
+            if ($entry['isDefault'] -isnot [bool]) {
+                throw "Property 'isDefault' must be a Boolean."
+            }
+            $isDefault = [bool]$entry['isDefault']
+        }
+
+        [PSCustomObject]@{
+            PSTypeName = 'CopilotMarketplace'
+            Name       = $mktName
+            Repository = $repository
+            IsDefault  = $isDefault
+        }
+    }
+}
+
+function ConvertFrom-CopilotMarketplaceTextOutput {
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Output
+    )
+
+    foreach ($line in $Output) {
+        if ($line -match '^\s+[◆•]\s+(\S+)\s+\((GitHub|URL):\s+(.+?)\)') {
+            [PSCustomObject]@{
+                PSTypeName = 'CopilotMarketplace'
+                Name       = $Matches[1]
+                Repository = $Matches[3]
+                IsDefault  = $false
+            }
+        }
+    }
+}
+
+function ConvertFrom-CopilotMarketplacePluginJsonOutput {
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Output,
+
+        [Parameter(Mandatory)]
+        [string]$Marketplace
+    )
+
+    $json = ($Output | ForEach-Object { "$_" }) -join [Environment]::NewLine
+    if ([string]::IsNullOrWhiteSpace($json)) {
+        return @()
+    }
+
+    try {
+        $parsed = $json | ConvertFrom-Json -AsHashtable -NoEnumerate -Depth 16
+    } catch {
+        throw "Invalid JSON. $($_.Exception.Message)"
+    }
+
+    if ($parsed -isnot [System.Collections.IList]) {
+        throw 'The JSON result must be an array.'
+    }
+
+    foreach ($entry in $parsed) {
+        if ($entry -isnot [System.Collections.IDictionary]) {
+            throw 'Each marketplace plugin row must be an object.'
+        }
+
+        $pluginName = Get-CopilotPluginJsonStringProperty -Entry $entry -Name 'name' -Required
+        $description = Get-CopilotPluginJsonStringProperty -Entry $entry -Name 'description'
+        $entryMarketplace = Get-CopilotPluginJsonStringProperty -Entry $entry -Name 'marketplace'
+        if ([string]::IsNullOrWhiteSpace($entryMarketplace)) {
+            $entryMarketplace = $Marketplace
+        }
+
+        [PSCustomObject]@{
+            PSTypeName  = 'CopilotMarketplaceEntry'
+            Name        = $pluginName
+            Description = $description.Trim()
+            Marketplace = $entryMarketplace
+        }
+    }
+}
+
+function ConvertFrom-CopilotMarketplacePluginTextOutput {
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Output,
+
+        [Parameter(Mandatory)]
+        [string]$Marketplace
+    )
+
+    foreach ($line in $Output) {
+        if ($line -match '^\s+[•]\s+(\S+)\s+-\s+(.+)$') {
+            [PSCustomObject]@{
+                PSTypeName  = 'CopilotMarketplaceEntry'
+                Name        = $Matches[1]
+                Description = $Matches[2].Trim()
+                Marketplace = $Marketplace
+            }
+        }
+    }
 }
 
 function Get-CopilotPluginInstallCheckName {

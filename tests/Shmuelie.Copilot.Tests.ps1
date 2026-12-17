@@ -1609,25 +1609,27 @@ Describe 'Copilot CLI UTF-8 output parsing' {
     }
 
     It 'parses marketplace list output emitted as UTF-8 while the console starts non-UTF-8' {
-        $env:COPILOT_TEST_STDOUT = "  ◆ curated (GitHub: github/copilot)$([Environment]::NewLine)  • local (URL: https://example.test/marketplace.json)$([Environment]::NewLine)"
+        $env:COPILOT_TEST_STDOUT = '[{"name":"curated","source":"GitHub: github/copilot","isDefault":true},{"name":"local","source":"URL: https://example.test/marketplace.json","isDefault":false}]'
 
         $marketplaces = @(Get-CopilotMarketplace)
 
         $marketplaces | Should -HaveCount 2
         $marketplaces[0].Name | Should -Be 'curated'
         $marketplaces[0].Repository | Should -Be 'github/copilot'
+        $marketplaces[0].IsDefault | Should -BeTrue
         $marketplaces[1].Name | Should -Be 'local'
         $marketplaces[1].Repository | Should -Be 'https://example.test/marketplace.json'
+        $marketplaces[1].IsDefault | Should -BeFalse
     }
 
     It 'parses marketplace plugin output emitted as UTF-8 while the console starts non-UTF-8' {
-        $env:COPILOT_TEST_STDOUT = "  • dotnet-test - Generate deterministic .NET tests$([Environment]::NewLine)"
+        $env:COPILOT_TEST_STDOUT = '[{"name":"dotnet-test","description":"Generate deterministic .NET tests — UTF-8","marketplace":"curated"}]'
 
         $entries = @(Get-CopilotMarketplacePlugin -Name 'curated')
 
         $entries | Should -HaveCount 1
         $entries[0].Name | Should -Be 'dotnet-test'
-        $entries[0].Description | Should -Be 'Generate deterministic .NET tests'
+        $entries[0].Description | Should -Be 'Generate deterministic .NET tests — UTF-8'
         $entries[0].Marketplace | Should -Be 'curated'
     }
 }
@@ -1708,12 +1710,12 @@ exit $response.ExitCode
             Fixture = 'CopilotPluginList.SingleMarketed.json'; ResultType = 'CopilotPlugin'
         }
         @{
-            Reader = 'Get-CopilotMarketplace'; ReaderParameters = @{}; NativeArguments = 'plugin marketplace list'
-            Listing = "  ◆ synthetic (GitHub: example/marketplace)`n"; ResultType = 'CopilotMarketplace'
+            Reader = 'Get-CopilotMarketplace'; ReaderParameters = @{}; NativeArguments = 'plugin marketplace list --json'
+            Listing = '[{"name":"synthetic","source":"GitHub: example/marketplace","isDefault":false}]'; ResultType = 'CopilotMarketplace'
         }
         @{
-            Reader = 'Get-CopilotMarketplacePlugin'; ReaderParameters = @{ Name = 'curated' }; NativeArguments = 'plugin marketplace browse curated'
-            Listing = "  • synthetic - Synthetic description`n"; ResultType = 'CopilotMarketplaceEntry'
+            Reader = 'Get-CopilotMarketplacePlugin'; ReaderParameters = @{ Name = 'curated' }; NativeArguments = 'plugin marketplace browse curated --json'
+            Listing = '[{"name":"synthetic","description":"Synthetic description","marketplace":"curated"}]'; ResultType = 'CopilotMarketplaceEntry'
         }
     ) {
         It 'reports failure before parsing with native error preference <NativePreference>' -ForEach @(
@@ -1760,10 +1762,9 @@ exit $response.ExitCode
 
         It 'keeps successful empty output error-free: <OutputKind>' -ForEach @(
             @{ OutputKind = 'no output'; EmptyOutput = '' }
-            @{ OutputKind = 'empty-list message'; EmptyOutput = 'No entries found.' }
+            @{ OutputKind = 'empty-list message'; EmptyOutput = '[]' }
         ) {
-            $emptyOutput = if ($Reader -eq 'Get-CopilotPlugin' -and $OutputKind -eq 'empty-list message') { '[]' } else { $EmptyOutput }
-            Set-DiscoveryResponses @{ $NativeArguments = @{ ExitCode = 0; Output = $emptyOutput } }
+            Set-DiscoveryResponses @{ $NativeArguments = @{ ExitCode = 0; Output = $EmptyOutput } }
             $discoveryErrors = @()
 
             $results = @(& $Reader @ReaderParameters -ErrorAction Stop -ErrorVariable discoveryErrors)
@@ -1947,8 +1948,8 @@ exit $response.ExitCode
 
     It 'keeps successful marketplace-to-install pipelines working' {
         Set-DiscoveryResponses @{
-            'plugin marketplace list' = @{ ExitCode = 0; Output = "  ◆ curated (GitHub: example/marketplace)`n" }
-            'plugin marketplace browse curated' = @{ ExitCode = 0; Output = "  • synthetic - Synthetic description`n" }
+            'plugin marketplace list --json' = @{ ExitCode = 0; Output = '[{"name":"curated","source":"GitHub: example/marketplace","isDefault":false}]' }
+            'plugin marketplace browse curated --json' = @{ ExitCode = 0; Output = '[{"name":"synthetic","description":"Synthetic description","marketplace":"curated"}]' }
             'plugin list --json' = @{ ExitCode = 0; Output = '[]' }
             'plugin install synthetic@curated' = @{ ExitCode = 0 }
         }
@@ -1958,7 +1959,7 @@ exit $response.ExitCode
             Install-CopilotPlugin -Confirm:$false -ErrorAction Stop
 
         @(Get-Content -LiteralPath $script:DiscoveryLog) | Should -Be @(
-            'plugin marketplace list', 'plugin marketplace browse curated', 'plugin list --json', 'plugin install synthetic@curated'
+            'plugin marketplace list --json', 'plugin marketplace browse curated --json', 'plugin list --json', 'plugin install synthetic@curated'
         )
     }
 
@@ -1978,18 +1979,18 @@ exit $response.ExitCode
             Consumer = 'Uninstall-CopilotPlugin'; ConsumerParameters = @{ Confirm = $false }
         }
         @{
-            Reader = 'Get-CopilotMarketplace'; ReaderParameters = @{}; NativeArguments = 'plugin marketplace list'
-            Listing = "  ◆ synthetic (GitHub: example/marketplace)`n"
+            Reader = 'Get-CopilotMarketplace'; ReaderParameters = @{}; NativeArguments = 'plugin marketplace list --json'
+            Listing = '[{"name":"synthetic","source":"GitHub: example/marketplace","isDefault":false}]'
             Consumer = 'Get-CopilotMarketplacePlugin'; ConsumerParameters = @{}
         }
         @{
-            Reader = 'Get-CopilotMarketplace'; ReaderParameters = @{}; NativeArguments = 'plugin marketplace list'
-            Listing = "  ◆ synthetic (GitHub: example/marketplace)`n"
+            Reader = 'Get-CopilotMarketplace'; ReaderParameters = @{}; NativeArguments = 'plugin marketplace list --json'
+            Listing = '[{"name":"synthetic","source":"GitHub: example/marketplace","isDefault":false}]'
             Consumer = 'Unregister-CopilotMarketplace'; ConsumerParameters = @{ Confirm = $false }
         }
         @{
-            Reader = 'Get-CopilotMarketplacePlugin'; ReaderParameters = @{ Name = 'curated' }; NativeArguments = 'plugin marketplace browse curated'
-            Listing = "  • synthetic - Synthetic description`n"
+            Reader = 'Get-CopilotMarketplacePlugin'; ReaderParameters = @{ Name = 'curated' }; NativeArguments = 'plugin marketplace browse curated --json'
+            Listing = '[{"name":"synthetic","description":"Synthetic description","marketplace":"curated"}]'
             Consumer = 'Install-CopilotPlugin'; ConsumerParameters = @{ Confirm = $false }
         }
     ) {
@@ -2007,7 +2008,7 @@ exit $response.ExitCode
 
     Context '<Mutation> existence precheck' -ForEach @(
         @{ Mutation = 'Install-CopilotPlugin'; Discovery = 'plugin list --json'; NativeMutation = 'plugin install example/marketplace'; Existing = '[]' }
-        @{ Mutation = 'Register-CopilotMarketplace'; Discovery = 'plugin marketplace list'; NativeMutation = 'plugin marketplace add example/marketplace'; Existing = "  ◆ synthetic (GitHub: example/marketplace)`n" }
+        @{ Mutation = 'Register-CopilotMarketplace'; Discovery = 'plugin marketplace list --json'; NativeMutation = 'plugin marketplace add example/marketplace'; Existing = '[{"name":"synthetic","source":"GitHub: example/marketplace","isDefault":false}]' }
     ) {
         It 'terminates on discovery failure even with ErrorAction Continue' {
             Set-DiscoveryResponses @{ $Discovery = @{ ExitCode = 17; Diagnostics = 'synthetic precheck failure' } }
@@ -7789,6 +7790,174 @@ Describe 'Copilot documented ADO origin consumers' -Tag 'Issue360AdoOrigins' {
             $plan.Args | Should -Contain '--no-remote'
             "$warnings $diagnostics $($plan.Args -join ' ')" | Should -Not -Match 'sample-user|synthetic-password|dev\.azure\.com'
             Get-Ado360FixtureSnapshot -Root $ado360Root | Should -Be $before
+        }
+    }
+}
+
+Describe 'Copilot plugin and marketplace CLI enhancements' -Tag 'CopilotPluginMarketplace' {
+    BeforeEach {
+        $script:pmCalls = [System.Collections.Generic.List[string]]::new()
+        $script:pmInvalidations = 0
+        InModuleScope Shmuelie.Copilot {
+            Mock Invoke-CopilotPredictorCacheInvalidation { $script:pmInvalidations++ }
+        }
+    }
+
+    It 'falls back to legacy text parsing when marketplace list --json is unsupported and fails closed on invalid JSON' {
+        InModuleScope Shmuelie.Copilot {
+            Mock Invoke-CopilotCliCapture {
+                [pscustomobject]@{ ExitCode = 2; Output = @("error: unexpected argument '--json' found") }
+            } -ParameterFilter { ($Arguments -join ' ') -eq 'plugin marketplace list --json' }
+            Mock Invoke-CopilotDiscovery {
+                @('  ◆ curated (GitHub: owner/curated)')
+            } -ParameterFilter { ($Arguments -join ' ') -eq 'plugin marketplace list' }
+
+            $items = @(Get-CopilotMarketplace)
+            $items | Should -HaveCount 1
+            $items[0].Name | Should -Be 'curated'
+            $items[0].Repository | Should -Be 'owner/curated'
+
+            Mock Invoke-CopilotCliCapture {
+                [pscustomobject]@{ ExitCode = 0; Output = @('[{"name":"bad"}]') }
+            } -ParameterFilter { ($Arguments -join ' ') -eq 'plugin marketplace list --json' }
+            $errs = @()
+            $bad = @(Get-CopilotMarketplace -ErrorAction Continue -ErrorVariable errs 2>$null)
+            $bad | Should -HaveCount 0
+            $errs | Should -Not -BeNullOrEmpty
+            $errs[-1].FullyQualifiedErrorId | Should -BeLike 'CopilotDiscoveryInvalidResult,*'
+        }
+    }
+
+    It 'falls back to legacy text parsing when marketplace browse --json is unsupported and fails closed on invalid JSON' {
+        InModuleScope Shmuelie.Copilot {
+            Mock Invoke-CopilotCliCapture {
+                [pscustomobject]@{ ExitCode = 2; Output = @("error: unknown option '--json'") }
+            } -ParameterFilter { ($Arguments -join ' ') -eq 'plugin marketplace browse curated --json' }
+            Mock Invoke-CopilotDiscovery {
+                @('  • alpha - Alpha plugin')
+            } -ParameterFilter { ($Arguments -join ' ') -eq 'plugin marketplace browse curated' }
+
+            $entries = @(Get-CopilotMarketplacePlugin -Name 'curated')
+            $entries | Should -HaveCount 1
+            $entries[0].Name | Should -Be 'alpha'
+            $entries[0].Description | Should -Be 'Alpha plugin'
+            $entries[0].Marketplace | Should -Be 'curated'
+
+            Mock Invoke-CopilotCliCapture {
+                [pscustomobject]@{ ExitCode = 0; Output = @('{not-json') }
+            } -ParameterFilter { ($Arguments -join ' ') -eq 'plugin marketplace browse curated --json' }
+            $errs = @()
+            $bad = @(Get-CopilotMarketplacePlugin -Name 'curated' -ErrorAction Continue -ErrorVariable errs 2>$null)
+            $bad | Should -HaveCount 0
+            $errs | Should -Not -BeNullOrEmpty
+            $errs[-1].FullyQualifiedErrorId | Should -BeLike 'CopilotDiscoveryInvalidResult,*'
+        }
+    }
+
+    It 'enables and disables managed plugins, rejects unmanaged plugins, and honors -WhatIf' {
+        $fakeCopilot = Join-Path $TestDrive 'fake-copilot-enable.cmd'
+        $logFile = Join-Path $TestDrive 'fake-copilot-enable.log'
+        $script:TestLogFile = $logFile
+
+        InModuleScope Shmuelie.Copilot -Parameters @{ LogFile = $logFile } {
+            param($LogFile)
+            $script:captured = [System.Collections.Generic.List[string]]::new()
+            function script:FakeCopilotCli {
+                $script:captured.Add(($args -join ' '))
+                $global:LASTEXITCODE = 0
+            }
+            Mock Resolve-CliExe { 'FakeCopilotCli' }
+
+            Enable-CopilotPlugin -Name 'arch@awesome-copilot' -Confirm:$false
+            Disable-CopilotPlugin -Name 'arch@awesome-copilot' -Confirm:$false
+            Enable-CopilotPlugin -Name 'arch@awesome-copilot' -WhatIf
+            Disable-CopilotPlugin -Name 'arch@awesome-copilot' -WhatIf
+
+            $managedObj = [pscustomobject]@{ PSTypeName = 'CopilotPlugin'; Name = 'arch'; FullName = 'arch@awesome-copilot'; Source = 'marketplace'; Managed = $true }
+            $unmanagedObj = [pscustomobject]@{ PSTypeName = 'CopilotPlugin'; Name = 'local'; FullName = 'local'; Source = 'plugin-dir'; Managed = $false }
+            $managedObj | Enable-CopilotPlugin -Confirm:$false
+            $errs = @()
+            $unmanagedObj | Disable-CopilotPlugin -Confirm:$false -ErrorAction Continue -ErrorVariable errs 2>$null
+            $errs | Should -HaveCount 1
+            $errs[0].Exception.Message | Should -Match '--plugin-dir'
+
+            $script:captured | Should -Be @(
+                'plugin enable arch@awesome-copilot'
+                'plugin disable arch@awesome-copilot'
+                'plugin enable arch@awesome-copilot'
+            )
+
+            { Enable-CopilotPlugin -Name 'bad&calc' -Confirm:$false } | Should -Throw '*Unsafe*'
+            { Disable-CopilotPlugin -Name 'bad|calc' -Confirm:$false } | Should -Throw '*Unsafe*'
+        }
+    }
+
+    It 'updates one, pipelined, or all marketplaces via Update-CopilotMarketplace and honors -WhatIf' {
+        InModuleScope Shmuelie.Copilot {
+            $script:captured = [System.Collections.Generic.List[string]]::new()
+            function script:FakeCopilotCli {
+                $script:captured.Add(($args -join ' '))
+                $global:LASTEXITCODE = 0
+            }
+            Mock Resolve-CliExe { 'FakeCopilotCli' }
+
+            Update-CopilotMarketplace -Confirm:$false
+            Update-CopilotMarketplace -Name 'awesome-copilot' -Confirm:$false
+            [pscustomobject]@{ PSTypeName = 'CopilotMarketplace'; Name = 'dotnet-agent-skills' } | Update-CopilotMarketplace -Confirm:$false
+            Update-CopilotMarketplace -WhatIf
+
+            $script:captured | Should -Be @(
+                'plugin marketplace update'
+                'plugin marketplace update awesome-copilot'
+                'plugin marketplace update dotnet-agent-skills'
+            )
+            { Update-CopilotMarketplace -Name 'bad&calc' -Confirm:$false } | Should -Throw '*Unsafe*'
+        }
+    }
+
+    It 'supports Update-CopilotPlugin -All with ShouldProcess and rejects conflicting parameters' {
+        InModuleScope Shmuelie.Copilot {
+            $script:captured = [System.Collections.Generic.List[string]]::new()
+            function script:FakeCopilotCli {
+                $script:captured.Add(($args -join ' '))
+                $global:LASTEXITCODE = 0
+            }
+            Mock Resolve-CliExe { 'FakeCopilotCli' }
+
+            $res = Update-CopilotPlugin -All -Confirm:$false
+            $res.PSTypeNames | Should -Contain 'CopilotPluginUpdateResult'
+            $res.Name | Should -Be 'all'
+            $res.Success | Should -BeTrue
+            Update-CopilotPlugin -All -WhatIf
+            $script:captured | Should -Be @('plugin update --all')
+
+            { Update-CopilotPlugin -All -Name 'foo' } | Should -Throw '*Parameter set cannot be resolved*'
+        }
+    }
+
+    It 'supports Install-CopilotPlugin --from-github with strict digest validation and -WhatIf' {
+        InModuleScope Shmuelie.Copilot {
+            $script:captured = [System.Collections.Generic.List[string]]::new()
+            function script:FakeCopilotCli {
+                $script:captured.Add(($args -join ' '))
+                $global:LASTEXITCODE = 0
+            }
+            Mock Resolve-CliExe { 'FakeCopilotCli' }
+
+            $desc = 'sha256:' + ('a' * 64)
+            $bundle = 'sha256:' + ('b' * 64)
+
+            Install-CopilotPlugin -FromGitHub '45862@3' -DescriptorDigest $desc -BundleDigest $bundle -Confirm:$false
+            Install-CopilotPlugin -FromGitHub '45862@3' -DescriptorDigest $desc -BundleDigest $bundle -SchemaVersion '1.0.0' -Confirm:$false
+            Install-CopilotPlugin -FromGitHub '45862@3' -DescriptorDigest $desc -BundleDigest $bundle -WhatIf
+
+            $script:captured | Should -Be @(
+                "plugin install --from-github 45862@3 --descriptor-digest $desc --bundle-digest $bundle"
+                "plugin install --from-github 45862@3 --descriptor-digest $desc --bundle-digest $bundle --schema-version 1.0.0"
+            )
+
+            { Install-CopilotPlugin -FromGitHub '45862@3' -DescriptorDigest 'sha256:short' -BundleDigest $bundle -Confirm:$false } | Should -Throw '*Unsafe*'
+            { Install-CopilotPlugin -FromGitHub 'invalid-no-at' -DescriptorDigest $desc -BundleDigest $bundle -Confirm:$false } | Should -Throw '*Unsafe*'
         }
     }
 }
