@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-18
+
 ### Added
 - `Get-CopilotConfig`, `Set-CopilotConfig`, and `Remove-CopilotConfig` cmdlets
   wrapping `copilot config` across Global, Repo, and Local scopes, with JSON
