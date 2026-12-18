@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-18
+
 ### Fixed
 - Normalized `ScheduledTask` `RunLevel` values (`Limited` / `LeastPrivilege` →
   `Limited`, `Highest` / `HighestAvailable` → `Highest`) across argument

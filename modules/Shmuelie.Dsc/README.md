@@ -10,7 +10,7 @@ PowerShell class implementing `Get()`, `Test()`, and `Set()`, exported via
 `pymanager`, and `claude`; the wrapper cmdlets wrap `dsc`; the others use
 built-in PowerShell and .NET APIs.
 
-**Version:** 0.5.0
+**Version:** 0.5.1
 
 ## Install
 
