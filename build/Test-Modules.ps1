@@ -181,17 +181,40 @@ foreach ($module in $modules) {
 # Documentation checks: DocFX Markdown-only site with the expected pages and
 # no broken local links.
 # ---------------------------------------------------------------------------
-foreach ($docFile in @('index.md', 'modules.md', 'installation.md', 'contributing.md', 'docfx.json', 'toc.yml')) {
-    if (-not (Test-Path (Join-Path $repoRoot 'docs' $docFile))) {
+$docsRoot = Join-Path $repoRoot 'docs'
+$docsSitePattern = '^_site(?:[/\\]|$)'
+foreach ($docFile in @('index.md', 'installation.md', 'contributing.md', 'docfx.json', 'toc.yml')) {
+    if (-not (Test-Path (Join-Path $docsRoot $docFile))) {
         throw "Missing documentation site file: docs/$docFile"
+    }
+}
+$modulesDocsRoot = Join-Path $docsRoot 'modules'
+foreach ($moduleDocFile in @('index.md', 'toc.yml')) {
+    if (-not (Test-Path (Join-Path $modulesDocsRoot $moduleDocFile))) {
+        throw "Missing documentation site file: docs/modules/$moduleDocFile"
     }
 }
 if (-not (Test-Path (Join-Path $repoRoot '.config' 'dotnet-tools.json'))) {
     throw 'Missing .config/dotnet-tools.json tool manifest for DocFX.'
 }
 
-if (Get-ChildItem (Join-Path $repoRoot 'docs') -Filter '*.html' -File -ErrorAction SilentlyContinue) {
+$htmlDocFiles = @(Get-ChildItem -LiteralPath $docsRoot -Filter '*.html' -File -Recurse -ErrorAction SilentlyContinue |
+    Where-Object {
+        [System.IO.Path]::GetRelativePath($docsRoot, $_.FullName) -notmatch $docsSitePattern
+    })
+if ($htmlDocFiles.Count -gt 0) {
     throw 'Documentation must be authored in Markdown; remove HTML files from docs/.'
+}
+
+$modulesTocContent = Get-Content -LiteralPath (Join-Path $modulesDocsRoot 'toc.yml') -Raw
+foreach ($module in $modules) {
+    $moduleDocPath = Join-Path $modulesDocsRoot "$module.md"
+    if (-not (Test-Path -LiteralPath $moduleDocPath -PathType Leaf)) {
+        throw "Missing per-module documentation page: docs/modules/$module.md"
+    }
+    if ($modulesTocContent -notmatch "(?m)^\s*href:\s*$([regex]::Escape("$module.md"))\s*$") {
+        throw "Module documentation page docs/modules/$module.md is missing from docs/modules/toc.yml."
+    }
 }
 
 $markdownFiles = @()
@@ -201,7 +224,10 @@ $markdownFiles += Get-ChildItem (Join-Path $repoRoot 'modules') -Recurse -Filter
     Where-Object {
         [System.IO.Path]::GetRelativePath((Join-Path $repoRoot 'modules'), $_.FullName) -notmatch $generatedDirPattern
     }
-$markdownFiles += Get-ChildItem (Join-Path $repoRoot 'docs') -Filter '*.md' -File
+$markdownFiles += Get-ChildItem -LiteralPath $docsRoot -Filter '*.md' -File -Recurse |
+    Where-Object {
+        [System.IO.Path]::GetRelativePath($docsRoot, $_.FullName) -notmatch $docsSitePattern
+    }
 foreach ($markdown in $markdownFiles) {
     $content = Get-Content $markdown.FullName -Raw
     foreach ($match in [regex]::Matches($content, '\[[^\]]*\]\(([^)]+)\)')) {
@@ -239,6 +265,13 @@ foreach ($module in $modules) {
     }
     if ($Matches[1] -ne "$($manifest.Version)") {
         throw "README version mismatch for ${module}: README $($Matches[1]), manifest $($manifest.Version)."
+    }
+    $moduleDoc = Get-Content -LiteralPath (Join-Path $modulesDocsRoot "$module.md") -Raw
+    if ($moduleDoc -notmatch '\*\*Version:\*\*\s+([0-9]+\.[0-9]+\.[0-9]+)') {
+        throw "Missing docs page version for $module in docs/modules/$module.md."
+    }
+    if ($Matches[1] -ne "$($manifest.Version)") {
+        throw "Docs page version mismatch for ${module}: docs/modules/$module.md $($Matches[1]), manifest $($manifest.Version)."
     }
 }
 

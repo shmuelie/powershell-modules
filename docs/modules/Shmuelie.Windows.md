@@ -1,0 +1,40 @@
+---
+title: Shmuelie.Windows
+---
+
+# Shmuelie.Windows
+
+Windows-only developer utilities for installed applications, Windows Terminal,
+Windows Performance Recorder, and service host processes.
+
+**Version:** 0.3.0 ·
+[README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Windows/README.md) ·
+[CHANGELOG](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Windows/CHANGELOG.md)
+
+## Install
+
+```powershell
+Install-PSResource Shmuelie.Windows
+Import-Module Shmuelie.Windows
+```
+
+## Highlights
+
+- `Get-InstalledApplications` queries Windows uninstall registry state.
+- `Get-ServiceProcess` resolves a Windows service to its hosting process.
+- `Get-AppInstallerApp` and `Update-AppInstallerApp` provide existing
+  AppInstaller-managed application discovery and update-check requests.
+- `Get-WindowsTerminalSettings` and `Get-WindowsTerminalProfile` inspect Windows Terminal configuration.
+- Bundled `WindowsTerminalPredictor.dll` adds a `WindowsTerminal` PSReadLine
+  predictor for fuzzy `Get-WindowsTerminalProfile -Name` suggestions, with
+  optional fragment profile discovery when `-IncludeFragments` is present.
+- `Start-WindowsPerformanceRecorder` and `Stop-WindowsPerformanceRecorder` wrap WPR tracing.
+
+## Experimental `AppInstallManager` boundary
+
+AppInstallManager is separate from these AppInstaller commands. Its five
+unpublished commands live in the repository-local
+[`Shmuelie.AppInstall.Experimental`](https://github.com/shmuelie/powershell-modules/tree/main/experimental/Shmuelie.AppInstall.Experimental)
+module, outside the supported module catalog. Windows neither loads nor packages
+that implementation. See [the experimental contract](../appinstall.md) for the
+unchanged private-capability restriction and #233 release hold.

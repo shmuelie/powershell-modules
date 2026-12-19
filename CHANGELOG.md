@@ -7,6 +7,12 @@ between releases this file tracks catalog-level changes under `[Unreleased]`.
 ## [Unreleased]
 
 ### Changed
+- Split the documentation site's monolithic `docs/modules.md` page into
+  dedicated per-module pages under `docs/modules/<Module>.md` with an overview
+  at `docs/modules/index.md` and an alphabetical sidebar TOC in
+  `docs/modules/toc.yml`. Updated site/README links, contributor docs, and
+  `build/Test-Modules.ps1` to validate per-module pages, TOC entries, and
+  recursive `docs/` links.
 - Switched the GitHub Pages documentation site under `docs/` from Jekyll
   (`docs/_config.yml`, `actions/jekyll-build-pages`) to DocFX (`docs/docfx.json`,
   `docs/toc.yml`, `modern` template with search and GitHub source links) pinned

@@ -33,7 +33,7 @@ modules/<Module>/
 modules/<Module>/Predictor/       # C# source for bundled PSReadLine predictors
 build/                            # Build-Module / Test-Modules / Invoke-Tests / Publish-Module
 tests/<Module>.Tests.ps1          # Pester v6, imports the module from source
-docs/                             # DocFX Markdown docs site (docfx.json, toc.yml, contributing, modules, installation)
+docs/                             # DocFX Markdown docs site (docfx.json, toc.yml, modules/<Module>.md, contributing, installation)
 ```
 
 ## Golden rules
