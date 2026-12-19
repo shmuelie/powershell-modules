@@ -266,8 +266,10 @@ in a short-lived child PowerShell process, not against a validation copy.
 
 The GitHub Pages site under `docs/` is built with
 [DocFX](https://dotnet.github.io/docfx/) (`docs/docfx.json`, `docs/toc.yml`,
-`modern` template), pinned in `.config/dotnet-tools.json`. Keep site pages
-authored in Markdown and preview or validate locally with:
+`modern` template), pinned in `.config/dotnet-tools.json`. Each catalog module
+has its own page at `docs/modules/<Module>.md` listed in `docs/modules/toc.yml`
+alongside `docs/modules/index.md`. Keep site pages authored in Markdown and
+preview or validate locally with:
 
 ```powershell
 dotnet tool restore

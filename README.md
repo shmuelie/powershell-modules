@@ -25,16 +25,16 @@ setup instructions.
 
 | Module | Focus |
 |---|---|
-| [Shmuelie.Git](docs/modules.md#shmueliegit) | Git worktrees, layout, status, completion, and prediction |
-| [Shmuelie.Copilot](docs/modules.md#shmueliecopilot) | Copilot CLI sessions, plugins, marketplaces, MCP, and launcher |
-| [Shmuelie.Node](docs/modules.md#shmuelienode) | Node.js, nvm-windows, npm, and ADO npm credentials |
-| [Shmuelie.DotNet](docs/modules.md#shmueliedotnet) | User-local .NET SDK installation and tool management |
-| [Shmuelie.Utilities](docs/modules.md#shmuelieutilities) | Python, VS Code, terminal helpers, and legacy .NET tool entry points |
-| [Shmuelie.Windows](docs/modules.md#shmueliewindows) | Windows-only installed-apps, Terminal, WPR, and service helpers |
-| [Shmuelie.Dsc](docs/modules.md#shmueliedsc) | DSC v3 resources for developer setup and `dsc` CLI wrapper cmdlets with native `Write-Progress` |
-| [Shmuelie.VisualStudio](docs/modules.md#shmuelievisualstudio) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells |
-| [Shmuelie.PackageManagement](docs/modules.md#shmueliepackagemanagement) | Package update orchestration; see the module README for provider availability |
-| [Shmuelie.DevTunnel](docs/modules.md#shmueliedevtunnel) | Microsoft devtunnel CLI accounts, tunnels, ports, access, hosting, and diagnostics |
+| [Shmuelie.Git](docs/modules/Shmuelie.Git.md) | Git worktrees, layout, status, completion, and prediction |
+| [Shmuelie.Copilot](docs/modules/Shmuelie.Copilot.md) | Copilot CLI sessions, plugins, marketplaces, MCP, and launcher |
+| [Shmuelie.Node](docs/modules/Shmuelie.Node.md) | Node.js, nvm-windows, npm, and ADO npm credentials |
+| [Shmuelie.DotNet](docs/modules/Shmuelie.DotNet.md) | User-local .NET SDK installation and tool management |
+| [Shmuelie.Utilities](docs/modules/Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points |
+| [Shmuelie.Windows](docs/modules/Shmuelie.Windows.md) | Windows-only installed-apps, Terminal, WPR, and service helpers |
+| [Shmuelie.Dsc](docs/modules/Shmuelie.Dsc.md) | DSC v3 resources for developer setup and `dsc` CLI wrapper cmdlets with native `Write-Progress` |
+| [Shmuelie.VisualStudio](docs/modules/Shmuelie.VisualStudio.md) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells |
+| [Shmuelie.PackageManagement](docs/modules/Shmuelie.PackageManagement.md) | Package update orchestration; see the module README for provider availability |
+| [Shmuelie.DevTunnel](docs/modules/Shmuelie.DevTunnel.md) | Microsoft devtunnel CLI accounts, tunnels, ports, access, hosting, and diagnostics |
 
 ## Documentation
 
@@ -42,6 +42,6 @@ setup instructions.
   is separate from the supported module catalog; its support and release hold
   remains in effect.
 - [Overview](docs/index.md)
-- [Modules](docs/modules.md)
+- [Modules](docs/modules/index.md)
 - [Installation & build](docs/installation.md)
 - [Contributing](docs/contributing.md)
