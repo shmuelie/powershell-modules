@@ -37,7 +37,7 @@ function Invoke-DscVsWhere {
     $PSNativeCommandUseErrorActionPreference = $false
     try {
         $global:LASTEXITCODE = $null
-        $raw = @(& $vsWhere -products $ProductId -prerelease -format json -utf8 2>&1)
+        $raw = @(& $vsWhere -all -products $ProductId -prerelease -format json -utf8 2>&1)
         $exitCode = $global:LASTEXITCODE
     } finally {
         if ($previousExitCode) { $global:LASTEXITCODE = $previousValue }
@@ -96,6 +96,13 @@ function Find-DscVsInstance {
         if ([string]::IsNullOrWhiteSpace($productPath)) {
             $productPath = [System.IO.Path]::Combine($installPath, 'Common7', 'IDE', 'devenv.exe')
         }
+        $isCompleteProp = $inst.PSObject.Properties['isComplete']
+        $isComplete = if ($null -ne $isCompleteProp -and $null -ne $isCompleteProp.Value) { [bool]$isCompleteProp.Value } else { $true }
+        $isLaunchableProp = $inst.PSObject.Properties['isLaunchable']
+        $isLaunchable = if ($null -ne $isLaunchableProp -and $null -ne $isLaunchableProp.Value) { [bool]$isLaunchableProp.Value } else { $true }
+        $isRebootRequiredProp = $inst.PSObject.Properties['isRebootRequired']
+        $isRebootRequired = if ($null -ne $isRebootRequiredProp -and $null -ne $isRebootRequiredProp.Value) { [bool]$isRebootRequiredProp.Value } else { $false }
+
         $matchesList.Add([pscustomobject]@{
             InstanceId          = $instanceId
             InstallationPath    = $installPath
@@ -103,13 +110,21 @@ function Find-DscVsInstance {
             MajorVersion        = $parsedVer.Major
             ChannelId           = $instChannel
             ProductPath         = $productPath
+            IsComplete          = $isComplete
+            IsLaunchable        = $isLaunchable
+            IsRebootRequired    = $isRebootRequired
         })
     }
 
     if ($matchesList.Count -eq 0) {
         return $null
     }
-    return ($matchesList | Sort-Object -Property InstallationVersion -Descending | Select-Object -First 1)
+    return ($matchesList | Sort-Object -Property @(
+        @{ Expression = { $_.IsComplete -and -not $_.IsRebootRequired }; Descending = $true }
+        @{ Expression = { $_.IsLaunchable }; Descending = $true }
+        @{ Expression = { $_.IsComplete }; Descending = $true }
+        @{ Expression = { $_.InstallationVersion }; Descending = $true }
+    ) | Select-Object -First 1)
 }
 
 function Get-DscVsSettingsPaths {

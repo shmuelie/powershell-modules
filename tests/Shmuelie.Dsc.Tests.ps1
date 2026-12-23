@@ -3740,6 +3740,159 @@ Describe 'VsSettings' -Tag 'DscVsSettings' {
             Test-Path -LiteralPath $stampPath | Should -BeFalse
         }
     }
+
+    It 'passes -all to vswhere.exe in Invoke-DscVsWhere' {
+        $argsLog = Join-Path $script:vsFixture 'vswhere-args.txt'
+        $fakeVsWhere = Join-Path $script:vsFixture 'vswhere-stub.ps1'
+        Set-Content -LiteralPath $fakeVsWhere -Value @"
+param([Parameter(ValueFromRemainingArguments = `$true)][string[]]`$Rest)
+Set-Content -LiteralPath '$argsLog' -Value (`$Rest -join "`n")
+Write-Output '[]'
+`$global:LASTEXITCODE = 0
+"@
+        InModuleScope Shmuelie.Dsc -Parameters @{ FakeVsWhere = $fakeVsWhere; ArgsLog = $argsLog } {
+            param($FakeVsWhere, $ArgsLog)
+            Mock Assert-DscWindowsPlatform { }
+            Mock Get-DscVsWherePath { $FakeVsWhere }
+
+            $result = Invoke-DscVsWhere -ProductId 'Microsoft.VisualStudio.Product.Enterprise'
+            @($result).Count | Should -Be 0
+            $captured = Get-Content -LiteralPath $ArgsLog
+            $captured | Should -Contain '-all'
+            $captured | Should -Contain '-products'
+            $captured | Should -Contain 'Microsoft.VisualStudio.Product.Enterprise'
+        }
+    }
+
+    It 'imports settings for a launchable instance with a pending reboot (isRebootRequired: true)' {
+        InModuleScope Shmuelie.Dsc -Parameters @{
+            LocalAppData = $script:vsLocalAppData
+            InstallDir   = $script:vsInstallDir
+            DevenvPath   = $script:vsDevenvPath
+            SettingsFile = $script:vsSettingsSource
+        } {
+            param($LocalAppData, $InstallDir, $DevenvPath, $SettingsFile)
+            Mock Assert-DscWindowsPlatform { }
+            Mock Invoke-DscVsWhere {
+                @(
+                    [pscustomobject]@{
+                        instanceId          = 'reboot01'
+                        installationPath    = $InstallDir
+                        installationVersion = '18.0.35100.12'
+                        channelId           = 'VisualStudio.18.Release'
+                        productPath         = $DevenvPath
+                        isComplete          = $true
+                        isLaunchable        = $true
+                        isRebootRequired    = $true
+                    }
+                )
+            }
+            Mock Test-DscVsDevenvRunning { $false }
+            Mock Invoke-DscVsDevenvImport {
+                $settingsDir = [System.IO.Path]::Combine($LocalAppData, 'Microsoft', 'VisualStudio', '18.0_reboot01', 'Settings')
+                $null = [System.IO.Directory]::CreateDirectory($settingsDir)
+                [System.IO.File]::WriteAllText((Join-Path $settingsDir 'CurrentSettings.vssettings'), '<UserSettings />')
+                return 0
+            }
+
+            $resource = [VsSettings]@{
+                ProductId       = 'Microsoft.VisualStudio.Product.Enterprise'
+                ChannelId       = 'VisualStudio.18.Release'
+                SettingsFile    = $SettingsFile
+                LocalAppDataDir = $LocalAppData
+            }
+            $resource.Test() | Should -BeFalse
+            $resource.Set()
+            Should -Invoke Invoke-DscVsDevenvImport -Times 1 -Exactly
+            $resource.Test() | Should -BeTrue
+        }
+    }
+
+    It 'prefers complete instances without pending reboot over reboot-required or incomplete instances' {
+        InModuleScope Shmuelie.Dsc -Parameters @{ InstallDir = $script:vsInstallDir; DevenvPath = $script:vsDevenvPath } {
+            param($InstallDir, $DevenvPath)
+            Mock Invoke-DscVsWhere {
+                @(
+                    [pscustomobject]@{
+                        instanceId          = 'incomplete99'
+                        installationPath    = $InstallDir
+                        installationVersion = '18.3.0.0'
+                        channelId           = 'VisualStudio.18.Release'
+                        productPath         = $DevenvPath
+                        isComplete          = $false
+                        isLaunchable        = $false
+                        isRebootRequired    = $false
+                    },
+                    [pscustomobject]@{
+                        instanceId          = 'reboot99'
+                        installationPath    = $InstallDir
+                        installationVersion = '18.2.0.0'
+                        channelId           = 'VisualStudio.18.Release'
+                        productPath         = $DevenvPath
+                        isComplete          = $true
+                        isLaunchable        = $true
+                        isRebootRequired    = $true
+                    },
+                    [pscustomobject]@{
+                        instanceId          = 'complete01'
+                        installationPath    = $InstallDir
+                        installationVersion = '18.1.0.0'
+                        channelId           = 'VisualStudio.18.Release'
+                        productPath         = $DevenvPath
+                        isComplete          = $true
+                        isLaunchable        = $true
+                        isRebootRequired    = $false
+                    }
+                )
+            }
+
+            $selected = Find-DscVsInstance -ProductId 'Microsoft.VisualStudio.Product.Enterprise' -ChannelId '18'
+            $selected.InstanceId | Should -Be 'complete01'
+        }
+    }
+
+    It 'fails with an actionable error when the matched instance is not launchable (<Scenario>)' -ForEach @(
+        @{ Scenario = 'incomplete'; IsComplete = $false; IsRebootRequired = $false; ExpectedPattern = '*incomplete and not launchable*' }
+        @{ Scenario = 'reboot-required'; IsComplete = $false; IsRebootRequired = $true; ExpectedPattern = '*system reboot is required*' }
+    ) {
+        InModuleScope Shmuelie.Dsc -Parameters @{
+            LocalAppData     = $script:vsLocalAppData
+            InstallDir       = $script:vsInstallDir
+            DevenvPath       = $script:vsDevenvPath
+            SettingsFile     = $script:vsSettingsSource
+            IsComplete       = $IsComplete
+            IsRebootRequired = $IsRebootRequired
+            ExpectedPattern  = $ExpectedPattern
+        } {
+            param($LocalAppData, $InstallDir, $DevenvPath, $SettingsFile, $IsComplete, $IsRebootRequired, $ExpectedPattern)
+            Mock Assert-DscWindowsPlatform { }
+            Mock Invoke-DscVsWhere {
+                @(
+                    [pscustomobject]@{
+                        instanceId          = 'broken01'
+                        installationPath    = $InstallDir
+                        installationVersion = '18.0.1.0'
+                        channelId           = 'VisualStudio.18.Release'
+                        productPath         = $DevenvPath
+                        isComplete          = $IsComplete
+                        isLaunchable        = $false
+                        isRebootRequired    = $IsRebootRequired
+                    }
+                )
+            }
+            Mock Invoke-DscVsDevenvImport { throw 'devenv must not be invoked for a non-launchable instance.' }
+
+            $resource = [VsSettings]@{
+                ProductId       = 'Microsoft.VisualStudio.Product.Enterprise'
+                ChannelId       = 'VisualStudio.18.Release'
+                SettingsFile    = $SettingsFile
+                LocalAppDataDir = $LocalAppData
+            }
+            $resource.Test() | Should -BeFalse
+            $resource.Get().InSync | Should -BeFalse
+            { $resource.Set() } | Should -Throw $ExpectedPattern
+        }
+    }
 }
 
 Describe 'SavePSResourceList' {

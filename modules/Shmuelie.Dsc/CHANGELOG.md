@@ -6,6 +6,15 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Fixed
+- `VsSettings` (`Invoke-DscVsWhere`) now passes `-all` to `vswhere.exe` so
+  Visual Studio instances with a pending reboot (`isRebootRequired: true`) are
+  discovered instead of reported as not installed. `Find-DscVsInstance` prefers
+  complete, non-reboot-required instances over launchable pending-reboot or
+  incomplete instances, allows launchable instances to import settings, and
+  reports actionable reboot/incomplete errors for non-launchable matches.
+  (Fixes #486.)
+
 ## [0.5.1] - 2026-12-18
 
 ### Fixed
