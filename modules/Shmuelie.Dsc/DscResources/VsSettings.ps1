@@ -99,7 +99,7 @@ class VsSettings {
         }
 
         $instance = Find-DscVsInstance -ProductId $this.ProductId -ChannelId $this.ChannelId
-        if ($null -eq $instance) {
+        if ($null -eq $instance -or -not $instance.IsLaunchable) {
             return $false
         }
 
@@ -128,6 +128,12 @@ class VsSettings {
         $instance = Find-DscVsInstance -ProductId $this.ProductId -ChannelId $this.ChannelId
         if ($null -eq $instance) {
             throw [System.InvalidOperationException]::new("No installed Visual Studio instance matched ProductId '$($this.ProductId)' and ChannelId '$($this.ChannelId)'.")
+        }
+        if (-not $instance.IsLaunchable) {
+            if ($instance.IsRebootRequired) {
+                throw [System.InvalidOperationException]::new("Matched Visual Studio instance '$($instance.InstanceId)' at '$($instance.InstallationPath)' is not launchable because a system reboot is required to complete installation. Reboot the machine and retry.")
+            }
+            throw [System.InvalidOperationException]::new("Matched Visual Studio instance '$($instance.InstanceId)' at '$($instance.InstallationPath)' is incomplete and not launchable (isComplete=$($instance.IsComplete), isLaunchable=$($instance.IsLaunchable)). Repair or finish installing Visual Studio and retry.")
         }
 
         $paths = Get-DscVsSettingsPaths -Instance $instance -LocalAppDataDir $this.LocalAppDataDir
