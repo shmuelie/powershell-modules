@@ -7,6 +7,15 @@ between releases this file tracks catalog-level changes under `[Unreleased]`.
 ## [Unreleased]
 
 ### Changed
+- Aligned the DocFX documentation site with the shared `docfx-sites` style
+  guide: added brand/favicon/social-preview assets under `assets/` staged to
+  `images/`, added the `docs/template/` overlay (`conceptual.extension.js`,
+  `layout/_master.tmpl`, `public/main.css`, `public/main.js` icon links,
+  `public/share.js`), enabled landing layout and per-page `description:`
+  frontmatter across `docs/`, added DocFX `sitemap` and `docs/robots.txt`, and
+  hardened `.github/workflows/pages.yml` into least-privilege SHA-pinned
+  `build-pr`/`build`/`deploy` jobs with post-build HTML/asset verification.
+  (Fixes #488.)
 - Split the documentation site's monolithic `docs/modules.md` page into
   dedicated per-module pages under `docs/modules/<Module>.md` with an overview
   at `docs/modules/index.md` and an alphabetical sidebar TOC in

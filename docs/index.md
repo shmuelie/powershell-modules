@@ -1,5 +1,7 @@
 ---
+_layout: landing
 title: Shmuelie PowerShell Modules
+description: Independently versioned PowerShell 7.4+ modules for Git, GitHub Copilot CLI, Node.js, .NET, Visual Studio, DSC v3, Dev Tunnels, and developer tooling.
 ---
 
 # Shmuelie PowerShell Modules

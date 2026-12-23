@@ -1,5 +1,6 @@
 ---
 title: Experimental AppInstall foundation
+description: Boundaries, commands, and validation policy for the unpublished Shmuelie.AppInstall.Experimental module.
 ---
 
 # Experimental AppInstall foundation

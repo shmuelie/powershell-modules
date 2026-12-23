@@ -1,5 +1,6 @@
 ---
 title: Contributing
+description: Repository layout, coding conventions, testing requirements, and pull-request workflow for Shmuelie PowerShell Modules.
 ---
 
 # Contributing

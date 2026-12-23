@@ -1,5 +1,7 @@
 ---
 title: Shmuelie.DotNet
+description: Cross-platform PowerShell cmdlets for user-local .NET SDK installation and canonical .NET global tool management.
+description: Cross-platform PowerShell cmdlets for user-local .NET SDK installation and canonical .NET global tool management.
 ---
 
 # Shmuelie.DotNet

@@ -1,5 +1,7 @@
 ---
 title: Shmuelie.Node
+description: PowerShell cmdlets for Node.js, nvm-windows version management, npm packages, and Azure DevOps npm credential helpers.
+description: PowerShell cmdlets for Node.js, nvm-windows version management, npm packages, and Azure DevOps npm credential helpers.
 ---
 
 # Shmuelie.Node

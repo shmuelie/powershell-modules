@@ -1,5 +1,6 @@
 ---
 title: Shmuelie.Copilot
+description: PowerShell cmdlets for GitHub Copilot CLI sessions, plugins, marketplaces, MCP servers, and the Start-Copilot launcher.
 ---
 
 # Shmuelie.Copilot

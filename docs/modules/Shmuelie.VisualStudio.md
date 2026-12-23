@@ -1,5 +1,6 @@
 ---
 title: Shmuelie.VisualStudio
+description: PowerShell cmdlets for Visual Studio discovery, MSBuild resolution, developer environment initialization, and nested dev shells.
 ---
 
 # Shmuelie.VisualStudio

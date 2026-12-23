@@ -1,5 +1,6 @@
 ---
 title: Installation
+description: Install, update, and build Shmuelie PowerShell Modules from the PowerShell Gallery, GitHub Packages, or source.
 ---
 
 # Installation
