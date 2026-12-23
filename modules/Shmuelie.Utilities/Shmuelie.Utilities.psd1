@@ -16,6 +16,7 @@
         'Get-PipPackages',
         'Update-PipPackage',
         'Test-IsElevated',
+        'Test-SshSession',
         'New-GlobalConstant',
         'New-PathVariable',
         'Get-SessionTitle',

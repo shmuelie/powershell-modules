@@ -30,6 +30,39 @@ Describe 'Test-IsElevated' {
     }
 }
 
+Describe 'Test-SshSession' {
+    BeforeEach {
+        $script:savedSshEnv = @{}
+        foreach ($name in @('SSH_CONNECTION', 'SSH_CLIENT', 'SSH_TTY', 'SSH_AUTH_SOCK')) {
+            $script:savedSshEnv[$name] = [System.Environment]::GetEnvironmentVariable($name)
+            [System.Environment]::SetEnvironmentVariable($name, $null)
+        }
+    }
+
+    AfterEach {
+        foreach ($entry in $script:savedSshEnv.GetEnumerator()) {
+            [System.Environment]::SetEnvironmentVariable($entry.Key, $entry.Value)
+        }
+    }
+
+    It 'returns <Expected> when <Case>' -ForEach @(
+        @{ Case = 'no SSH variables are set'; Vars = @{}; Expected = $false }
+        @{ Case = 'all inbound SSH variables are whitespace'; Vars = @{ SSH_CONNECTION = '   '; SSH_CLIENT = "`t"; SSH_TTY = '' }; Expected = $false }
+        @{ Case = 'only SSH_AUTH_SOCK is set'; Vars = @{ SSH_AUTH_SOCK = '/tmp/ssh-agent.sock' }; Expected = $false }
+        @{ Case = 'SSH_CONNECTION is set'; Vars = @{ SSH_CONNECTION = '192.0.2.10 54321 192.0.2.20 22' }; Expected = $true }
+        @{ Case = 'SSH_CLIENT is set'; Vars = @{ SSH_CLIENT = '192.0.2.10 54321 22' }; Expected = $true }
+        @{ Case = 'SSH_TTY is set'; Vars = @{ SSH_TTY = '/dev/pts/0' }; Expected = $true }
+        @{ Case = 'SSH_AUTH_SOCK and an inbound variable are both set'; Vars = @{ SSH_AUTH_SOCK = '/tmp/ssh-agent.sock'; SSH_TTY = '/dev/pts/1' }; Expected = $true }
+    ) {
+        foreach ($entry in $Vars.GetEnumerator()) {
+            [System.Environment]::SetEnvironmentVariable($entry.Key, $entry.Value)
+        }
+        $result = Test-SshSession
+        $result | Should -BeOfType [bool]
+        $result | Should -Be $Expected
+    }
+}
+
 Describe 'Get-SessionTitle' {
     It 'includes the PowerShell moniker' {
         Get-SessionTitle | Should -Match 'PowerShell'

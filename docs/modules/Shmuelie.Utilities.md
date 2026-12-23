@@ -20,7 +20,7 @@ Import-Module Shmuelie.Utilities
 
 ## Highlights
 
-- Core helpers: `Test-IsElevated`, `Invoke-InLocation`, `Reset-TerminalModes`.
+- Core helpers: `Test-IsElevated`, `Test-SshSession`, `Invoke-InLocation`, `Reset-TerminalModes`.
 - Tool management for `pip`, `uv`, and VS Code extensions, plus legacy .NET tool
   entry points; `Shmuelie.DotNet` is the canonical owner of .NET tool management.
 - A bundled `VsCodePredictor.dll` offers fuzzy profile/extension predictions for
