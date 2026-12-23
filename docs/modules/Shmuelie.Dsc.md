@@ -1,5 +1,6 @@
 ---
 title: Shmuelie.Dsc
+description: Class-based DSC v3 resources for developer machine setup and dsc CLI wrapper cmdlets with native PowerShell progress.
 ---
 
 # Shmuelie.Dsc

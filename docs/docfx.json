@@ -5,22 +5,52 @@
       {
         "files": [
           "**/*.md",
-          "**/*.yml"
+          "**/toc.yml"
         ],
         "exclude": [
           "_site/**"
         ]
       }
     ],
+    "resource": [
+      {
+        "src": "../assets",
+        "files": [
+          "logo.svg",
+          "favicon.svg",
+          "favicon.ico",
+          "apple-touch-icon.png",
+          "social-preview.png"
+        ],
+        "dest": "images"
+      },
+      {
+        "files": [
+          "robots.txt"
+        ]
+      }
+    ],
+    "sitemap": {
+      "baseUrl": "https://shmuelie.github.io/powershell-modules/",
+      "priority": 0.5,
+      "changefreq": "weekly"
+    },
     "output": "_site",
     "template": [
       "default",
-      "modern"
+      "modern",
+      "template"
     ],
     "globalMetadata": {
       "_appName": "Shmuelie PowerShell Modules",
       "_appTitle": "Shmuelie PowerShell Modules",
-      "_appFooter": "Shmuelie PowerShell Modules",
+      "_appLogoPath": "images/logo.svg",
+      "_appFaviconPath": "images/favicon.ico",
+      "_appFooter": "MIT License · Shmueli Englard · <a href=\"https://github.com/shmuelie/powershell-modules\" target=\"_blank\" rel=\"noopener noreferrer\">GitHub</a>",
+      "_siteBaseUrl": "https://shmuelie.github.io/powershell-modules/",
+      "_defaultDescription": "Independently versioned PowerShell 7.4+ modules for developer workflows across Git, GitHub Copilot CLI, Node.js, .NET, Visual Studio, DSC v3, and Dev Tunnels.",
+      "_socialImagePath": "images/social-preview.png",
+      "_socialImageAlt": "Shmuelie PowerShell Modules — independently versioned PowerShell 7.4+ developer modules",
       "_enableSearch": true,
       "_enableNewTab": true,
       "_disableContribution": false,

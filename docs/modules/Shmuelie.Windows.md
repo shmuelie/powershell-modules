@@ -1,5 +1,7 @@
 ---
 title: Shmuelie.Windows
+description: Windows-only PowerShell utilities for installed applications, AppInstaller MSIX apps, Windows Terminal, WPR traces, and services.
+description: Windows-only PowerShell utilities for installed applications, AppInstaller MSIX apps, Windows Terminal, WPR traces, and services.
 ---
 
 # Shmuelie.Windows

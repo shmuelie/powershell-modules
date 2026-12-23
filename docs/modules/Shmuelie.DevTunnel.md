@@ -1,5 +1,7 @@
 ---
 title: Shmuelie.DevTunnel
+description: Cross-platform PowerShell wrappers for Microsoft devtunnel CLI accounts, tunnels, ports, access control, hosting, and diagnostics.
+description: Cross-platform PowerShell wrappers for Microsoft devtunnel CLI accounts, tunnels, ports, access control, hosting, and diagnostics.
 ---
 
 # Shmuelie.DevTunnel

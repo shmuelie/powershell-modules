@@ -1,5 +1,7 @@
 ---
 title: Shmuelie.Utilities
+description: General PowerShell developer utilities for Python tools, VS Code, terminal recovery, duration formatting, and session helpers.
+description: General PowerShell developer utilities for Python tools, VS Code, terminal recovery, duration formatting, and session helpers.
 ---
 
 # Shmuelie.Utilities

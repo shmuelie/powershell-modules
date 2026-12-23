@@ -1,5 +1,6 @@
 ---
 title: Modules
+description: Catalog overview and versions of all independently versioned Shmuelie PowerShell modules.
 ---
 
 # Modules

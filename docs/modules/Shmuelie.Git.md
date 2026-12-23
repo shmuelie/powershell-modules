@@ -1,5 +1,6 @@
 ---
 title: Shmuelie.Git
+description: PowerShell helpers for Git repositories, worktrees, status summaries, stale branches, tab completion, and PSReadLine prediction.
 ---
 
 # Shmuelie.Git

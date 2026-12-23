@@ -1,5 +1,6 @@
 ---
 title: Shmuelie.PackageManagement
+description: Provider-neutral PowerShell package update orchestration across supported package managers.
 ---
 
 # Shmuelie.PackageManagement
