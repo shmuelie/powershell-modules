@@ -6,6 +6,21 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Fixed
+- `VsSettings` (`Invoke-DscVsWhere`) now passes `-all` to `vswhere.exe` so
+  Visual Studio instances with a pending reboot (`isRebootRequired: true`) are
+  discovered instead of reported as not installed. `Find-DscVsInstance` prefers
+  complete, non-reboot-required instances over launchable pending-reboot or
+  incomplete instances, allows launchable instances to import settings, and
+  reports actionable reboot/incomplete errors for non-launchable matches.
+  (Fixes #486.)
+- `ClaudeMcpServers` now checks user-scope MCP server presence and
+  configuration directly against `~/.claude.json` (or `ClaudeConfigPath`)
+  instead of invoking the unsupported `claude mcp list --scope user` command,
+  while verifying `claude` CLI availability via `PATH` resolution and
+  consistently normalizing horizontal whitespace in source server names to `-`
+  across `Test()` and `Set()` with collision detection. (Fixes #485.)
+
 ## [0.5.1] - 2026-12-18
 
 ### Fixed

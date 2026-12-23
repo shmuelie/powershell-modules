@@ -91,6 +91,42 @@ function ConvertTo-DscNormalizedMcpServerJson {
     return $canonical.ToJsonString($options)
 }
 
+function Assert-DscClaudeCliAvailable {
+    [CmdletBinding()]
+    param()
+
+    $resolved = Resolve-DscCliCommand -Command 'claude'
+    if ($null -eq $resolved) {
+        $exception = [System.Management.Automation.CommandNotFoundException]::new(
+            "Required CLI executable 'claude' was not found on PATH after refreshing Machine and User environment variables.")
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+            $exception,
+            'DscCliNotFound',
+            [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+            'claude'))
+    }
+}
+
+function ConvertTo-DscClaudeMcpServerName {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Name
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Name)) {
+        throw [System.FormatException]::new('MCP server name must not be empty.')
+    }
+    Assert-DscSafeArgument -Value $Name -Name 'ServerName'
+    $normalized = [regex]::Replace($Name.Trim(), '[ \t]+', '-')
+    if ($normalized -match '\s') {
+        throw [System.ArgumentException]::new("MCP server name '$Name' contains unsupported whitespace characters.", 'ServerName')
+    }
+    return $normalized
+}
+
 function Get-DscClaudeDesiredMcpServers {
     [CmdletBinding()]
     param(
@@ -127,7 +163,11 @@ function Get-DscClaudeDesiredMcpServers {
         if ($kvp.Value -isnot [System.Text.Json.Nodes.JsonObject]) {
             throw [System.FormatException]::new("MCP server '$($kvp.Key)' in '$Path' must be a JSON object.")
         }
-        $servers[$kvp.Key] = [System.Text.Json.Nodes.JsonObject]$kvp.Value
+        $normalizedName = ConvertTo-DscClaudeMcpServerName -Name $kvp.Key
+        if ($servers.Contains($normalizedName)) {
+            throw [System.FormatException]::new("MCP server name '$($kvp.Key)' in '$Path' normalizes to '$normalizedName', which conflicts with another entry.")
+        }
+        $servers[$normalizedName] = [System.Text.Json.Nodes.JsonObject]$kvp.Value
     }
     $PSCmdlet.WriteObject($servers, $false)
 }
@@ -167,23 +207,4 @@ function Get-DscClaudeRegisteredMcpConfigs {
         }
     }
     $PSCmdlet.WriteObject($configs, $false)
-}
-
-function Get-DscClaudeListedMcpServers {
-    [CmdletBinding()]
-    param()
-
-    $result = Invoke-DscClaude -Arguments @('mcp', 'list', '--scope', 'user')
-    Assert-DscCliResult -Result $result -Operation 'Claude MCP server discovery'
-
-    $names = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
-    foreach ($line in @($result.Output)) {
-        if ([string]::IsNullOrWhiteSpace($line)) { continue }
-        if ($line -match '^\s*(?:[-*]\s+)?([^\s:]+)\s*:') {
-            $null = $names.Add($Matches[1])
-        } elseif ($line -match '^\s*([^\s:]+)(?:\s{2,}|\s*$)') {
-            $null = $names.Add($Matches[1])
-        }
-    }
-    $PSCmdlet.WriteObject($names, $false)
 }

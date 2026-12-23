@@ -6,6 +6,11 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- `Test-SshSession` cross-platform cmdlet to detect inbound SSH sessions via
+  non-whitespace `SSH_CONNECTION`, `SSH_CLIENT`, or `SSH_TTY` environment
+  variables while ignoring `SSH_AUTH_SOCK`. (Fixes #487.)
+
 ## [0.7.0] - 2026-12-16
 
 ### Added
