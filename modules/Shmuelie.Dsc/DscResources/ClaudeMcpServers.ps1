@@ -7,11 +7,14 @@
     file (.servers map) and ensures each server is registered in Claude Code
     user scope via 'claude mcp add-json <name> <json> --scope user'.
 
-    Detects missing servers via 'claude mcp list --scope user' and configuration
-    drift against ~/.claude.json (or ClaudeConfigPath) using key-order-insensitive
-    JSON normalization that treats implicit type: "stdio" and empty args
-    equivalently. Replaces drifted servers with 'claude mcp remove' followed by
-    'claude mcp add-json'.
+    Detects missing servers and configuration drift directly against the
+    user-scope 'mcpServers' map in ~/.claude.json (or ClaudeConfigPath) using
+    key-order-insensitive JSON normalization that treats implicit type: "stdio"
+    and empty args equivalently, without spawning MCP servers via 'claude mcp
+    list'. Horizontal whitespace runs in source server names are normalized to
+    '-' consistently across Test() and Set(). Replaces drifted servers with
+    'claude mcp remove <name> --scope user' followed by
+    'claude mcp add-json <name> <json> --scope user'.
 
 .PROPERTY SourceFile
     Path to the shared MCP servers JSON file containing a top-level 'servers'
@@ -55,20 +58,12 @@ class ClaudeMcpServers {
         if ($null -eq $desired) {
             return $false
         }
-        try {
-            $listed = Get-DscClaudeListedMcpServers
-        } catch {
-            if (Test-DscCliNotFoundError -ErrorRecord $_) {
-                return $false
-            }
-            throw
+        if ($null -eq (Resolve-DscCliCommand -Command 'claude')) {
+            return $false
         }
 
         $registered = Get-DscClaudeRegisteredMcpConfigs -ClaudeConfigPath $this.ClaudeConfigPath
         foreach ($name in $desired.Keys) {
-            if (-not $listed.Contains($name)) {
-                return $false
-            }
             if (-not $registered.ContainsKey($name)) {
                 return $false
             }
@@ -88,7 +83,7 @@ class ClaudeMcpServers {
             throw [System.IO.FileNotFoundException]::new("MCP servers source file '$($this.SourceFile)' does not exist.", $resolvedSource)
         }
 
-        $listed = Get-DscClaudeListedMcpServers
+        Assert-DscClaudeCliAvailable
         $registered = Get-DscClaudeRegisteredMcpConfigs -ClaudeConfigPath $this.ClaudeConfigPath
         $jsonOptions = [System.Text.Json.JsonSerializerOptions]@{
             WriteIndented = $false
@@ -96,20 +91,15 @@ class ClaudeMcpServers {
         }
 
         foreach ($name in $desired.Keys) {
-            Assert-DscSafeArgument -Value $name -Name 'ServerName'
-            if ($name -match '\s') {
-                throw [System.ArgumentException]::new("MCP server name '$name' must not contain whitespace.", 'ServerName')
-            }
-
-            $isListed = $listed.Contains($name)
+            $isRegistered = $registered.ContainsKey($name)
             $expectedJson = ConvertTo-DscNormalizedMcpServerJson -ServerConfig $desired[$name]
-            $isMatch = $isListed -and $registered.ContainsKey($name) -and
+            $isMatch = $isRegistered -and
                 [string]::Equals($expectedJson, (ConvertTo-DscNormalizedMcpServerJson -ServerConfig $registered[$name]), [System.StringComparison]::Ordinal)
             if ($isMatch) {
                 continue
             }
 
-            if ($isListed) {
+            if ($isRegistered) {
                 $removeResult = Invoke-DscClaude -Arguments @('mcp', 'remove', $name, '--scope', 'user')
                 Assert-DscCliResult -Result $removeResult -Operation "Removing drifted Claude MCP server '$name'"
             }

@@ -6,6 +6,14 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Fixed
+- `ClaudeMcpServers` now checks user-scope MCP server presence and
+  configuration directly against `~/.claude.json` (or `ClaudeConfigPath`)
+  instead of invoking the unsupported `claude mcp list --scope user` command,
+  while verifying `claude` CLI availability via `PATH` resolution and
+  consistently normalizing horizontal whitespace in source server names to `-`
+  across `Test()` and `Set()` with collision detection. (Fixes #485.)
+
 ## [0.5.1] - 2026-12-18
 
 ### Fixed
