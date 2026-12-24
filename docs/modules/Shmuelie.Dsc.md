@@ -8,7 +8,7 @@ description: Class-based DSC v3 resources for developer machine setup and dsc CL
 Class-based [DSC v3](https://learn.microsoft.com/powershell/dsc/overview)
 resources for developer machine setup and `dsc` CLI wrapper cmdlets.
 
-**Version:** 0.5.1 ·
+**Version:** 0.5.2 ·
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Dsc/README.md) ·
 [CHANGELOG](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Dsc/CHANGELOG.md)
 
