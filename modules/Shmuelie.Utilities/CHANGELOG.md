@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
 ### Added
 - `Test-SshSession` cross-platform cmdlet to detect inbound SSH sessions via
   non-whitespace `SSH_CONNECTION`, `SSH_CLIENT`, or `SSH_TTY` environment

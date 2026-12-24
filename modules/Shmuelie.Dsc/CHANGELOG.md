@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-23
+
 ### Fixed
 - `VsSettings` (`Invoke-DscVsWhere`) now passes `-all` to `vswhere.exe` so
   Visual Studio instances with a pending reboot (`isRebootRequired: true`) are
