@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
 ### Added
 - Bundle `WindowsCliPredictor.dll` and native argument completers for `wsl`
   (`wsl`/`wsl.exe`) and `wt` (`wt`/`wt.exe`), providing PSReadLine substring
