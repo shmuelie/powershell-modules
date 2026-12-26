@@ -21,7 +21,7 @@ public sealed class WindowsCliCommandPredictor : ICommandPredictor
 
     public Guid Id => PredictorId;
     public string Name => "WindowsCli";
-    public string Description => "Suggests arguments and options for native Windows CLI tools (wsl, wt, sc.exe, net, taskkill, tasklist, reg, schtasks, netsh).";
+    public string Description => "Suggests arguments and options for native Windows CLI tools (wsl, wt, sc.exe, net, taskkill, tasklist, reg, schtasks, netsh, robocopy, icacls, certutil, dism).";
 
     public static void InvalidateCache()
     {
@@ -153,7 +153,11 @@ public sealed class WindowsCliCommandPredictor : ICommandPredictor
             new TasklistCommandHandler(),
             new RegCommandHandler(),
             new SchtasksCommandHandler(SharedTasksDiscovery),
-            new NetshCommandHandler(SharedInterfaceDiscovery)
+            new NetshCommandHandler(SharedInterfaceDiscovery),
+            new RobocopyCommandHandler(),
+            new IcaclsCommandHandler(),
+            new CertutilCommandHandler(),
+            new DismCommandHandler()
         ];
 
         var map = new Dictionary<string, ICliCommandHandler>(StringComparer.OrdinalIgnoreCase);

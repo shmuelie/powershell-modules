@@ -1026,6 +1026,19 @@ Describe 'WindowsCli wsl and wt predictor and native tab completion' -Tag 'Windo
         $result.Passed | Should -Be 3
     }
 
+    It 'predicts and tab-completes robocopy, icacls, certutil, and dism safely' {
+        $output = & $script:winCliPwsh -NoProfile -NonInteractive -File (
+            Join-Path $PSScriptRoot 'fixtures' 'Test-WindowsCliFileSecDism.ps1'
+        ) -AssemblyPath (Join-Path $script:winCliBin 'WindowsCliPredictor.dll') `
+            -ModuleManifestPath (Join-Path $repoRoot 'modules' 'Shmuelie.Windows' 'Shmuelie.Windows.psd1') 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated robocopy/icacls/certutil/dism prediction/completion test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.Failed | Should -Be 0
+        $result.Passed | Should -Be 4
+    }
+
     It 'registers and unregisters WindowsCli predictor cleanly without PowerShell.OnIdle' {
         $staged = Join-Path $script:winCliRoot ("lifecycle-" + [guid]::NewGuid().ToString('N')) 'Shmuelie.Windows'
         Copy-Item -LiteralPath (Join-Path $repoRoot 'modules' 'Shmuelie.Windows') -Destination $staged -Recurse -Force

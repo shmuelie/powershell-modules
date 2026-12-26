@@ -86,6 +86,18 @@ and native argument completers (`Register-ArgumentCompleter -Native`) for:
 - **`netsh` / `netsh.exe`**: hierarchical contexts (`interface`, `wlan`,
   `advfirewall`, `http`, `winsock`, `winhttp`, `trace`), `key=` parameters, and
   local network adapter names via `NetworkInterface.GetAllNetworkInterfaces()`.
+- **`robocopy` / `robocopy.exe`**: positional source/destination directories
+  (stripping trailing backslashes to avoid quoting pitfalls), `/COPY:`/`/DCOPY:`
+  flag values, and copy/selection/logging switches.
+- **`icacls` / `icacls.exe`**: target paths, switches, well-known principals,
+  integrity levels, and safely single-quoted permission/inheritance masks (such
+  as `'BUILTIN\Users:(OI)(CI)RX'`).
+- **`certutil` / `certutil.exe`**: verbs, `-hashfile <path> <algorithm>`,
+  standard Windows certificate stores, `-urlcache` options, and fail-closed
+  handling for `-p` passwords.
+- **`dism` / `dism.exe`**: image targets (`/Online`, `/Image:`, mount verbs),
+  servicing commands, and command-scoped sub-options (`/Cleanup-Image`,
+  `/Enable-Feature`, `/Mount-Image`) without spawning `dism.exe`.
 
 All handlers use non-blocking background cache refreshes where local discovery
 is needed, safe PowerShell literal quoting, fail closed on non-Windows

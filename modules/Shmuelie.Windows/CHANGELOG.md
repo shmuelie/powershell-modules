@@ -22,6 +22,11 @@ Versions change only when a release is cut; unreleased work stays under
   `schtasks` (zero-spawn local task discovery), and `netsh` (context hierarchy
   and local network adapter names) with fail-closed credential and remote-target
   handling. (Fixes #507, #511, #513.)
+- Extend `WindowsCliPredictor.dll` and native tab completers to cover
+  `robocopy`, `icacls`, `certutil`, and `dism` with safe PowerShell literal
+  quoting (including `icacls` parentheses and `robocopy` trailing-backslash
+  safety) and fail-closed password handling for `certutil -p`. (Fixes #504,
+  #505, #510, #512.)
 
 ## [0.3.0] - 2026-12-16
 
