@@ -6,7 +6,10 @@ if ($IsWindows) {
         'sc.exe',
         'net', 'net.exe',
         'taskkill', 'taskkill.exe',
-        'tasklist', 'tasklist.exe'
+        'tasklist', 'tasklist.exe',
+        'reg', 'reg.exe',
+        'schtasks', 'schtasks.exe',
+        'netsh', 'netsh.exe'
     )
 
     Register-ArgumentCompleter -CommandName $script:windowsNativeCliCommands -Native -ScriptBlock {

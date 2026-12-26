@@ -13,13 +13,15 @@ public sealed class WindowsCliCommandPredictor : ICommandPredictor
     private static readonly WindowsTerminalLocalDiscovery SharedTerminalDiscovery = new();
     private static readonly WindowsServiceDiscovery SharedServiceDiscovery = new();
     private static readonly WindowsProcessDiscovery SharedProcessDiscovery = new();
+    private static readonly ScheduledTasksLocalDiscovery SharedTasksDiscovery = new();
+    private static readonly NetworkInterfaceLocalDiscovery SharedInterfaceDiscovery = new();
     private static readonly Dictionary<string, ICliCommandHandler> HandlersByCommand = CreateHandlers();
 
     internal static WindowsCliCommandPredictor? Instance { get; set; }
 
     public Guid Id => PredictorId;
     public string Name => "WindowsCli";
-    public string Description => "Suggests arguments and options for native Windows CLI tools (wsl, wt, sc.exe, net, taskkill, tasklist).";
+    public string Description => "Suggests arguments and options for native Windows CLI tools (wsl, wt, sc.exe, net, taskkill, tasklist, reg, schtasks, netsh).";
 
     public static void InvalidateCache()
     {
@@ -27,6 +29,8 @@ public sealed class WindowsCliCommandPredictor : ICommandPredictor
         SharedTerminalDiscovery.Invalidate();
         SharedServiceDiscovery.Invalidate();
         SharedProcessDiscovery.Invalidate();
+        SharedTasksDiscovery.Invalidate();
+        SharedInterfaceDiscovery.Invalidate();
     }
 
     public SuggestionPackage GetSuggestion(PredictionClient client, PredictionContext context, CancellationToken cancellationToken)
@@ -146,7 +150,10 @@ public sealed class WindowsCliCommandPredictor : ICommandPredictor
             new ScExeCommandHandler(SharedServiceDiscovery),
             new NetCommandHandler(SharedServiceDiscovery),
             new TaskkillCommandHandler(SharedProcessDiscovery),
-            new TasklistCommandHandler()
+            new TasklistCommandHandler(),
+            new RegCommandHandler(),
+            new SchtasksCommandHandler(SharedTasksDiscovery),
+            new NetshCommandHandler(SharedInterfaceDiscovery)
         ];
 
         var map = new Dictionary<string, ICliCommandHandler>(StringComparer.OrdinalIgnoreCase);
