@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-26
+
 ### Added
 - Bundle `UtilitiesCliPredictor.dll` and native argument completers for OpenSSH
   CLI tools (`ssh`, `scp`, `sftp`, `ssh-add`, and `ssh-keygen`, with or without
