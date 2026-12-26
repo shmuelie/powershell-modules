@@ -959,3 +959,67 @@ Describe 'AppInstaller compiled request results (hermetic)' -Skip:(-not $IsWindo
             $script:AppInstallerRuntime.Output[0].Name | Should -BeExactly 'Example.App'
         }
 }
+
+Describe 'WindowsCli wsl and wt predictor and native tab completion' -Tag 'WindowsCliWslWt' -Skip:(-not $IsWindows) {
+    BeforeAll {
+        $script:winCliRoot = (New-Item -ItemType Directory -Path (
+            Join-Path $TestDrive "windows-cli-wsl-wt-$([guid]::NewGuid().ToString('N'))"
+        ) -ErrorAction Stop).FullName
+        $script:winCliSource = Join-Path $repoRoot 'modules' 'Shmuelie.Windows' 'Predictor'
+        Copy-Item -LiteralPath (Join-Path $script:winCliSource 'WindowsCliPredictor.csproj') -Destination $script:winCliRoot -ErrorAction Stop
+        Copy-Item -LiteralPath (Join-Path $script:winCliSource 'WindowsCli') -Destination (Join-Path $script:winCliRoot 'WindowsCli') -Recurse -ErrorAction Stop
+        $script:winCliBin = Join-Path $script:winCliRoot 'bin'
+        $dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        $buildOutput = & $dotnet build (Join-Path $script:winCliRoot 'WindowsCliPredictor.csproj') `
+            -c Release -o $script:winCliBin --nologo -v q --disable-build-servers -p:UseSharedCompilation=false 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "WindowsCliPredictor source build failed (exit $LASTEXITCODE): $($buildOutput -join [Environment]::NewLine)"
+        }
+        $script:winCliPwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    }
+
+    AfterAll {
+        if ($script:winCliRoot -and (Test-Path -LiteralPath $script:winCliRoot)) {
+            if ((Split-Path $script:winCliRoot -Parent) -cne $TestDrive) {
+                throw 'Refusing cleanup outside the owned WindowsCli TestDrive.'
+            }
+            Remove-Item -LiteralPath $script:winCliRoot -Recurse -Force -ErrorAction Stop
+        }
+    }
+
+    It 'predicts and tab-completes wsl and wt safely from local metadata' {
+        $output = & $script:winCliPwsh -NoProfile -NonInteractive -File (
+            Join-Path $PSScriptRoot 'fixtures' 'Test-WindowsCliWslWt.ps1'
+        ) -AssemblyPath (Join-Path $script:winCliBin 'WindowsCliPredictor.dll') `
+            -ModuleManifestPath (Join-Path $repoRoot 'modules' 'Shmuelie.Windows' 'Shmuelie.Windows.psd1') 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated wsl/wt prediction/completion test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.Failed | Should -Be 0
+        $result.Passed | Should -Be 4
+    }
+
+    It 'registers and unregisters WindowsCli predictor cleanly without PowerShell.OnIdle' {
+        $staged = Join-Path $script:winCliRoot ("lifecycle-" + [guid]::NewGuid().ToString('N')) 'Shmuelie.Windows'
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'modules' 'Shmuelie.Windows') -Destination $staged -Recurse -Force
+        $bin = New-Item -ItemType Directory -Path (Join-Path $staged 'bin') -Force
+        Copy-Item -LiteralPath (Join-Path $script:winCliBin 'WindowsCliPredictor.dll') -Destination (Join-Path $bin.FullName 'WindowsCliPredictor.dll') -Force
+        $manifest = Join-Path $staged 'Shmuelie.Windows.psd1'
+        $probe = @"
+`$ErrorActionPreference = 'Stop'
+`$idleBefore = @(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -Force -ErrorAction Ignore).Count
+`$mod = Import-Module '$($manifest.Replace("'", "''"))' -Force -PassThru
+if (@(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -Force -ErrorAction Ignore).Count -ne `$idleBefore) { throw 'Added PowerShell.OnIdle subscriber.' }
+if ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -notcontains 'WindowsCli') { throw 'WindowsCli predictor not registered.' }
+Remove-Module `$mod -Force
+if ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'WindowsCli') { throw 'WindowsCli predictor leaked after removal.' }
+'ok'
+"@
+        $output = & $script:winCliPwsh -NoProfile -NonInteractive -Command $probe 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "WindowsCli lifecycle probe failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        ($output | Select-Object -Last 1).ToString().Trim() | Should -BeExactly 'ok'
+    }
+}

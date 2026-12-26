@@ -49,6 +49,26 @@ With `-IncludeFragments`, suggestions also include fragment profiles from:
 The predictor refreshes in the background with a 30-second cache TTL and does
 not subscribe to `PowerShell.OnIdle`.
 
+## Native Windows CLI predictor and tab completion
+
+When `bin\WindowsCliPredictor.dll` is present on Windows, importing
+`Shmuelie.Windows` also registers the `WindowsCli` PSReadLine command predictor
+and native argument completers (`Register-ArgumentCompleter -Native`) for:
+
+- **`wsl` / `wsl.exe`**: subcommands, flags, `--list` sub-options,
+  `--shell-type`, and installed distribution names discovered read-only from
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss` (failing closed after
+  `--` and `-e`/`--exec`).
+- **`wt` / `wt.exe`**: subcommands and aliases (`new-tab`/`nt`,
+  `split-pane`/`sp`, `focus-tab`/`ft`, `move-focus`/`mf`, `move-pane`/`mp`,
+  `swap-pane`, `focus-pane`/`fp`), `;`-chained segments, profile names
+  (`-p`/`--profile`), and color schemes (`--colorScheme`) from local Windows
+  Terminal `settings.json` and fragment JSON files.
+
+Both use non-blocking 30-second background cache refreshes, safe PowerShell
+literal quoting, fail closed on non-Windows platforms, and never subscribe to
+`PowerShell.OnIdle`.
+
 ## Windows Performance Recorder failures
 
 `Start-WindowsPerformanceRecorder` and `Stop-WindowsPerformanceRecorder` report

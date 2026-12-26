@@ -6,6 +6,14 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- Bundle `WindowsCliPredictor.dll` and native argument completers for `wsl`
+  (`wsl`/`wsl.exe`) and `wt` (`wt`/`wt.exe`), providing PSReadLine substring
+  prediction and context-aware tab completion using read-only local WSL
+  Registry (`Lxss`) and Windows Terminal settings/fragment discovery with safe
+  PowerShell literal quoting, non-Windows fail-closed gating, and no
+  `PowerShell.OnIdle` subscriptions. (Fixes #502, #503.)
+
 ## [0.3.0] - 2026-12-16
 
 ### Added
