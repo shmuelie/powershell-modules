@@ -6,6 +6,15 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- Bundle `UtilitiesCliPredictor.dll` and native argument completers for OpenSSH
+  CLI tools (`ssh`, `scp`, `sftp`, `ssh-add`, and `ssh-keygen`, with or without
+  `.exe`), providing PSReadLine substring prediction and context-aware tab
+  completion from local read-only `~/.ssh/config` (with cycle-safe `Include`
+  resolution), unhashed `~/.ssh/known_hosts`, and filename-only `~/.ssh` key
+  discovery with safe PowerShell literal quoting and fail-closed passphrase and
+  remote-path handling. (Fixes #495, #496, #497, #498, #499.)
+
 ## [0.8.0] - 2026-12-23
 
 ### Added
