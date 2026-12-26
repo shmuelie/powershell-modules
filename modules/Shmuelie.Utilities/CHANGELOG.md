@@ -14,6 +14,12 @@ Versions change only when a release is cut; unreleased work stays under
   resolution), unhashed `~/.ssh/known_hosts`, and filename-only `~/.ssh` key
   discovery with safe PowerShell literal quoting and fail-closed passphrase and
   remote-path handling. (Fixes #495, #496, #497, #498, #499.)
+- Add `tar` (`tar`/`tar.exe`) and `curl` (`curl`/`curl.exe`) PSReadLine
+  prediction and native tab completion to `UtilitiesCliPredictor.dll`,
+  supporting bundled and separated `tar` flags, prioritized archive/directory
+  paths, `--format`, `curl` HTTP methods, quoted headers, `@file` payloads, and
+  fail-closed credential flags (`-u`/`--user`/`--oauth2-bearer`). (Fixes #500,
+  #501.)
 
 ## [0.8.0] - 2026-12-23
 

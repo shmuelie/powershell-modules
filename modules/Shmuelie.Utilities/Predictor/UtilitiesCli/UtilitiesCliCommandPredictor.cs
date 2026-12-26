@@ -16,7 +16,7 @@ public sealed class UtilitiesCliCommandPredictor : ICommandPredictor
 
     public Guid Id => PredictorId;
     public string Name => "UtilitiesCli";
-    public string Description => "Suggests arguments and options for cross-platform native CLI tools (OpenSSH).";
+    public string Description => "Suggests arguments and options for cross-platform native CLI tools (OpenSSH, tar, curl).";
 
     public static void InvalidateCache() => SharedSshDiscovery.Invalidate();
 
@@ -126,7 +126,9 @@ public sealed class UtilitiesCliCommandPredictor : ICommandPredictor
             new ScpCommandHandler(SharedSshDiscovery),
             new SftpCommandHandler(SharedSshDiscovery),
             new SshAddCommandHandler(SharedSshDiscovery),
-            new SshKeygenCommandHandler(SharedSshDiscovery)
+            new SshKeygenCommandHandler(SharedSshDiscovery),
+            new TarCommandHandler(),
+            new CurlCommandHandler()
         ];
 
         var map = new Dictionary<string, ICliCommandHandler>(StringComparer.OrdinalIgnoreCase);

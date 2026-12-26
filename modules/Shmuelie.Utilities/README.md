@@ -62,12 +62,13 @@ results. They do not add their own confirmation or native-invocation layer.
   `PowerShell.OnIdle`.
 - A bundled `UtilitiesCliPredictor.dll` and native tab completer provide
   PSReadLine fuzzy predictions and `Register-ArgumentCompleter -Native`
-  completions for cross-platform OpenSSH CLI tools (`ssh`, `scp`, `sftp`,
-  `ssh-add`, `ssh-keygen`, with or without `.exe`). Discovery is strictly local
-  and read-only (`~/.ssh/config` with cycle-safe `Include` expansion, unhashed
-  `~/.ssh/known_hosts` entries, and filename-only key listings under `~/.ssh`)
-  with a 30-second background cache TTL, safe PowerShell literal quoting, and
-  no network calls, remote probing, or passphrase suggestions.
+  completions for cross-platform native CLI tools: OpenSSH (`ssh`, `scp`,
+  `sftp`, `ssh-add`, `ssh-keygen`), `tar`, and `curl` (with or without `.exe`).
+  OpenSSH discovery is strictly local and read-only (`~/.ssh/config` with
+  cycle-safe `Include` expansion, unhashed `~/.ssh/known_hosts` entries, and
+  filename-only key listings under `~/.ssh`) with a 30-second background cache
+  TTL, safe PowerShell literal quoting, and no network calls, remote probing,
+  or credential/passphrase suggestions.
 - `Invoke-InLocation` runs a script block only after entering an existing container.
   Files and missing locations are rejected; entry failures stop before the callback,
   even under `-ErrorAction Continue`. Relative, wildcard, and provider-qualified

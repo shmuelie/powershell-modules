@@ -3,7 +3,9 @@ $script:utilitiesNativeCliCommands = @(
     'scp', 'scp.exe',
     'sftp', 'sftp.exe',
     'ssh-add', 'ssh-add.exe',
-    'ssh-keygen', 'ssh-keygen.exe'
+    'ssh-keygen', 'ssh-keygen.exe',
+    'tar', 'tar.exe',
+    'curl', 'curl.exe'
 )
 
 Register-ArgumentCompleter -CommandName $script:utilitiesNativeCliCommands -Native -ScriptBlock {

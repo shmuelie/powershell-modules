@@ -2152,6 +2152,19 @@ Describe 'UtilitiesCli OpenSSH predictor and native tab completion' -Tag 'Utilit
         $result.Passed | Should -Be 8
     }
 
+    It 'predicts and tab-completes tar and curl safely' {
+        $output = & $script:openSshPwsh -NoProfile -NonInteractive -File (
+            Join-Path $PSScriptRoot 'fixtures' 'Test-UtilitiesCliTarCurl.ps1'
+        ) -AssemblyPath (Join-Path $script:openSshBin 'UtilitiesCliPredictor.dll') `
+            -ModuleManifestPath (Join-Path $repoRoot 'modules' 'Shmuelie.Utilities' 'Shmuelie.Utilities.psd1') 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated tar/curl prediction/completion test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.Failed | Should -Be 0
+        $result.Passed | Should -Be 2
+    }
+
     It 'fails closed during native tab completion when UtilitiesCliPredictor.dll is not loaded' {
         $manifest = Join-Path $repoRoot 'modules' 'Shmuelie.Utilities' 'Shmuelie.Utilities.psd1'
         $emptyDir = Join-Path $TestDrive ("empty-tab-" + [guid]::NewGuid().ToString('N'))
