@@ -2104,3 +2104,196 @@ Describe 'Update-InstalledPSResource' {
         Should -Invoke -ModuleName Shmuelie.Utilities Save-PSResource -Times 0
     }
 }
+
+Describe 'UtilitiesCli OpenSSH predictor and native tab completion' -Tag 'UtilitiesCliOpenSsh' {
+    BeforeAll {
+        $script:openSshRoot = (New-Item -ItemType Directory -Path (
+            Join-Path $TestDrive "utilities-cli-openssh-$([guid]::NewGuid().ToString('N'))"
+        ) -ErrorAction Stop).FullName
+        $script:openSshSource = Join-Path $repoRoot 'modules' 'Shmuelie.Utilities' 'Predictor'
+        Copy-Item -LiteralPath (Join-Path $script:openSshSource 'UtilitiesCliPredictor.csproj') -Destination $script:openSshRoot -ErrorAction Stop
+        Copy-Item -LiteralPath (Join-Path $script:openSshSource 'UtilitiesCli') -Destination (Join-Path $script:openSshRoot 'UtilitiesCli') -Recurse -ErrorAction Stop
+        $script:openSshBin = Join-Path $script:openSshRoot 'bin'
+        $dotnet = (Get-Command dotnet -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        $previousBuildLogPath = $env:MSBUILDDEBUGPATH
+        try {
+            $env:MSBUILDDEBUGPATH = Join-Path $script:openSshRoot 'build-logs'
+            $buildOutput = & $dotnet build (Join-Path $script:openSshRoot 'UtilitiesCliPredictor.csproj') `
+                -c Release -o $script:openSshBin --nologo -v q --disable-build-servers -p:UseSharedCompilation=false 2>&1
+            $buildExitCode = $LASTEXITCODE
+        } finally {
+            $env:MSBUILDDEBUGPATH = $previousBuildLogPath
+        }
+        if ($buildExitCode -ne 0) {
+            throw "UtilitiesCliPredictor source build failed (exit $buildExitCode): $($buildOutput -join [Environment]::NewLine)"
+        }
+        $script:openSshPwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    }
+
+    AfterAll {
+        if ($script:openSshRoot -and (Test-Path -LiteralPath $script:openSshRoot)) {
+            if ((Split-Path $script:openSshRoot -Parent) -cne $TestDrive) {
+                throw 'Refusing cleanup outside the owned OpenSSH TestDrive.'
+            }
+            Remove-Item -LiteralPath $script:openSshRoot -Recurse -Force -ErrorAction Stop
+        }
+    }
+
+    It 'predicts and tab-completes ssh, scp, sftp, ssh-add, and ssh-keygen safely from local config' {
+        $output = & $script:openSshPwsh -NoProfile -NonInteractive -File (
+            Join-Path $PSScriptRoot 'fixtures' 'Test-UtilitiesCliOpenSsh.ps1'
+        ) -AssemblyPath (Join-Path $script:openSshBin 'UtilitiesCliPredictor.dll') `
+            -ModuleManifestPath (Join-Path $repoRoot 'modules' 'Shmuelie.Utilities' 'Shmuelie.Utilities.psd1') 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated OpenSSH prediction/completion test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.Failed | Should -Be 0
+        $result.Passed | Should -Be 8
+    }
+
+    It 'fails closed during native tab completion when UtilitiesCliPredictor.dll is not loaded' {
+        $manifest = Join-Path $repoRoot 'modules' 'Shmuelie.Utilities' 'Shmuelie.Utilities.psd1'
+        $emptyDir = Join-Path $TestDrive ("empty-tab-" + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $emptyDir -Force | Out-Null
+        $probe = @"
+`$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath '$($emptyDir.Replace("'", "''"))'
+Import-Module '$($manifest.Replace("'", "''"))' -Force
+if ('UtilitiesCliPredictor.UtilitiesCliCommandPredictor' -as [type]) {
+    throw 'Expected source import without compiled UtilitiesCliPredictor.dll.'
+}
+`$matches = @((TabExpansion2 -InputScript 'ssh -o ' -CursorColumn 7).CompletionMatches)
+`$matches.Count
+"@
+        $output = & $script:openSshPwsh -NoProfile -NonInteractive -Command $probe 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Source-only fail-closed probe failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        [int](($output | Select-Object -Last 1).ToString().Trim()) | Should -Be 0
+    }
+}
+
+Describe 'UtilitiesCli predictor lifecycle ownership' -Tag 'UtilitiesCliLifecycle' {
+    BeforeAll {
+        $script:cliLifecycleRoot = (New-Item -ItemType Directory -Path (
+            Join-Path $TestDrive "utilities-cli-lifecycle-$([guid]::NewGuid().ToString('N'))"
+        ) -ErrorAction Stop).FullName
+        $script:cliLifecycleChild = Join-Path $script:cliLifecycleRoot 'lifecycle.ps1'
+        $script:cliLifecycleSource = Join-Path $repoRoot 'modules' 'Shmuelie.Utilities'
+        $script:cliLifecyclePwsh = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+        Set-Content -LiteralPath $script:cliLifecycleChild -Encoding utf8 -Value @'
+param(
+    [Parameter(Mandatory)][string]$Source,
+    [Parameter(Mandatory)][string]$Root,
+    [Parameter(Mandatory)][string]$Mode
+)
+$ErrorActionPreference = 'Stop'
+$module = $null
+$externalBinary = $null
+
+function Assert-LifecycleState([bool]$Condition, [string]$Message) {
+    if (-not $Condition) { throw $Message }
+}
+
+try {
+    $staged = Join-Path $Root 'Shmuelie.Utilities'
+    Copy-Item -LiteralPath $Source -Destination $staged -Recurse -Force -ErrorAction Stop
+    $manifest = Join-Path $staged 'Shmuelie.Utilities.psd1'
+    $predictorSource = @"
+using System;
+using System.Collections.Generic;
+using System.Management.Automation;
+using System.Management.Automation.Subsystem;
+using System.Management.Automation.Subsystem.Prediction;
+using System.Threading;
+namespace UtilitiesCliPredictor {
+    public sealed class UtilitiesCliCommandPredictor : ICommandPredictor {
+        public static readonly Guid PredictorId = new Guid("3f7a2c91-8b4e-4d61-a21f-6e9c4b0d1f58");
+        public static int Imports;
+        public static int Removals;
+        public Guid Id => PredictorId;
+        public string Name => "UtilitiesCli";
+        public string Description => "Lifecycle test predictor";
+        public SuggestionPackage GetSuggestion(PredictionClient client, PredictionContext context, CancellationToken token) => default;
+        public bool CanAcceptFeedback(PredictionClient client, PredictorFeedbackKind feedback) => false;
+        public void OnSuggestionDisplayed(PredictionClient client, uint session, int countOrIndex) { }
+        public void OnSuggestionAccepted(PredictionClient client, uint session, string text) { }
+        public void OnCommandLineAccepted(PredictionClient client, IReadOnlyList<string> history) { }
+        public void OnCommandLineExecuted(PredictionClient client, string commandLine, bool success) { }
+    }
+    public sealed class Init : IModuleAssemblyInitializer, IModuleAssemblyCleanup {
+        public void OnImport() {
+            SubsystemManager.RegisterSubsystem(SubsystemKind.CommandPredictor, new UtilitiesCliCommandPredictor());
+            UtilitiesCliCommandPredictor.Imports++;
+        }
+        public void OnRemove(PSModuleInfo module) {
+            SubsystemManager.UnregisterSubsystem(SubsystemKind.CommandPredictor, UtilitiesCliCommandPredictor.PredictorId);
+            UtilitiesCliCommandPredictor.Removals++;
+        }
+    }
+}
+"@
+    if ($Mode -in @('Bundled', 'Preloaded')) {
+        $bin = (New-Item -ItemType Directory -Path (Join-Path $staged 'bin') -Force -ErrorAction Stop).FullName
+        $binaryPath = Join-Path $bin 'UtilitiesCliPredictor.dll'
+        Add-Type -TypeDefinition $predictorSource -OutputAssembly $binaryPath -ErrorAction Stop
+        if ($Mode -eq 'Preloaded') {
+            $externalBinary = Import-Module $binaryPath -PassThru -ErrorAction Stop
+        }
+    }
+
+    $idleCountBefore = @(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -Force -ErrorAction Ignore).Count
+    $module = Import-Module $manifest -Force -PassThru -ErrorAction Stop
+    Assert-LifecycleState (@(Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -Force -ErrorAction Ignore).Count -eq $idleCountBefore) 'Module added a PowerShell.OnIdle subscriber.'
+
+    if ($Mode -in @('Bundled', 'Preloaded')) {
+        Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'UtilitiesCli') 'UtilitiesCli predictor must be registered while module is loaded.'
+    } else {
+        Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -notcontains 'UtilitiesCli') 'UtilitiesCli predictor unexpectedly registered without a bundled binary.'
+    }
+
+    Remove-Module $module -Force -ErrorAction Stop
+    $module = $null
+
+    if ($Mode -eq 'Bundled') {
+        Assert-LifecycleState (-not (Get-Module UtilitiesCliPredictor)) 'Loader-owned UtilitiesCliPredictor module leaked after removal.'
+        Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -notcontains 'UtilitiesCli') 'Loader-owned UtilitiesCli predictor registration leaked.'
+    } elseif ($Mode -eq 'Preloaded') {
+        Assert-LifecycleState ([bool](Get-Module UtilitiesCliPredictor)) 'Caller-owned UtilitiesCliPredictor module was removed.'
+        Assert-LifecycleState ((Get-PSSubsystem -Kind CommandPredictor).Implementations.Name -contains 'UtilitiesCli') 'Caller-owned UtilitiesCli predictor registration was removed.'
+        Assert-LifecycleState ([UtilitiesCliPredictor.UtilitiesCliCommandPredictor]::Removals -eq 0) 'Caller-owned UtilitiesCli predictor cleanup ran unexpectedly.'
+    }
+
+    [pscustomobject]@{ Mode = $Mode } | ConvertTo-Json -Compress
+} finally {
+    if ($module) { Remove-Module $module -Force -ErrorAction SilentlyContinue }
+    if ($externalBinary) { Remove-Module $externalBinary -Force -ErrorAction SilentlyContinue }
+}
+'@
+    }
+
+    AfterAll {
+        if ($script:cliLifecycleRoot -and (Test-Path -LiteralPath $script:cliLifecycleRoot)) {
+            if ((Split-Path $script:cliLifecycleRoot -Parent) -cne $TestDrive) {
+                throw 'Refusing cleanup outside the owned CLI lifecycle TestDrive.'
+            }
+            Remove-Item -LiteralPath $script:cliLifecycleRoot -Recurse -Force -ErrorAction Stop
+        }
+    }
+
+    It 'preserves caller-owned UtilitiesCli predictor and never subscribes to PowerShell.OnIdle for <Mode>' -ForEach @(
+        @{ Mode = 'NoPredictor' }
+        @{ Mode = 'Bundled' }
+        @{ Mode = 'Preloaded' }
+    ) {
+        $scenarioRoot = Join-Path $script:cliLifecycleRoot ([guid]::NewGuid().ToString('N'))
+        $output = & $script:cliLifecyclePwsh -NoProfile -NonInteractive -File $script:cliLifecycleChild `
+            -Source $script:cliLifecycleSource -Root $scenarioRoot -Mode $Mode 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated UtilitiesCli lifecycle test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.Mode | Should -BeExactly $Mode
+    }
+}
