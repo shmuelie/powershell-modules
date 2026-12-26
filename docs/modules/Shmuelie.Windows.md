@@ -32,8 +32,9 @@ Import-Module Shmuelie.Windows
   optional fragment profile discovery when `-IncludeFragments` is present.
 - Bundled `WindowsCliPredictor.dll` and native tab completers add PSReadLine
   fuzzy prediction and tab completion for `wsl`, `wt`, `sc.exe`, `net`,
-  `taskkill`, `tasklist`, `reg`, `schtasks`, and `netsh` using read-only local
-  Windows metadata without subscribing to `PowerShell.OnIdle`.
+  `taskkill`, `tasklist`, `reg`, `schtasks`, `netsh`, `robocopy`, `icacls`,
+  `certutil`, and `dism` using read-only local Windows metadata without
+  subscribing to `PowerShell.OnIdle`.
 - `Start-WindowsPerformanceRecorder` and `Stop-WindowsPerformanceRecorder` wrap WPR tracing.
 
 ## Experimental `AppInstallManager` boundary
