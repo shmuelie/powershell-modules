@@ -27,3 +27,7 @@ Import-Module Shmuelie.Utilities
   entry points; `Shmuelie.DotNet` is the canonical owner of .NET tool management.
 - A bundled `VsCodePredictor.dll` offers fuzzy profile/extension predictions for
   VS Code profile and extension commands without subscribing to `PowerShell.OnIdle`.
+- A bundled `UtilitiesCliPredictor.dll` and native tab completer provide
+  PSReadLine fuzzy predictions and tab completion for OpenSSH (`ssh`, `scp`,
+  `sftp`, `ssh-add`, `ssh-keygen`), `tar`, and `curl` using local read-only
+  metadata with safe literal quoting and no `PowerShell.OnIdle` subscriptions.
