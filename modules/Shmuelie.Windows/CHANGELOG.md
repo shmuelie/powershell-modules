@@ -13,6 +13,11 @@ Versions change only when a release is cut; unreleased work stays under
   Registry (`Lxss`) and Windows Terminal settings/fragment discovery with safe
   PowerShell literal quoting, non-Windows fail-closed gating, and no
   `PowerShell.OnIdle` subscriptions. (Fixes #502, #503.)
+- Extend `WindowsCliPredictor.dll` and native tab completers to cover `sc.exe`
+  (leaving PowerShell's `sc` alias for `Set-Content` untouched), `net`,
+  `taskkill`, and `tasklist` using read-only local `ServiceController` and
+  `Process` caches with fail-closed credential and remote-target handling.
+  (Fixes #506, #508, #509, #514.)
 
 ## [0.3.0] - 2026-12-16
 
