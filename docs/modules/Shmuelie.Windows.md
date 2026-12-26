@@ -31,9 +31,9 @@ Import-Module Shmuelie.Windows
   predictor for fuzzy `Get-WindowsTerminalProfile -Name` suggestions, with
   optional fragment profile discovery when `-IncludeFragments` is present.
 - Bundled `WindowsCliPredictor.dll` and native tab completers add PSReadLine
-  fuzzy prediction and tab completion for `wsl` and `wt` using read-only local
-  WSL Registry and Windows Terminal metadata without subscribing to
-  `PowerShell.OnIdle`.
+  fuzzy prediction and tab completion for `wsl`, `wt`, `sc.exe`, `net`,
+  `taskkill`, and `tasklist` using read-only local Windows metadata without
+  subscribing to `PowerShell.OnIdle`.
 - `Start-WindowsPerformanceRecorder` and `Stop-WindowsPerformanceRecorder` wrap WPR tracing.
 
 ## Experimental `AppInstallManager` boundary

@@ -1,7 +1,12 @@
 if ($IsWindows) {
+    # Note: strictly register sc.exe (never bare `sc`, which is PowerShell's Set-Content alias).
     $script:windowsNativeCliCommands = @(
         'wsl', 'wsl.exe',
-        'wt', 'wt.exe'
+        'wt', 'wt.exe',
+        'sc.exe',
+        'net', 'net.exe',
+        'taskkill', 'taskkill.exe',
+        'tasklist', 'tasklist.exe'
     )
 
     Register-ArgumentCompleter -CommandName $script:windowsNativeCliCommands -Native -ScriptBlock {

@@ -29,8 +29,11 @@ internal static class CliFormatting
             ast.EndBlock.Statements.Count == 1 &&
             ast.EndBlock.Statements[0] is PipelineAst { PipelineElements.Count: 1 } pipeline &&
             pipeline.PipelineElements[0] is CommandAst { CommandElements.Count: 2, Redirections.Count: 0 } command &&
-            command.CommandElements[1] is StringConstantExpressionAst { StringConstantType: StringConstantType.BareWord } literal &&
-            string.Equals(literal.Value, value, StringComparison.Ordinal))
+            ((command.CommandElements[1] is StringConstantExpressionAst { StringConstantType: StringConstantType.BareWord } literal &&
+              string.Equals(literal.Value, value, StringComparison.Ordinal)) ||
+             (command.CommandElements[1] is ConstantExpressionAst num &&
+              string.Equals(num.Extent.Text, value, StringComparison.Ordinal) &&
+              value.All(char.IsAsciiDigit))))
         {
             return value;
         }

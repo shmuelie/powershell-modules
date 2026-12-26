@@ -11,18 +11,22 @@ public sealed class WindowsCliCommandPredictor : ICommandPredictor
 
     private static readonly WslLocalDiscovery SharedWslDiscovery = new();
     private static readonly WindowsTerminalLocalDiscovery SharedTerminalDiscovery = new();
+    private static readonly WindowsServiceDiscovery SharedServiceDiscovery = new();
+    private static readonly WindowsProcessDiscovery SharedProcessDiscovery = new();
     private static readonly Dictionary<string, ICliCommandHandler> HandlersByCommand = CreateHandlers();
 
     internal static WindowsCliCommandPredictor? Instance { get; set; }
 
     public Guid Id => PredictorId;
     public string Name => "WindowsCli";
-    public string Description => "Suggests arguments and options for native Windows CLI tools (wsl, wt).";
+    public string Description => "Suggests arguments and options for native Windows CLI tools (wsl, wt, sc.exe, net, taskkill, tasklist).";
 
     public static void InvalidateCache()
     {
         SharedWslDiscovery.Invalidate();
         SharedTerminalDiscovery.Invalidate();
+        SharedServiceDiscovery.Invalidate();
+        SharedProcessDiscovery.Invalidate();
     }
 
     public SuggestionPackage GetSuggestion(PredictionClient client, PredictionContext context, CancellationToken cancellationToken)
@@ -138,7 +142,11 @@ public sealed class WindowsCliCommandPredictor : ICommandPredictor
         ICliCommandHandler[] handlers =
         [
             new WslCommandHandler(SharedWslDiscovery),
-            new WtCommandHandler(SharedTerminalDiscovery)
+            new WtCommandHandler(SharedTerminalDiscovery),
+            new ScExeCommandHandler(SharedServiceDiscovery),
+            new NetCommandHandler(SharedServiceDiscovery),
+            new TaskkillCommandHandler(SharedProcessDiscovery),
+            new TasklistCommandHandler()
         ];
 
         var map = new Dictionary<string, ICliCommandHandler>(StringComparer.OrdinalIgnoreCase);

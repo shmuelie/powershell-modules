@@ -64,6 +64,17 @@ and native argument completers (`Register-ArgumentCompleter -Native`) for:
   `swap-pane`, `focus-pane`/`fp`), `;`-chained segments, profile names
   (`-p`/`--profile`), and color schemes (`--colorScheme`) from local Windows
   Terminal `settings.json` and fragment JSON files.
+- **`sc.exe`** (strictly `sc.exe` — never bare `sc`, leaving PowerShell's
+  `Set-Content` alias untouched): subcommands, read-only local Windows service
+  names via `ServiceController`, `key= value` option syntax, and fail-closed
+  handling for `\\server` remote targets and `password=`.
+- **`net` / `net.exe`**: subcommands, local Windows service names for
+  `start`/`stop`/`pause`/`continue`, `net help` subcommands, and subcommand `/`
+  switches.
+- **`taskkill` / `taskkill.exe`** and **`tasklist` / `tasklist.exe`**:
+  switches, running local process image names (`/IM`) and PIDs (`/PID`), `/FO`
+  output formats, safely single-quoted `/FI` filter expressions, and fail-closed
+  handling for `/P` and remote `/S`.
 
 Both use non-blocking 30-second background cache refreshes, safe PowerShell
 literal quoting, fail closed on non-Windows platforms, and never subscribe to
