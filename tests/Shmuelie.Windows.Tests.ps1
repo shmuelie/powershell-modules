@@ -1013,6 +1013,19 @@ Describe 'WindowsCli wsl and wt predictor and native tab completion' -Tag 'Windo
         $result.Passed | Should -Be 4
     }
 
+    It 'predicts and tab-completes reg, schtasks, and netsh safely' {
+        $output = & $script:winCliPwsh -NoProfile -NonInteractive -File (
+            Join-Path $PSScriptRoot 'fixtures' 'Test-WindowsCliRegTasksNetsh.ps1'
+        ) -AssemblyPath (Join-Path $script:winCliBin 'WindowsCliPredictor.dll') `
+            -ModuleManifestPath (Join-Path $repoRoot 'modules' 'Shmuelie.Windows' 'Shmuelie.Windows.psd1') 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw "Isolated reg/schtasks/netsh prediction/completion test failed (exit $LASTEXITCODE): $($output -join [Environment]::NewLine)"
+        }
+        $result = ($output -join "`n") | ConvertFrom-Json
+        $result.Failed | Should -Be 0
+        $result.Passed | Should -Be 3
+    }
+
     It 'registers and unregisters WindowsCli predictor cleanly without PowerShell.OnIdle' {
         $staged = Join-Path $script:winCliRoot ("lifecycle-" + [guid]::NewGuid().ToString('N')) 'Shmuelie.Windows'
         Copy-Item -LiteralPath (Join-Path $repoRoot 'modules' 'Shmuelie.Windows') -Destination $staged -Recurse -Force

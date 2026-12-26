@@ -75,10 +75,21 @@ and native argument completers (`Register-ArgumentCompleter -Native`) for:
   switches, running local process image names (`/IM`) and PIDs (`/PID`), `/FO`
   output formats, safely single-quoted `/FI` filter expressions, and fail-closed
   handling for `/P` and remote `/S`.
+- **`reg` / `reg.exe`**: subcommands, root hives, read-only local subkey and
+  `/v` value-name discovery via `Microsoft.Win32.Registry` (never reading value
+  data), `/t` value types, and fail-closed handling for `/d` and remote
+  `\\machine\` paths.
+- **`schtasks` / `schtasks.exe`**: verbs, read-only local scheduled task
+  discovery (`%SystemRoot%\System32\Tasks`, zero subprocess spawn), `/FO`,
+  `/SC`, and `/RL` values, and fail-closed handling for `/RP`, `/P`, and remote
+  `/S`.
+- **`netsh` / `netsh.exe`**: hierarchical contexts (`interface`, `wlan`,
+  `advfirewall`, `http`, `winsock`, `winhttp`, `trace`), `key=` parameters, and
+  local network adapter names via `NetworkInterface.GetAllNetworkInterfaces()`.
 
-Both use non-blocking 30-second background cache refreshes, safe PowerShell
-literal quoting, fail closed on non-Windows platforms, and never subscribe to
-`PowerShell.OnIdle`.
+All handlers use non-blocking background cache refreshes where local discovery
+is needed, safe PowerShell literal quoting, fail closed on non-Windows
+platforms, and never subscribe to `PowerShell.OnIdle`.
 
 ## Windows Performance Recorder failures
 

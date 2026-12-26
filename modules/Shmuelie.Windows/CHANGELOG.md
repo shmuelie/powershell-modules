@@ -18,6 +18,10 @@ Versions change only when a release is cut; unreleased work stays under
   `taskkill`, and `tasklist` using read-only local `ServiceController` and
   `Process` caches with fail-closed credential and remote-target handling.
   (Fixes #506, #508, #509, #514.)
+- Extend `WindowsCliPredictor.dll` and native tab completers to cover `reg`,
+  `schtasks` (zero-spawn local task discovery), and `netsh` (context hierarchy
+  and local network adapter names) with fail-closed credential and remote-target
+  handling. (Fixes #507, #511, #513.)
 
 ## [0.3.0] - 2026-12-16
 
