@@ -19,7 +19,7 @@ function Add-CopilotSkill {
         Add-CopilotSkill -Source .\my-skill\SKILL.md -Project
         Installs a skill into the current project's .github/skills directory.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Add-CopilotSkill.html')]
     param(
         [Parameter(Position = 0, Mandatory)]
         [ValidateNotNullOrEmpty()]

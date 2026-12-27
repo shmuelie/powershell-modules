@@ -19,7 +19,7 @@ function Get-UvPackages {
     Get-UvPackages -Outdated -TopLevelOnly
     Lists only top-level packages (not dependencies) with available updates.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Get-UvPackages.html')]
     param(
         [switch]$Outdated,
         [switch]$TopLevelOnly

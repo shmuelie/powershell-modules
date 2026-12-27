@@ -5,7 +5,7 @@ function Remove-DevTunnelPort {
     .EXAMPLE
         Remove-DevTunnelPort -TunnelId my-tunnel -PortNumber 3000
     #>
-    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Remove-DevTunnelPort.html')]
     param(
         [Parameter(ValueFromPipelineByPropertyName)][Alias('Id')]
         [ValidatePattern('\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z')][string]$TunnelId,

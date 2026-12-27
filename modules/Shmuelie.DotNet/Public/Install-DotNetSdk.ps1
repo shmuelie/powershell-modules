@@ -51,9 +51,11 @@ function Install-DotNetSdk {
         Install-DotNetSdk -Channel LTS -InstallDir ./sdk -WhatIf
         Preview without downloading or invoking an installer or changing PATH.
     .LINK
+        https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DotNet/Install-DotNetSdk.html
+    .LINK
         https://learn.microsoft.com/dotnet/core/tools/dotnet-install-script
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Channel')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Channel', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DotNet/Install-DotNetSdk.html')]
     [OutputType('DotNetSdkInstallResult')]
     param(
         [Parameter(Mandatory, ParameterSetName = 'Version')]

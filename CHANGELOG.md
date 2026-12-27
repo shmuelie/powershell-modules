@@ -6,6 +6,15 @@ between releases this file tracks catalog-level changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+- Build-time DocFX cmdlet reference generator (`build/Build-CmdletDocs.ps1`)
+  producing module-scoped online documentation pages for all exported functions
+  and compiled cmdlets across all catalog modules, wired `HelpUri` and
+  `Get-Help -Online` across every exported command, added MAML XML help for
+  `Shmuelie.Windows.Cmdlets.dll` and `Get-AppInstallerApp`, and enforced
+  coverage in `build/Test-Modules.ps1`, `tests/Build.Tests.ps1`, and
+  `.github/workflows/pages.yml`. (Closes #526.)
+
 ### Changed
 - Aligned the DocFX documentation site with the shared `docfx-sites` style
   guide: added brand/favicon/social-preview assets under `assets/` staged to

@@ -2,21 +2,51 @@
   href: index.md
 - name: Shmuelie.Copilot
   href: Shmuelie.Copilot.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.Copilot/toc.yml
 - name: Shmuelie.DevTunnel
   href: Shmuelie.DevTunnel.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.DevTunnel/toc.yml
 - name: Shmuelie.DotNet
   href: Shmuelie.DotNet.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.DotNet/toc.yml
 - name: Shmuelie.Dsc
   href: Shmuelie.Dsc.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.Dsc/toc.yml
 - name: Shmuelie.Git
   href: Shmuelie.Git.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.Git/toc.yml
 - name: Shmuelie.Node
   href: Shmuelie.Node.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.Node/toc.yml
 - name: Shmuelie.PackageManagement
   href: Shmuelie.PackageManagement.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.PackageManagement/toc.yml
 - name: Shmuelie.Utilities
   href: Shmuelie.Utilities.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.Utilities/toc.yml
 - name: Shmuelie.VisualStudio
   href: Shmuelie.VisualStudio.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.VisualStudio/toc.yml
 - name: Shmuelie.Windows
   href: Shmuelie.Windows.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.Windows/toc.yml

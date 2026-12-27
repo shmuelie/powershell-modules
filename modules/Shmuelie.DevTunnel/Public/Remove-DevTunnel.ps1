@@ -10,7 +10,7 @@ function Remove-DevTunnel {
     .EXAMPLE
         Remove-DevTunnel -All -WhatIf
     #>
-    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', DefaultParameterSetName = 'Single')]
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', DefaultParameterSetName = 'Single', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Remove-DevTunnel.html')]
     param(
         [Parameter(ParameterSetName = 'Single', ValueFromPipelineByPropertyName)][Alias('Id')]
         [ValidatePattern('\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z')][string]$TunnelId,

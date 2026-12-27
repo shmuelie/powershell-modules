@@ -23,7 +23,7 @@ function Update-VsCodeExtension {
         Update-VsCodeExtension -Id ms-dotnettools.csharp -Profile 'Backend'
         Updates the csharp extension in the Backend profile.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Update-VsCodeExtension.html')]
     param(
         [Alias('Name')]
         [string[]]$Id,

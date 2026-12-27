@@ -16,7 +16,7 @@ function Get-CopilotLspServer {
         Lists configured language servers matching 'csharp*'.
     #>
     [OutputType('CopilotLspServer')]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Get-CopilotLspServer.html')]
     param(
         [Parameter(Position = 0)]
         [string]$Name = '*'

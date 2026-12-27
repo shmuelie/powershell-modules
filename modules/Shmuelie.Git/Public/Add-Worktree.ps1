@@ -33,7 +33,7 @@ function Add-Worktree {
     Checks out the existing branch from the specified repository to the supplied
     worktree path and navigates there. Relative destinations are resolved from -Path.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Default')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Default', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Add-Worktree.html')]
     param(
         [Parameter(Mandatory)]
         [ValidateNotNullOrEmpty()]

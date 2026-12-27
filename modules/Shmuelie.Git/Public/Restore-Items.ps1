@@ -52,9 +52,11 @@ function Restore-Items {
         Restore tracked paths under src from the previous commit, leaving the
         index unchanged and confirming before overwriting the working tree.
     .LINK
+        https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Restore-Items.html
+    .LINK
         https://git-scm.com/docs/git-restore
     #>
-    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', PositionalBinding = $false)]
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', PositionalBinding = $false, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Restore-Items.html')]
     param(
         [Parameter(Mandatory, Position = 0)]
         [ValidateNotNullOrEmpty()]

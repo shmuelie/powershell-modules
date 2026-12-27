@@ -18,7 +18,7 @@ function Set-Worktree {
     Get-Worktrees | Where-Object Detached | Select-Object -First 1 | Set-Worktree
     Changes to a detached worktree by using its real path from pipeline input.
     #>
-    [CmdletBinding(DefaultParameterSetName = 'Path')]
+    [CmdletBinding(DefaultParameterSetName = 'Path', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Set-Worktree.html')]
     param(
         [Parameter(Mandatory, Position = 0, ParameterSetName = 'BranchName', ValueFromPipelineByPropertyName)]
         [ValidateNotNullOrEmpty()]

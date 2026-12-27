@@ -5,7 +5,7 @@ function Set-DevTunnelPort {
     .EXAMPLE
         Set-DevTunnelPort -TunnelId my-tunnel -PortNumber 3000 -Description 'Frontend'
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Set-DevTunnelPort.html')]
     param(
         [Parameter(ValueFromPipelineByPropertyName)][Alias('Id')]
         [ValidatePattern('\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z')][string]$TunnelId,

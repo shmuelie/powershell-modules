@@ -22,7 +22,7 @@ function Update-CopilotMarketplace {
         Get-CopilotMarketplace dotnet* | Update-CopilotMarketplace
         Updates matching marketplaces via pipeline.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByName')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByName', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Update-CopilotMarketplace.html')]
     param(
         [Parameter(ParameterSetName = 'ByName', Position = 0)]
         [ValidateNotNullOrEmpty()]

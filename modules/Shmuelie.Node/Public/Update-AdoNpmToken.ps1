@@ -24,7 +24,7 @@ function Update-AdoNpmToken {
         Update-AdoNpmToken -Feed "https://pkgs.dev.azure.com/myorg/_packaging/myfeed/npm/registry/" -Force
         Forces a credential refresh for the selected feed.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Update-AdoNpmToken.html')]
     param(
         [Parameter(Mandatory)]
         [ValidateNotNullOrEmpty()]

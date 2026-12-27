@@ -8,7 +8,7 @@ function Get-SessionTitle {
     Get-SessionTitle
     Returns 'Elevated: PowerShell 7.4.0 (X64)' when running as administrator.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Get-SessionTitle.html')]
     param()
     $title = "PowerShell $($PSVersionTable.PSVersion) ($([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture))"
     if ($PSVersionTable.PSVersion.Major -le 5) {

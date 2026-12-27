@@ -5,7 +5,7 @@ function Start-DevTunnelEcho {
     .EXAMPLE
         Start-DevTunnelEcho -Protocol http -PortNumber 8080
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Start-DevTunnelEcho.html')]
     param(
         [ValidateSet('http', 'https', 'ssh', 'tcp', 'udp')][string]$Protocol = 'http',
         [Parameter(Mandatory)][ValidateRange(1, 65535)][int]$PortNumber,

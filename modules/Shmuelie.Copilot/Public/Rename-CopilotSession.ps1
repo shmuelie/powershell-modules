@@ -29,7 +29,7 @@ function Rename-CopilotSession {
         Get-CopilotSession | Where-Object Summary -eq '(no summary)' | Rename-CopilotSession -Name "Untitled session"
         # Renames all sessions with no name.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ById')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ById', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Rename-CopilotSession.html')]
     param(
         [Parameter(ParameterSetName = 'ById', Mandatory, Position = 0)]
         [ValidateNotNullOrEmpty()]

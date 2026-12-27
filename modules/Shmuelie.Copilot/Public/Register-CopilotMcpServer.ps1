@@ -44,7 +44,7 @@ function Register-CopilotMcpServer {
         Register-CopilotMcpServer -Name docs -Command npx -ArgumentList '-y', 'docs-mcp' -Tools '' -TimeoutMilliseconds 30000
         Adds a local MCP server with no exposed tools and a 30-second timeout.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Register-CopilotMcpServer.html')]
     param(
         [Parameter(Position = 0, Mandatory)]
         [ValidateNotNullOrEmpty()]

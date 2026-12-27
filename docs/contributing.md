@@ -42,8 +42,13 @@ PowerShell adapter discover every class in the published module.
    in focused `Private/<Topic>.ps1` files.
 2. Export the command from both the `.psm1` `Export-ModuleMember` list and the
    `.psd1` `FunctionsToExport` list. Keep `Private/` helpers out of both lists.
-3. Include comment-based help and use `SupportsShouldProcess` for destructive or
-   state-changing operations.
+3. Include comment-based help, set `[CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/<Module>/<Command>.html')]`
+   (or `[Cmdlet(..., HelpUri = '...')]` plus MAML XML for compiled cmdlets), and
+   use `SupportsShouldProcess` for destructive or state-changing operations. If
+   you include external `.LINK` entries, place the DocFX `HelpUri` as the first
+   `.LINK` so `Get-Help -Online` opens the published reference page. Run
+   `.\build\Build-CmdletDocs.ps1` before `dotnet docfx docs/docfx.json --warningsAsErrors`
+   to preview generated cmdlet reference pages locally.
 4. Update the module README command table and add an entry under `[Unreleased]`
    in the module's `CHANGELOG.md`.
 5. Add or update tests for the behavior you added or changed — see

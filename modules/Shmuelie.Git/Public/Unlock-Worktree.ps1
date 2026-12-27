@@ -16,7 +16,7 @@ function Unlock-Worktree {
     Get-Worktrees | Where-Object Locked | Unlock-Worktree
     Unlocks each piped worktree by its Branch property.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Unlock-Worktree.html')]
     param(
         [Parameter(Mandatory, Position = 0, ValueFromPipelineByPropertyName)]
         [ValidateNotNullOrEmpty()]

@@ -13,7 +13,7 @@ function Get-NvmRoot {
         Get-NvmRoot -Path "C:\nvm"
         Sets a new nvm root directory
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Get-NvmRoot.html')]
     param(
         [Parameter()]
         [string]$Path

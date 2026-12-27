@@ -33,7 +33,7 @@
     Set-DscConfig -File .\machine.dsc.yaml -WhatIf
 #>
 function Set-DscConfig {
-    [CmdletBinding(DefaultParameterSetName = 'ByFile', SupportsShouldProcess)]
+    [CmdletBinding(DefaultParameterSetName = 'ByFile', SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Dsc/Set-DscConfig.html')]
     param(
         [Parameter(Mandatory, ParameterSetName = 'ByFile', Position = 0)]
         [string]$File,

@@ -37,9 +37,11 @@ function Set-Config {
     Set-Config -Path ../project -Property example.value -Value '--literal'
     Stores a leading-dash value in another repository without changing location.
     .LINK
+        https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Set-Config.html
+    .LINK
     https://git-scm.com/docs/git-config
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Set-Config.html')]
     [OutputType([void])]
     param(
         [Parameter(Mandatory, Position = 0)]

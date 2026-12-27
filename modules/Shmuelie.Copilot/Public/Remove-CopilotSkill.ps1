@@ -18,7 +18,7 @@ function Remove-CopilotSkill {
         Get-CopilotSkill -Source personal | Where-Object Name -like 'temp-*' | Remove-CopilotSkill
         Removes matching personal skills via pipeline.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Remove-CopilotSkill.html')]
     param(
         [Parameter(ParameterSetName = 'ByObject', ValueFromPipeline, Mandatory)]
         [PSObject]$InputObject,

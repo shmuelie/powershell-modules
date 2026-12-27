@@ -465,7 +465,7 @@ function Get-CopilotLaunchPlan {
         } -Model gpt-5.4
         # Portable selection without console input; all other launch flags remain intact.
     #>
-    [CmdletBinding(DefaultParameterSetName = 'Copilot')]
+    [CmdletBinding(DefaultParameterSetName = 'Copilot', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Get-CopilotLaunchPlan.html')]
     [OutputType('CopilotLaunchPlan')]
     param(
         [Parameter(Position = 0)]

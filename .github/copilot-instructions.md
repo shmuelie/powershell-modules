@@ -68,8 +68,13 @@ docs/                             # DocFX Markdown docs site (docfx.json, toc.ym
 2. Export commands from **both** the `.psm1` `Export-ModuleMember -Function`
    list **and** the `.psd1` `FunctionsToExport` list. Private helpers stay out
    of both lists.
-3. Include comment-based help, and add `[CmdletBinding(SupportsShouldProcess)]`
-   for any destructive or state-changing operation (honor `-WhatIf`/`-Confirm`).
+3. Include comment-based help, wire `HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/<Module>/<Command>.html'`
+   on `[CmdletBinding(...)]` (or `[Cmdlet(...)]` + MAML XML for compiled cmdlets;
+   when external `.LINK` entries are present, keep the DocFX URL as the first
+   `.LINK`), and add `SupportsShouldProcess` for any destructive or state-changing
+   operation (honor `-WhatIf`/`-Confirm`). Cmdlet reference Markdown is generated
+   at DocFX build time via `.\build\Build-CmdletDocs.ps1` (do not commit generated
+   `docs/modules/<Module>/` directories).
 4. Update the module README command table and add an entry under `[Unreleased]`
    in that module's `CHANGELOG.md` (`### Added` / `### Fixed` / `### Changed`).
 5. Add or update tests in the same pull request (see Testing).

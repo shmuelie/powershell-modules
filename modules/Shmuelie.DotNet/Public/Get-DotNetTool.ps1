@@ -23,7 +23,7 @@ function Get-DotNetTool {
         Lists tools from the local tool manifest.
     #>
     [OutputType('DotNetTool')]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DotNet/Get-DotNetTool.html')]
     param(
         [Parameter(Position = 0)]
         [string]$Name = '*',

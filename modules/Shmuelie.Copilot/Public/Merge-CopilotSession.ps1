@@ -53,7 +53,7 @@ function Merge-CopilotSession {
         Get-CopilotSession | Merge-CopilotSession -RemoveSource
         Merges all sessions for the current directory and removes the originals.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ById')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ById', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Merge-CopilotSession.html')]
     param(
         [Parameter(ParameterSetName = 'ById', Mandatory, Position = 0)]
         [ValidateNotNullOrEmpty()]

@@ -11,7 +11,7 @@ function Register-CopilotMarketplace {
         Register-CopilotMarketplace -Source dotnet/skills
         Registers the dotnet skills marketplace.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Register-CopilotMarketplace.html')]
     param(
         [Parameter(Position = 0, Mandatory)]
         [ValidateNotNullOrEmpty()]
