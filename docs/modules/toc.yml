@@ -50,3 +50,8 @@
   items:
     - name: Cmdlet Reference
       href: Shmuelie.Windows/toc.yml
+- name: Shmuelie.WinRT
+  href: Shmuelie.WinRT.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.WinRT/toc.yml

@@ -31,7 +31,7 @@ $repoRoot = [System.IO.Path]::GetDirectoryName($PSScriptRoot)
 $catalogModules = @(
     'Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet',
     'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.VisualStudio',
-    'Shmuelie.Windows', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel'
+    'Shmuelie.Windows', 'Shmuelie.WinRT', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel'
 )
 $targetModules = if ($Module -and $Module.Count -gt 0) { @($Module) } else { $catalogModules }
 $docsModulesRoot = if ($OutputRoot) { $OutputRoot } else { Join-Path $repoRoot 'docs' 'modules' }
