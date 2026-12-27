@@ -29,7 +29,7 @@
     Get-DscConfig -File .\machine.dsc.yaml
 #>
 function Get-DscConfig {
-    [CmdletBinding(DefaultParameterSetName = 'ByFile')]
+    [CmdletBinding(DefaultParameterSetName = 'ByFile', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Dsc/Get-DscConfig.html')]
     param(
         [Parameter(Mandatory, ParameterSetName = 'ByFile', Position = 0)]
         [string]$File,

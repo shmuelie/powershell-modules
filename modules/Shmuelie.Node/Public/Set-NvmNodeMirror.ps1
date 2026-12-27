@@ -10,7 +10,7 @@ function Set-NvmNodeMirror {
         Set-NvmNodeMirror -Url "https://nodejs.org/dist/"
         Sets the Node.js download mirror for nvm-windows
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Set-NvmNodeMirror.html')]
     param(
         [Parameter()]
         [string]$Url

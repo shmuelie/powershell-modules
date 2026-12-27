@@ -5,7 +5,7 @@ function Get-DevTunnelLimit {
     .EXAMPLE
         Get-DevTunnelLimit
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Get-DevTunnelLimit.html')]
     param()
     Invoke-DevTunnelCommand -Arguments @('limits', '--json')
 }

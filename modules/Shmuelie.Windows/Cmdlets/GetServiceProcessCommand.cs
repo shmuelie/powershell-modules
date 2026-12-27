@@ -23,7 +23,7 @@ namespace Shmuelie.Windows.Cmdlets;
 /// and an empty ProcessName, without performing process lookup. Status and
 /// process observations are not atomic and do not guarantee continued ownership.
 /// </remarks>
-[Cmdlet(VerbsCommon.Get, "ServiceProcess", SupportsShouldProcess = true)]
+[Cmdlet(VerbsCommon.Get, "ServiceProcess", SupportsShouldProcess = true, HelpUri = "https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Get-ServiceProcess.html")]
 [OutputType(typeof(Process), typeof(ServiceProcessInfo))]
 [SupportedOSPlatform("windows")]
 public sealed class GetServiceProcessCommand : ServiceProcessCommandBase

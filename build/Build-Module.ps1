@@ -332,6 +332,14 @@ if ($Module -eq 'Shmuelie.Windows') {
         throw 'Shmuelie.Windows.Cmdlets build failed.'
     }
     Copy-Item -LiteralPath (Join-Path $cmdletsBuild 'Shmuelie.Windows.Cmdlets.dll') -Destination (Join-Path $bin 'Shmuelie.Windows.Cmdlets.dll')
+    $cmdletsHelpDir = Join-Path $cmdletsBuild 'en-US'
+    if (Test-Path -LiteralPath $cmdletsHelpDir -PathType Container) {
+        $destHelpDir = Join-Path $bin 'en-US'
+        New-Item -Path $destHelpDir -ItemType Directory -Force | Out-Null
+        foreach ($helpItem in Get-ChildItem -LiteralPath $cmdletsHelpDir) {
+            Copy-Item -LiteralPath $helpItem.FullName -Destination $destHelpDir -Recurse -Force
+        }
+    }
     Remove-Item -LiteralPath $cmdletsBuild -Recurse -Force
 
     $appInstallerBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.windows-appinstaller-build'
@@ -353,7 +361,11 @@ if ($Module -eq 'Shmuelie.Windows') {
     foreach ($dll in 'Shmuelie.Windows.AppInstaller.dll', 'Microsoft.Windows.SDK.NET.dll', 'WinRT.Runtime.dll') {
         Copy-Item -LiteralPath (Join-Path $appInstallerBuild $dll) -Destination (Join-Path $bin $dll)
     }
-    Copy-Item -LiteralPath (Join-Path $appInstallerBuild 'en-US') -Destination (Join-Path $bin 'en-US') -Recurse
+    $destHelpDir = Join-Path $bin 'en-US'
+    New-Item -Path $destHelpDir -ItemType Directory -Force | Out-Null
+    foreach ($helpItem in Get-ChildItem -LiteralPath (Join-Path $appInstallerBuild 'en-US')) {
+        Copy-Item -LiteralPath $helpItem.FullName -Destination $destHelpDir -Recurse -Force
+    }
     Remove-Item -LiteralPath $appInstallerBuild -Recurse -Force
 }
 

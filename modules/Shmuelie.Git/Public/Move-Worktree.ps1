@@ -31,7 +31,7 @@ function Move-Worktree {
     Moves a piped worktree by its Path property and then changes to the new path.
     #>
     [OutputType('WorktreeMoveResult')]
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Path')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Path', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Move-Worktree.html')]
     param(
         [Parameter(Mandatory, Position = 0, ParameterSetName = 'BranchName', ValueFromPipelineByPropertyName)]
         [ValidateNotNullOrEmpty()]

@@ -13,7 +13,7 @@ function Uninstall-VsCodeExtension {
     .EXAMPLE
         Get-VsCodeExtension old-ext* | Uninstall-VsCodeExtension
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Uninstall-VsCodeExtension.html')]
     param(
         [Parameter(ParameterSetName = 'ById', Position = 0, Mandatory)]
         [Alias('Name')]

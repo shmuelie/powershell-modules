@@ -8,7 +8,7 @@ function New-DevTunnelToken {
     .EXAMPLE
         $token = New-DevTunnelToken -TunnelId my-tunnel -Scope connect
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/New-DevTunnelToken.html')]
     param(
         [Parameter(ValueFromPipelineByPropertyName)][Alias('Id')]
         [ValidatePattern('\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z')][string]$TunnelId,

@@ -19,7 +19,7 @@ function Get-CopilotSkill {
         Lists only personal skills.
     #>
     [OutputType('CopilotSkill')]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Get-CopilotSkill.html')]
     param(
         [Parameter(Position = 0)]
         [string]$Name = '*',

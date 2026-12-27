@@ -11,7 +11,7 @@ function Import-ModuleSafe {
     Import-ModuleSafe 'D:\PowerShell\Modules\MyModule\MyModule.psd1'
     Imports the module if the file exists.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Import-ModuleSafe.html')]
     param(
         [Parameter(Mandatory)]
         [ValidateNotNullOrEmpty()]

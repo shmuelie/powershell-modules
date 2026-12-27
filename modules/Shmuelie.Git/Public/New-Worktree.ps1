@@ -47,7 +47,7 @@ function New-Worktree {
     Creates branch user/<user>/my-feature from the specified repository in the supplied
     worktree path and navigates there. Relative destinations are resolved from -Path.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Default')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Default', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/New-Worktree.html')]
     param(
         [Parameter(Mandatory, Position = 0)]
         [ValidateNotNullOrEmpty()]

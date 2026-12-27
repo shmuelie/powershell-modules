@@ -8,7 +8,7 @@ function Repair-GlobalJson {
     Repair-GlobalJson
     Resets the rollForward policy in the current directory's global.json.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Repair-GlobalJson.html')]
     param()
     if ($PSCmdlet.ShouldProcess('global.json', "Set sdk.rollForward to 'disable'")) {
         $a = Get-Content .\global.json | ConvertFrom-Json

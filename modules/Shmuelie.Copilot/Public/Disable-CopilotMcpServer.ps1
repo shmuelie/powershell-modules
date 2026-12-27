@@ -19,7 +19,7 @@ function Disable-CopilotMcpServer {
         Get-CopilotMcpServer -Source user | Disable-CopilotMcpServer
         Disables user MCP servers via pipeline.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Disable-CopilotMcpServer.html')]
     param(
         [Parameter(ParameterSetName = 'ByObject', ValueFromPipeline, Mandatory)]
         [PSObject]$InputObject,

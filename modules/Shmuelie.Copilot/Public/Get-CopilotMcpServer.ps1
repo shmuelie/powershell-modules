@@ -40,7 +40,7 @@ function Get-CopilotMcpServer {
         Shows full configuration details for the github MCP server with unmasked secrets.
     #>
     [OutputType('CopilotMcpServer', 'CopilotMcpServerDetail')]
-    [CmdletBinding(DefaultParameterSetName = 'List')]
+    [CmdletBinding(DefaultParameterSetName = 'List', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Get-CopilotMcpServer.html')]
     param(
         [Parameter(ParameterSetName = 'List', Position = 0)]
         [Parameter(ParameterSetName = 'Detail', Position = 0, Mandatory)]

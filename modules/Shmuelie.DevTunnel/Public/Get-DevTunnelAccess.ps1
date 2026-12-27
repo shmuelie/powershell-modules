@@ -5,7 +5,7 @@ function Get-DevTunnelAccess {
     .EXAMPLE
         Get-DevTunnelAccess -TunnelId my-tunnel
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Get-DevTunnelAccess.html')]
     param(
         [Parameter(ValueFromPipelineByPropertyName)][Alias('Id')]
         [ValidatePattern('\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z')][string]$TunnelId,

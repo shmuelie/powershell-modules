@@ -42,7 +42,7 @@ function Get-GitTag {
         Lists matching tags for each supplied worktree.
     #>
     [OutputType('GitTag')]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Get-GitTag.html')]
     param(
         [Parameter(Position = 0)]
         [Alias('TagName')]

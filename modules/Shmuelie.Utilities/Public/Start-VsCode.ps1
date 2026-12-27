@@ -62,7 +62,7 @@ function Start-VsCode {
         Start-VsCode -Agents
         Opens the VS Code agents window.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Start-VsCode.html')]
     param(
         [Parameter(Position = 0)]
         [string[]]$Path,

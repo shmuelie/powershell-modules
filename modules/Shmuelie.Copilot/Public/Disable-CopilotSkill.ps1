@@ -16,7 +16,7 @@ function Disable-CopilotSkill {
         Get-CopilotSkill temp-* | Disable-CopilotSkill
         Disables matching skills via pipeline.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Disable-CopilotSkill.html')]
     param(
         [Parameter(ParameterSetName = 'ByObject', ValueFromPipeline, Mandatory)]
         [PSObject]$InputObject,

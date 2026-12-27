@@ -123,7 +123,7 @@ function Get-CopilotSession {
         # Previews cleanup of sessions matching both exclusive age cutoffs.
     #>
     [OutputType('CopilotSession')]
-    [CmdletBinding(DefaultParameterSetName = 'Filter')]
+    [CmdletBinding(DefaultParameterSetName = 'Filter', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Get-CopilotSession.html')]
     param(
         [Parameter(ParameterSetName = 'Filter')]
         [switch]$All,

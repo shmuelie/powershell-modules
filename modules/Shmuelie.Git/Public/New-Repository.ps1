@@ -37,7 +37,7 @@ function New-Repository {
     New-Repository git@github.com:spectreconsole/spectre.console.git -NoSetLocation
     Clones without changing the current directory.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/New-Repository.html')]
     param(
         [Parameter(Mandatory, Position = 0)]
         [ValidateNotNullOrEmpty()]

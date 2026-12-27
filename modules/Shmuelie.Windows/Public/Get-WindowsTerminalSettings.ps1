@@ -14,7 +14,7 @@ function Get-WindowsTerminalSettings {
     .NOTES
         Windows only.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Get-WindowsTerminalSettings.html')]
     param()
 
     Assert-WindowsOnly -CommandName $MyInvocation.MyCommand.Name

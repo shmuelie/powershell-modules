@@ -18,7 +18,7 @@ function Test-SshSession {
     }
     Prefixes a prompt with the host name only when connected over SSH.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Test-SshSession.html')]
     [OutputType([bool])]
     param()
 

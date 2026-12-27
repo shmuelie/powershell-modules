@@ -62,7 +62,7 @@ function Update-Worktrees {
     Previews fetching and fast-forwarding without performing either operation.
     #>
     [OutputType('WorktreeUpdateResult')]
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Update-Worktrees.html')]
     param(
         [Parameter(ValueFromPipeline, ValueFromPipelineByPropertyName)]
         [Alias('RepositoryPath', 'RepoPath')]

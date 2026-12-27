@@ -43,7 +43,7 @@ function Get-Branch {
     Gets each worktree's current branch with its repository context.
     #>
     [OutputType('GitBranch')]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Get-Branch.html')]
     param(
         [Parameter(Position = 0, ValueFromPipeline, ValueFromPipelineByPropertyName)]
         [Alias('RepositoryPath', 'RepoPath')]

@@ -5,7 +5,7 @@ function Disconnect-DevTunnelAccount {
     .EXAMPLE
         Disconnect-DevTunnelAccount
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Disconnect-DevTunnelAccount.html')]
     param()
     if ($PSCmdlet.ShouldProcess('devtunnel account', 'Log out')) {
         Invoke-DevTunnelCommand -Arguments @('user', 'logout', '--json') -Sensitive

@@ -7,8 +7,8 @@ Provider-neutral package update orchestration for PowerShell 7.4+.
 ## Provider availability
 
 The ordered catalog contains `PSResourceGet`, `DotNet`, `Npm`, `Pip`, `Uv`,
-`VSCode`, `WinGet`, and `AppInstaller`. All eight providers are implemented;
-**WinGet** and **AppInstaller** are Windows-only.
+`VSCode`, `Rust`, `Copilot`, `WinGet`, and `AppInstaller`. All ten providers
+are implemented; **WinGet** and **AppInstaller** are Windows-only.
 Unavailable dependencies also skip, never report successful updates.
 
 No provider modules are required at import time. Windows-only providers are
@@ -368,6 +368,61 @@ or observed version produces `Failed` rather than assuming the version changed.
 Official uv references: [CLI flags](https://docs.astral.sh/uv/reference/cli/#uv-tool-list),
 [tool upgrade semantics](https://docs.astral.sh/uv/concepts/tools/#upgrading-tools),
 and [tool list output implementation](https://github.com/astral-sh/uv/blob/main/crates/uv/src/commands/tool/list.rs).
+
+## Rust
+
+Cross-platform (`Windows`, `Linux`, and `MacOS`). Uses `rustup` and/or `cargo`
+when exposed on `PATH`. If neither `rustup` nor `cargo` is available, the
+provider reports `Skipped`. There are no provider options.
+
+```powershell
+Update-AllPackages -Provider Rust -WhatIf
+Update-AllPackages -Provider Rust -Confirm:$false
+```
+
+- **Toolchains (`rustup`):** Read-only discovery runs `rustup check` (accepting
+  exit codes `0` and `100`) and emits `rustup:<toolchain>` targets for outdated
+  toolchains plus `rustup:self` when `rustup` itself has an update available.
+  Approved updates invoke `rustup update <toolchain>` or `rustup self update`
+  and re-run `rustup check` to record observed resulting versions.
+- **Installed binaries (`cargo`):**
+  - When `cargo-install-update` (from `cargo-update`) is available on `PATH`,
+    discovery runs `cargo install-update --list` and emits `cargo:<crate>`
+    targets for rows needing updates. Approved updates invoke
+    `cargo install-update <crate>` so git, feature, and custom-registry
+    metadata are preserved, then re-read the installed list to observe the
+    resulting version.
+  - Otherwise, fallback discovery runs `cargo install --list` and restricts
+    targets strictly to plain crates.io installs (`<crate> v<version>:`),
+    skipping git, local-path, and custom-registry installs rather than
+    overwriting forks or local builds. Approved updates run
+    `cargo install <crate>` and re-read `cargo install --list` to observe the
+    resulting version.
+
+## Copilot
+
+Cross-platform (`Windows`, `Linux`, and `MacOS`). Uses `copilot` on `PATH` and
+optionally leverages `Shmuelie.Copilot` lazily when installed. If `copilot` is
+not on `PATH`, the provider reports `Skipped`.
+
+| Option | Type | Default | Behavior |
+|---|---|---|---|
+| `Channel` | String | `'stable'` | Explicit update channel (`'stable'` or `'prerelease'`) passed to `copilot update <channel>` so `stable` works even on prerelease installs |
+
+```powershell
+Update-AllPackages -Provider Copilot -WhatIf
+Update-AllPackages -Provider Copilot -ProviderOptions @{ Copilot = @{ Channel = 'stable' } } -Confirm:$false
+Update-AllPackages -Provider Copilot -ProviderOptions @{ Copilot = @{ Channel = 'prerelease' } } -Confirm:$false
+```
+
+- **CLI (`cli:copilot`):** Read-only discovery inspects `copilot --version`.
+  Approved updates invoke `copilot update <channel>` explicitly and re-read
+  `copilot --version` to report the observed `ResultingVersion`.
+- **Managed plugins (`plugin:<FullName>`):** When `Shmuelie.Copilot` is
+  available, discovery and updates use `Shmuelie.Copilot\Get-CopilotPlugin` and
+  `Shmuelie.Copilot\Update-CopilotPlugin -Confirm:$false`; otherwise the adapter
+  falls back to `copilot plugin list --json` and `copilot plugin update <name>`.
+  Unmanaged plugins (`builtin`, `plugin-dir`) are skipped during discovery.
 
 ## App Installer update-check requests
 

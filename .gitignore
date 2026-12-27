@@ -1,5 +1,6 @@
 artifacts/
 docs/_site/
+docs/modules/Shmuelie.*/
 _site/
 **/bin/
 **/obj/

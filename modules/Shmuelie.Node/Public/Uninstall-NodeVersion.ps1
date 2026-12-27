@@ -10,7 +10,7 @@ function Uninstall-NodeVersion {
         Uninstall-NodeVersion -Version 14.17.0
         Uninstalls Node.js version 14.17.0
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Uninstall-NodeVersion.html')]
     param(
         [Parameter(Mandatory = $true, Position = 0)]
         [string]$Version

@@ -8,7 +8,7 @@ function Test-DevTunnel {
     .EXAMPLE
         Test-DevTunnel -Uri http://localhost:8080 -Size 64 -Interval 1000
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Test-DevTunnel.html')]
     param(
         [Parameter(Mandatory)][ValidateScript({
             if (-not $_.IsAbsoluteUri -or $_.Scheme -notin 'http', 'https', 'ws', 'wss', 'tcp', 'udp', 'ssh' -or $_.UserInfo) {

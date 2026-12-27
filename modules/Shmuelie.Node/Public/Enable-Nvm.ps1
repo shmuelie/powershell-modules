@@ -8,7 +8,7 @@ function Enable-Nvm {
         Enable-Nvm
         Enables nvm to manage Node.js versions
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Enable-Nvm.html')]
     param()
     
 

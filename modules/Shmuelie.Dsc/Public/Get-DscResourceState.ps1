@@ -29,7 +29,7 @@
     Get-DscResourceState -Resource 'Shmuelie.Dsc/Directory' -Properties @{ Path = 'C:\repos' }
 #>
 function Get-DscResourceState {
-    [CmdletBinding(DefaultParameterSetName = 'ByProperties')]
+    [CmdletBinding(DefaultParameterSetName = 'ByProperties', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Dsc/Get-DscResourceState.html')]
     param(
         [Parameter(Mandatory, Position = 0)]
         [Alias('Type')]

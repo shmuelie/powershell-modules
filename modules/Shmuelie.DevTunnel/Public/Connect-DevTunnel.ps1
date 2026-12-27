@@ -5,7 +5,7 @@ function Connect-DevTunnel {
     .EXAMPLE
         Connect-DevTunnel -TunnelId my-tunnel
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Connect-DevTunnel.html')]
     param(
         [ValidatePattern('\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z')][string]$TunnelId
     )

@@ -27,7 +27,7 @@ function Get-InstalledVsVersion {
         Returns years with eligible Preview installations.
     #>
     [OutputType([int])]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.VisualStudio/Get-InstalledVsVersion.html')]
     param(
         [ValidateSet('Release', 'Preview')]
         [string]$Channel = 'Release'

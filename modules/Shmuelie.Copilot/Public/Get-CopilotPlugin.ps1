@@ -24,7 +24,7 @@ function Get-CopilotPlugin {
         Lists only marketplace-sourced plugins.
     #>
     [OutputType('CopilotPlugin')]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Get-CopilotPlugin.html')]
     param(
         [Parameter(Position = 0)]
         [string]$Name = '*'

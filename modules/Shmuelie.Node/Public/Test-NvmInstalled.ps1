@@ -8,7 +8,7 @@ function Test-NvmInstalled {
         Test-NvmInstalled
         Returns $true if nvm is installed, $false otherwise
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Test-NvmInstalled.html')]
     param()
     
 

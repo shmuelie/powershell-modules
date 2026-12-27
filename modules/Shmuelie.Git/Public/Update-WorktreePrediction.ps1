@@ -7,7 +7,7 @@ function Update-WorktreePrediction {
     .EXAMPLE
         Update-WorktreePrediction
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Update-WorktreePrediction.html')]
     param(
         [switch]$Force
     )

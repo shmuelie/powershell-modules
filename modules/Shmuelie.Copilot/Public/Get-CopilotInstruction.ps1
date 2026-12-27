@@ -19,7 +19,7 @@ function Get-CopilotInstruction {
         Lists only repository-scoped instruction sources.
     #>
     [OutputType('CopilotInstruction')]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Get-CopilotInstruction.html')]
     param(
         [Parameter(Position = 0)]
         [string]$Name = '*',

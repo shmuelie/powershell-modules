@@ -682,3 +682,115 @@ Describe 'Module layout and DSC resource assembly' {
         }
     }
 }
+
+Describe 'Cmdlet reference docs and HelpUri wiring' {
+    It 'generates DocFX reference pages and TOCs for every exported command across all 10 catalog modules' {
+        $outRoot = Join-Path $TestDrive 'cmdlet-docs'
+        New-Item -Path $outRoot -ItemType Directory -Force | Out-Null
+
+        & (Join-Path $script:repoRoot 'build' 'Build-CmdletDocs.ps1') -OutputRoot $outRoot
+
+        $modulesRoot = Join-Path $script:repoRoot 'modules'
+        foreach ($moduleDir in Get-ChildItem -LiteralPath $modulesRoot -Directory) {
+            $modName = $moduleDir.Name
+            $manifest = Import-PowerShellDataFile -LiteralPath (Join-Path $moduleDir.FullName "$modName.psd1")
+            $commands = @($manifest.FunctionsToExport | Where-Object { $_ }) + @($manifest.CmdletsToExport | Where-Object { $_ })
+            $modOut = Join-Path $outRoot $modName
+            $tocPath = Join-Path $modOut 'toc.yml'
+            Test-Path -LiteralPath $tocPath -PathType Leaf | Should -BeTrue
+            $tocContent = Get-Content -LiteralPath $tocPath -Raw
+
+            foreach ($cmd in $commands) {
+                $mdPath = Join-Path $modOut "$cmd.md"
+                Test-Path -LiteralPath $mdPath -PathType Leaf | Should -BeTrue -Because "$modName\$cmd must have a generated reference page"
+                $md = Get-Content -LiteralPath $mdPath -Raw
+                $md | Should -Match '(?m)^title:\s+"[^"]+"\r?$'
+                $md | Should -Match '(?m)^description:\s+"[^"]+"\r?$'
+                $md | Should -Match "(?m)^# $([regex]::Escape($cmd))\r?$"
+                $tocContent | Should -Match "(?m)^\s*href:\s*$([regex]::Escape("$cmd.md"))\s*\r?$"
+            }
+        }
+
+        # Verify distinct module-scoped pages for the 4 shared .NET tool commands.
+        foreach ($shared in @('Get-DotNetTool', 'Install-DotNetTool', 'Uninstall-DotNetTool', 'Update-DotNetTool')) {
+            $dotNetMd = Get-Content -LiteralPath (Join-Path $outRoot 'Shmuelie.DotNet' "$shared.md") -Raw
+            $utilMd = Get-Content -LiteralPath (Join-Path $outRoot 'Shmuelie.Utilities' "$shared.md") -Raw
+            $dotNetMd | Should -Match '\*\*Module:\*\* \[Shmuelie\.DotNet\]'
+            $utilMd | Should -Match '\*\*Module:\*\* \[Shmuelie\.Utilities\]'
+        }
+    }
+
+    It 'exposes exact published DocFX HelpUri on every imported catalog command without .LINK shadowing' {
+        $baseUrl = 'https://shmuelie.github.io/powershell-modules/modules'
+        $modulesRoot = Join-Path $script:repoRoot 'modules'
+        $moduleDirs = @(Get-ChildItem -LiteralPath $modulesRoot -Directory | Sort-Object Name)
+        foreach ($moduleDir in $moduleDirs) {
+            $modName = $moduleDir.Name
+            if (-not $IsWindows -and $modName -in @('Shmuelie.Windows', 'Shmuelie.WinRT', 'Shmuelie.VisualStudio')) { continue }
+            $manifestPath = Join-Path $moduleDir.FullName "$modName.psd1"
+            $escaped = $manifestPath.Replace("'", "''")
+            $probe = @"
+`$ErrorActionPreference = 'Stop'
+`$mod = Import-Module '$escaped' -Force -PassThru
+`$manifest = Import-PowerShellDataFile -LiteralPath '$escaped'
+`$cmds = @(`$manifest.FunctionsToExport | Where-Object { `$_ })
+if (`$IsWindows) {
+    # Compiled cmdlets load from staged bin/; verify functions from source and cmdlets if loaded.
+    `$cmds += @(`$mod.ExportedCmdlets.Keys)
+}
+foreach (`$c in `$cmds) {
+    `$info = Get-Command -Name `$c -Module `$mod.Name -ErrorAction Stop
+    `$expected = '$baseUrl/$modName/' + `$c + '.html'
+    if (`$info.HelpUri -cne `$expected) {
+        throw "HelpUri mismatch on $modName\`$c : expected '`$expected', got '`$(`$info.HelpUri)'"
+    }
+    `$help = Get-Help -Name "$modName\`$c" -ErrorAction Stop
+    if (`$help.PSObject.Properties['relatedLinks'] -and `$help.relatedLinks -and `$help.relatedLinks.navigationLink) {
+        `$firstUri = @(`$help.relatedLinks.navigationLink)[0].uri
+        if (`$firstUri -and `$firstUri -cne `$expected) {
+            throw "First relatedLink URI on $modName\`$c shadows HelpUri: expected '`$expected', got '`$firstUri'"
+        }
+    }
+}
+'OK'
+"@
+            $out = & pwsh -NoProfile -NonInteractive -Command $probe 2>&1
+            $LASTEXITCODE | Should -Be 0 -Because ($out -join [Environment]::NewLine)
+            ($out | Select-Object -Last 1) | Should -Be 'OK'
+        }
+    }
+
+    It 'ships MAML XML help and exact HelpUri for all 7 compiled Shmuelie.Windows cmdlets' -Skip:(-not $IsWindows) {
+        $stage = & (Join-Path $script:repoRoot 'build' 'Build-Module.ps1') -Module Shmuelie.Windows -OutputPath (Join-Path $TestDrive 'win-stage')
+        $stagedManifest = (Join-Path $stage.FullName 'Shmuelie.Windows.psd1').Replace("'", "''")
+        $baseUrl = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows'
+        $probe = @"
+`$ErrorActionPreference = 'Stop'
+`$mod = Import-Module '$stagedManifest' -Force -PassThru
+`$expectedCmdlets = @(
+    'Get-InstalledApplications', 'Get-ServiceProcess',
+    'Get-SubstDrive', 'New-SubstDrive', 'Remove-SubstDrive',
+    'Get-AppInstallerApp', 'Update-AppInstallerApp'
+)
+foreach (`$c in `$expectedCmdlets) {
+    `$info = Get-Command -Name `$c -Module `$mod.Name -ErrorAction Stop
+    `$expected = '$baseUrl/' + `$c + '.html'
+    if (`$info.HelpUri -cne `$expected) {
+        throw "Compiled HelpUri mismatch on `$c : expected '`$expected', got '`$(`$info.HelpUri)'"
+    }
+    `$help = Get-Help -Name "Shmuelie.Windows\`$c" -ErrorAction Stop
+    if ([string]::IsNullOrWhiteSpace(`$help.Synopsis) -or `$help.Synopsis -match '^\s*' + [regex]::Escape(`$c) + '\s*\[') {
+        throw "Missing MAML XML help synopsis on compiled cmdlet `$c"
+    }
+    `$firstUri = @(`$help.relatedLinks.navigationLink)[0].uri
+    if (`$firstUri -cne `$expected) {
+        throw "First MAML navigationLink URI on `$c must be '`$expected', got '`$firstUri'"
+    }
+}
+'OK'
+"@
+        $out = & pwsh -NoProfile -NonInteractive -Command $probe 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($out -join [Environment]::NewLine)
+        ($out | Select-Object -Last 1) | Should -Be 'OK'
+    }
+}

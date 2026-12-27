@@ -21,7 +21,7 @@ function Unregister-CopilotMcpServer {
         Get-CopilotMcpServer old* | Unregister-CopilotMcpServer
         Removes servers matching the filter.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Unregister-CopilotMcpServer.html')]
     param(
         [Parameter(ParameterSetName = 'ByObject', ValueFromPipeline, Mandatory)]
         [PSObject]$InputObject,

@@ -15,7 +15,7 @@ namespace Shmuelie.Windows.Cmdlets;
 /// shelled out to Windows PowerShell 5.1. Returns nothing (no error) when no
 /// such apps are installed. Windows only.
 /// </remarks>
-[Cmdlet(VerbsCommon.Get, "AppInstallerApp")]
+[Cmdlet(VerbsCommon.Get, "AppInstallerApp", HelpUri = "https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Get-AppInstallerApp.html")]
 [OutputType(typeof(AppInstallerApplication))]
 [SupportedOSPlatform("windows10.0.19041.0")]
 public sealed class GetAppInstallerAppCommand : AppInstallerCommandBase

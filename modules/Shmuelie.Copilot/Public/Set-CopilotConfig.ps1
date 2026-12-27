@@ -20,7 +20,7 @@ function Set-CopilotConfig {
         Set-CopilotConfig -Key powershellFlags -Value '-NoProfile'
         Appends a dash-prefixed value safely using '--'.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Set-CopilotConfig.html')]
     param(
         [Parameter(Position = 0, Mandatory)]
         [ValidateNotNullOrEmpty()]

@@ -12,7 +12,7 @@ function New-GlobalConstant {
     New-GlobalConstant 'MyConst' 42
     Creates a global constant variable named MyConst with value 42.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/New-GlobalConstant.html')]
     param(
         [Parameter(Mandatory)]
         [ValidateNotNullOrEmpty()]

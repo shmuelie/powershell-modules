@@ -5,7 +5,7 @@ function Set-DevTunnelDefault {
     .EXAMPLE
         Set-DevTunnelDefault -TunnelId my-tunnel
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Set-DevTunnelDefault.html')]
     param(
         [Parameter(Mandatory, ValueFromPipelineByPropertyName)][Alias('Id')]
         [ValidatePattern('\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z')][string]$TunnelId

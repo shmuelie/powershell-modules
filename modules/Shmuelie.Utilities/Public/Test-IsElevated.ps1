@@ -9,7 +9,7 @@ function Test-IsElevated {
     Test-IsElevated
     Returns $true if the current session is elevated.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Test-IsElevated.html')]
     param()
 
 	if ($PSVersionTable.PSVersion.Major -gt 5 -and -not $IsWindows) {

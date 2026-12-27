@@ -40,7 +40,7 @@ function Repair-RepositoryLayout {
     Lists repositories that were skipped (detached HEAD, no .git, or unsafe to move).
     #>
     [OutputType('RepositoryLayoutResult')]
-    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Repair-RepositoryLayout.html')]
     param(
         [string]$Root,
 

@@ -19,7 +19,7 @@ function Set-VS2022 {
         Shmuelie.VisualStudio\Set-VS2022 -Arch amd64 -HostArch amd64
         Initializes the current session without relying on another provider.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.VisualStudio/Set-VS2022.html')]
     param(
         [Alias('Arch')]
         [ValidateSet('x86', 'amd64', 'arm', 'arm64')]
