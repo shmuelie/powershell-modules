@@ -12,7 +12,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.VisualStudio', 'Shmuelie.Windows', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel', 'Shmuelie.AppInstall.Experimental')]
+    [ValidateSet('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.VisualStudio', 'Shmuelie.Windows', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel', 'Shmuelie.Tui', 'Shmuelie.AppInstall.Experimental')]
     [string]$Module,
 
     [string]$OutputPath
@@ -355,6 +355,33 @@ if ($Module -eq 'Shmuelie.Windows') {
     }
     Copy-Item -LiteralPath (Join-Path $appInstallerBuild 'en-US') -Destination (Join-Path $bin 'en-US') -Recurse
     Remove-Item -LiteralPath $appInstallerBuild -Recurse -Force
+}
+
+if ($Module -eq 'Shmuelie.Tui') {
+    $bin = Join-Path $stage 'bin'
+    New-Item -Path $bin -ItemType Directory -Force | Out-Null
+    $tuiBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.tui-cmdlets-build'
+    if (Test-Path -LiteralPath $tuiBuild) {
+        Remove-Item -LiteralPath $tuiBuild -Recurse -Force
+    }
+    dotnet build (Join-Path $source 'Cmdlets' 'Shmuelie.Tui.Cmdlets.csproj') `
+        --configuration Release `
+        --output $tuiBuild `
+        "-bl:$(Join-Path $OutputPath "tui-cmdlets-$([guid]::NewGuid()).binlog")" `
+        --nologo
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Shmuelie.Tui.Cmdlets build failed.'
+    }
+    Copy-Item -LiteralPath (Join-Path $tuiBuild 'Shmuelie.Tui.Cmdlets.dll') -Destination (Join-Path $bin 'Shmuelie.Tui.Cmdlets.dll')
+    $tuiHelpDir = Join-Path $tuiBuild 'en-US'
+    if (Test-Path -LiteralPath $tuiHelpDir -PathType Container) {
+        $destHelpDir = Join-Path $bin 'en-US'
+        New-Item -Path $destHelpDir -ItemType Directory -Force | Out-Null
+        foreach ($helpItem in Get-ChildItem -LiteralPath $tuiHelpDir) {
+            Copy-Item -LiteralPath $helpItem.FullName -Destination $destHelpDir -Recurse -Force
+        }
+    }
+    Remove-Item -LiteralPath $tuiBuild -Recurse -Force
 }
 
 if ($Module -eq 'Shmuelie.AppInstall.Experimental') {

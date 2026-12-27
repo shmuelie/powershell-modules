@@ -35,6 +35,7 @@ setup instructions.
 | [Shmuelie.VisualStudio](docs/modules/Shmuelie.VisualStudio.md) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells |
 | [Shmuelie.PackageManagement](docs/modules/Shmuelie.PackageManagement.md) | Package update orchestration; see the module README for provider availability |
 | [Shmuelie.DevTunnel](docs/modules/Shmuelie.DevTunnel.md) | Microsoft devtunnel CLI accounts, tunnels, ports, access, hosting, and diagnostics |
+| [Shmuelie.Tui](docs/modules/Shmuelie.Tui.md) | Cross-platform zero-dependency VT/ANSI interactive filterable TUI selector |
 
 ## Documentation
 

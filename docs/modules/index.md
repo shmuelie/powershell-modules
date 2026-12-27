@@ -16,6 +16,7 @@ Each module is self-contained and independently versioned.
 | [Shmuelie.Git](Shmuelie.Git.md) | Git worktrees, layout, status, completion, and prediction | 0.13.0 |
 | [Shmuelie.Node](Shmuelie.Node.md) | Node.js, nvm-windows, npm, and ADO npm credentials | 0.2.0 |
 | [Shmuelie.PackageManagement](Shmuelie.PackageManagement.md) | Package update orchestration; see the module README for provider availability | 0.3.0 |
+| [Shmuelie.Tui](Shmuelie.Tui.md) | Cross-platform zero-dependency VT/ANSI interactive filterable TUI selector | 0.1.0 |
 | [Shmuelie.Utilities](Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points | 0.9.0 |
 | [Shmuelie.VisualStudio](Shmuelie.VisualStudio.md) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells | 0.4.0 |
 | [Shmuelie.Windows](Shmuelie.Windows.md) | Windows-only installed-apps, Terminal, WPR, and service helpers | 0.4.0 |

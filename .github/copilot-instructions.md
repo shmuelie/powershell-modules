@@ -17,6 +17,7 @@ see [`docs/contributing.md`](../docs/contributing.md).
 | `Shmuelie.Utilities` | General developer utilities, plus .NET tool compatibility wrappers until Utilities 1.0 |
 | `Shmuelie.PackageManagement` | Provider-neutral package update orchestration; see its README for provider availability |
 | `Shmuelie.DevTunnel` | Microsoft devtunnel CLI accounts, tunnel/port/access management, foreground hosting, and diagnostics |
+| `Shmuelie.Tui` | Cross-platform zero-dependency VT/ANSI interactive filterable TUI selector |
 
 ## Repository layout
 

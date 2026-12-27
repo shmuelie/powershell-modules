@@ -14,6 +14,8 @@
   href: Shmuelie.Node.md
 - name: Shmuelie.PackageManagement
   href: Shmuelie.PackageManagement.md
+- name: Shmuelie.Tui
+  href: Shmuelie.Tui.md
 - name: Shmuelie.Utilities
   href: Shmuelie.Utilities.md
 - name: Shmuelie.VisualStudio
