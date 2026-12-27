@@ -22,6 +22,7 @@ on:
           - Shmuelie.WinRT
           - Shmuelie.PackageManagement
           - Shmuelie.DevTunnel
+          - Shmuelie.Tui
 
 permissions:
   contents: read
@@ -56,7 +57,7 @@ jobs:
           $module = $env:INPUT_MODULE
           $tagVersion = $null
           if (-not $module) {
-            if ($env:REF_NAME -notmatch '^(?<module>Shmuelie\.(?:Git|Copilot|Node|DotNet|Utilities|Dsc|VisualStudio|Windows|WinRT|PackageManagement|DevTunnel))-v(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$') {
+            if ($env:REF_NAME -notmatch '^(?<module>Shmuelie\.(?:Git|Copilot|Node|DotNet|Utilities|Dsc|VisualStudio|Windows|WinRT|PackageManagement|DevTunnel|Tui))-v(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$') {
               throw "Invalid release tag: $env:REF_NAME"
             }
             $module = $Matches.module

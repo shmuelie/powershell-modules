@@ -35,6 +35,11 @@
   items:
     - name: Cmdlet Reference
       href: Shmuelie.PackageManagement/toc.yml
+- name: Shmuelie.Tui
+  href: Shmuelie.Tui.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.Tui/toc.yml
 - name: Shmuelie.Utilities
   href: Shmuelie.Utilities.md
   items:
