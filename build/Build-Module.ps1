@@ -12,7 +12,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.VisualStudio', 'Shmuelie.Windows', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel', 'Shmuelie.AppInstall.Experimental')]
+    [ValidateSet('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.VisualStudio', 'Shmuelie.Windows', 'Shmuelie.WinRT', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel', 'Shmuelie.AppInstall.Experimental')]
     [string]$Module,
 
     [string]$OutputPath
@@ -355,6 +355,28 @@ if ($Module -eq 'Shmuelie.Windows') {
     }
     Copy-Item -LiteralPath (Join-Path $appInstallerBuild 'en-US') -Destination (Join-Path $bin 'en-US') -Recurse
     Remove-Item -LiteralPath $appInstallerBuild -Recurse -Force
+}
+
+if ($Module -eq 'Shmuelie.WinRT') {
+    $bin = Join-Path $stage 'bin'
+    New-Item -Path $bin -ItemType Directory -Force | Out-Null
+    $winrtBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.winrt-cmdlets-build'
+    if (Test-Path -LiteralPath $winrtBuild) {
+        Remove-Item -LiteralPath $winrtBuild -Recurse -Force
+    }
+    dotnet publish (Join-Path $source 'Cmdlets' 'Shmuelie.WinRT.Cmdlets.csproj') `
+        --configuration Release `
+        --output $winrtBuild `
+        "-bl:$(Join-Path $OutputPath "winrt-cmdlets-$([guid]::NewGuid()).binlog")" `
+        --nologo
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Shmuelie.WinRT.Cmdlets publish failed.'
+    }
+    foreach ($dll in 'Shmuelie.WinRT.Cmdlets.dll', 'Microsoft.Windows.SDK.NET.dll', 'WinRT.Runtime.dll') {
+        Copy-Item -LiteralPath (Join-Path $winrtBuild $dll) -Destination (Join-Path $bin $dll)
+    }
+    Copy-Item -LiteralPath (Join-Path $winrtBuild 'en-US') -Destination (Join-Path $bin 'en-US') -Recurse
+    Remove-Item -LiteralPath $winrtBuild -Recurse -Force
 }
 
 if ($Module -eq 'Shmuelie.AppInstall.Experimental') {
