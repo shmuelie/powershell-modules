@@ -35,7 +35,7 @@ function Format-GitStatusSegment {
         Writes a compact segment (branch + relation only) into a prompt.
     #>
     [OutputType([string])]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Format-GitStatusSegment.html')]
     param(
         [Parameter(Mandatory, ValueFromPipeline)]
         [PSTypeName('GitStatusSummary')]

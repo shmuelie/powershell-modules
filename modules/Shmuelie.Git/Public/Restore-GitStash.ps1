@@ -41,9 +41,11 @@ function Restore-GitStash {
         Restore-GitStash -Path ../project -WhatIf
         Previews the pop without changing files, the index or the stash stack.
     .LINK
+        https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Restore-GitStash.html
+    .LINK
         https://git-scm.com/docs/git-stash
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Restore-GitStash.html')]
     param(
         [Parameter(Position = 0, ValueFromPipeline, ValueFromPipelineByPropertyName)]
         [Alias('RepositoryPath', 'RepoPath')]

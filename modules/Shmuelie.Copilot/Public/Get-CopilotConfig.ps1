@@ -27,7 +27,7 @@ function Get-CopilotConfig {
         Lists repository settings whose key starts with 'auto'.
     #>
     [OutputType('CopilotConfigSetting', [string])]
-    [CmdletBinding(DefaultParameterSetName = 'List')]
+    [CmdletBinding(DefaultParameterSetName = 'List', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Get-CopilotConfig.html')]
     param(
         [Parameter(ParameterSetName = 'List', Position = 0)]
         [string]$Name = '*',

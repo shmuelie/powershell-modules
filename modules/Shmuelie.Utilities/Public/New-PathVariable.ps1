@@ -12,7 +12,7 @@ function New-PathVariable {
     New-PathVariable 'RepoRoot' 'D:\source\repos'
     Creates a global constant RepoRoot if the path exists.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/New-PathVariable.html')]
     param(
         [Parameter(Mandatory)]
         [ValidateNotNullOrEmpty()]

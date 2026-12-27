@@ -42,7 +42,7 @@ function Find-StaleBranch {
         Removes worktrees for stale branches.
     #>
     [OutputType('StaleBranchInfo')]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Find-StaleBranch.html')]
     param(
         [string]$Remote = 'origin',
 

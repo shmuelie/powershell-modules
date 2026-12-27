@@ -19,7 +19,7 @@ function Enable-CopilotMcpServer {
         Get-CopilotMcpServer | Where-Object { -not $_.Enabled } | Enable-CopilotMcpServer
         Enables disabled MCP servers via pipeline.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Enable-CopilotMcpServer.html')]
     param(
         [Parameter(ParameterSetName = 'ByObject', ValueFromPipeline, Mandatory)]
         [PSObject]$InputObject,

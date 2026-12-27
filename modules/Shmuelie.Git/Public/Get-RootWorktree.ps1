@@ -14,7 +14,7 @@ function Get-RootWorktree {
     Get-RootWorktree -Path C:\repos\project\src
     Returns the root worktree for the repository containing the specified path.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Get-RootWorktree.html')]
     param(
         [Parameter(Position = 0, ValueFromPipeline, ValueFromPipelineByPropertyName)]
         [Alias('RepositoryPath', 'RepoPath')]

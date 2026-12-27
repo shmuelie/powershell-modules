@@ -20,6 +20,7 @@ Each module is self-contained and independently versioned.
 | [Shmuelie.Utilities](Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points | 0.9.0 |
 | [Shmuelie.VisualStudio](Shmuelie.VisualStudio.md) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells | 0.4.0 |
 | [Shmuelie.Windows](Shmuelie.Windows.md) | Windows-only installed-apps, Terminal, WPR, and service helpers | 0.4.0 |
+| [Shmuelie.WinRT](Shmuelie.WinRT.md) | Windows-only helpers for safely awaiting and converting WinRT async APIs | 0.1.0 |
 
 ## Import startup cost
 

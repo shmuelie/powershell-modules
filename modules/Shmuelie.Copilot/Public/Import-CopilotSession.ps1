@@ -25,7 +25,7 @@ function Import-CopilotSession {
         Import-CopilotSession -Path .\transcript.jsonl -Name 'Imported review' -WorkingDirectory C:\repo -DryRun
         Validates the transcript with overrides without writing a session.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Import-CopilotSession.html')]
     param(
         [Parameter(Position = 0, Mandatory)]
         [Alias('LiteralPath')]

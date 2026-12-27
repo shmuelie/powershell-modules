@@ -13,7 +13,7 @@ function Set-NvmProxy {
         Set-NvmProxy
         Shows the current proxy setting
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Set-NvmProxy.html')]
     param(
         [Parameter()]
         [string]$Url

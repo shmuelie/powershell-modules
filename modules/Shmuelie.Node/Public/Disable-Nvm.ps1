@@ -8,7 +8,7 @@ function Disable-Nvm {
         Disable-Nvm
         Disables nvm version management
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Disable-Nvm.html')]
     param()
     
 

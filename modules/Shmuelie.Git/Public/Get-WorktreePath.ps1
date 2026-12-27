@@ -15,7 +15,7 @@ function Get-WorktreePath {
     Get-WorktreePath -BranchName feature/my-feature -Path C:\repos\project
     Returns the expected worktree path for the repository containing the specified path.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Get-WorktreePath.html')]
     param(
         [Parameter(Mandatory, Position = 0)]
         [string]$BranchName,

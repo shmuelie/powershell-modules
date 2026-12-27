@@ -45,7 +45,7 @@ function Remove-Branch {
         'feature/one', 'feature/two' | Remove-Branch -Path ../project
         Confirm deletion of each named local branch in another repository.
     #>
-    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', DefaultParameterSetName = 'Local')]
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', DefaultParameterSetName = 'Local', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Remove-Branch.html')]
     param(
         [Parameter(Mandatory, Position = 0, ValueFromPipeline, ValueFromPipelineByPropertyName)]
         [Alias('BranchName', 'Branch')]

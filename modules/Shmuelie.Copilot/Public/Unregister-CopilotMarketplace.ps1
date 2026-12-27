@@ -15,7 +15,7 @@ function Unregister-CopilotMarketplace {
         Get-CopilotMarketplace old* | Unregister-CopilotMarketplace
         Removes marketplaces matching the filter.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Unregister-CopilotMarketplace.html')]
     param(
         [Parameter(ParameterSetName = 'ByObject', ValueFromPipeline, Mandatory)]
         [PSObject]$InputObject,

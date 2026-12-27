@@ -14,7 +14,7 @@ function Update-PipPackage {
     Updates all outdated pip packages.
     #>
     [OutputType('PipUpdateResult')]
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Update-PipPackage.html')]
     param (
         [Parameter(ValueFromPipeline=$true,ValueFromPipelineByPropertyName=$true)]
         [ValidateNotNullOrEmpty()]

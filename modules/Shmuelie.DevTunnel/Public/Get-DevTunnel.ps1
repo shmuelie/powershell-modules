@@ -10,7 +10,7 @@ function Get-DevTunnel {
     .EXAMPLE
         Get-DevTunnel -TunnelId my-tunnel
     #>
-    [CmdletBinding(DefaultParameterSetName = 'List')]
+    [CmdletBinding(DefaultParameterSetName = 'List', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Get-DevTunnel.html')]
     param(
         [Parameter(Mandatory, ParameterSetName = 'Show', ValueFromPipelineByPropertyName)]
         [Alias('Id')][ValidatePattern('\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z')][string]$TunnelId,

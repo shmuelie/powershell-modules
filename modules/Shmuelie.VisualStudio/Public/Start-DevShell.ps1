@@ -52,7 +52,7 @@ function Start-DevShell {
         Start-DevShell 2026 -Channel Preview
         Starts a nested shell using VS 2026 Preview.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.VisualStudio/Start-DevShell.html')]
     param(
         [Parameter(Position = 0)]
         [ArgumentCompleter({

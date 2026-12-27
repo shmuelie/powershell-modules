@@ -27,7 +27,7 @@
     Find-DscResource -Name 'Shmuelie.Dsc/*'
 #>
 function Find-DscResource {
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Dsc/Find-DscResource.html')]
     param(
         [Parameter(Position = 0)]
         [Alias('Type')]

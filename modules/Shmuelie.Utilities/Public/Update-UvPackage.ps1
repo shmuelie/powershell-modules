@@ -14,7 +14,7 @@ function Update-UvPackage {
     Updates all outdated uv packages.
     #>
     [OutputType('UvUpdateResult')]
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Update-UvPackage.html')]
     param(
         [Parameter(ValueFromPipeline=$true,ValueFromPipelineByPropertyName=$true)]
         [ValidateNotNullOrEmpty()]

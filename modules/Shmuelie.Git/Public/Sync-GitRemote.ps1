@@ -63,7 +63,7 @@ function Sync-GitRemote {
     Fetches, using the 'work-user' gh account for any github.com/contoso remote.
     #>
     [OutputType('GitFetchResult')]
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'All')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'All', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Sync-GitRemote.html')]
     param(
         [Parameter(ParameterSetName = 'Specific', Position = 0)]
         [ValidateNotNullOrEmpty()]

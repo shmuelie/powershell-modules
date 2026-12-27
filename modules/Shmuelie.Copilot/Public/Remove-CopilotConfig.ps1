@@ -19,7 +19,7 @@ function Remove-CopilotConfig {
         Remove-CopilotConfig -Key allowedUrls -Value github.com
         Removes a single URL from the allowedUrls list setting.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Remove-CopilotConfig.html')]
     param(
         [Parameter(Position = 0, Mandatory)]
         [ValidateNotNullOrEmpty()]

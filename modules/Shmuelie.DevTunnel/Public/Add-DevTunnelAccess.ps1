@@ -8,7 +8,7 @@ function Add-DevTunnelAccess {
     .EXAMPLE
         Add-DevTunnelAccess -TunnelId my-tunnel -Organization example -Scope connect
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Anonymous')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Anonymous', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Add-DevTunnelAccess.html')]
     param(
         [Parameter(ValueFromPipelineByPropertyName)][Alias('Id')]
         [ValidatePattern('\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z')][string]$TunnelId,

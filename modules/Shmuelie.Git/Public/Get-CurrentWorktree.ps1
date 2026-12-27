@@ -13,7 +13,7 @@ function Get-CurrentWorktree {
     Get-CurrentWorktree -Path C:\repos\project\src
     Returns the worktree object containing the specified path.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Get-CurrentWorktree.html')]
     param(
         [Parameter(Position = 0, ValueFromPipeline, ValueFromPipelineByPropertyName)]
         [Alias('RepositoryPath', 'RepoPath')]

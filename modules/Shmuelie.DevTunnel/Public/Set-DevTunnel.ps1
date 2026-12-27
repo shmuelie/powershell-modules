@@ -5,7 +5,7 @@ function Set-DevTunnel {
     .EXAMPLE
         Set-DevTunnel -TunnelId my-tunnel -Description 'Updated description' -AddLabel web
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Set-DevTunnel.html')]
     param(
         [Parameter(ValueFromPipelineByPropertyName)][Alias('Id')]
         [ValidatePattern('\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z')][string]$TunnelId,

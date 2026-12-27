@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="utf-8"?>
+<helpItems xmlns="http://msh" schema="maml">
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10"
+                   xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
+                   xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Wait-WinRTAsync</command:name>
+      <command:verb>Wait</command:verb>
+      <command:noun>WinRTAsync</command:noun>
+      <maml:description>
+        <maml:para>Awaits a Windows Runtime (WinRT) asynchronous action or operation safely from PowerShell.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Awaits any object implementing Windows.Foundation.IAsyncAction, IAsyncActionWithProgress&lt;TProgress&gt;, IAsyncOperation&lt;TResult&gt;, or IAsyncOperationWithProgress&lt;TResult, TProgress&gt; without manual generic reflection.</maml:para>
+      <maml:para>Emits the typed result for operations and nothing for actions. Progress updates from *WithProgress operations are marshaled onto the active PowerShell pipeline thread for -ProgressActivity (Write-Progress) and -OnProgress callbacks. Propagates Ctrl+C (StopProcessing), -Timeout, and -CancellationToken to IAsyncInfo.Cancel(), unwraps AggregateException and COMException errors while preserving HRESULT details, and calls IAsyncInfo.Close() on completion unless -NoClose is specified. Windows 10 (build 19041 or later) only.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <command:name>Wait-WinRTAsync</command:name>
+        <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+          <maml:name>InputObject</maml:name>
+          <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>Timeout</maml:name>
+          <command:parameterValue required="true" variableLength="false">TimeSpan</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>CancellationToken</maml:name>
+          <command:parameterValue required="true" variableLength="false">CancellationToken</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>ProgressActivity</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>ProgressId</maml:name>
+          <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>OnProgress</maml:name>
+          <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>NoClose</maml:name>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>InputObject</maml:name>
+        <maml:description>
+          <maml:para>A WinRT asynchronous object implementing IAsyncAction, IAsyncActionWithProgress&lt;TProgress&gt;, IAsyncOperation&lt;TResult&gt;, or IAsyncOperationWithProgress&lt;TResult, TProgress&gt;.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+        <dev:type><maml:name>System.Object</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Timeout</maml:name>
+        <maml:description>
+          <maml:para>Optional positive TimeSpan after which IAsyncInfo.Cancel() is invoked and a timeout error is emitted.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">TimeSpan</command:parameterValue>
+        <dev:type><maml:name>System.Nullable&lt;System.TimeSpan&gt;</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>CancellationToken</maml:name>
+        <maml:description>
+          <maml:para>Optional external CancellationToken propagated to IAsyncInfo.Cancel().</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">CancellationToken</command:parameterValue>
+        <dev:type><maml:name>System.Threading.CancellationToken</maml:name></dev:type>
+        <dev:defaultValue>CancellationToken.None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>ProgressActivity</maml:name>
+        <maml:description>
+          <maml:para>Enables native Write-Progress reporting on the PowerShell pipeline thread with the supplied activity title.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>ProgressId</maml:name>
+        <maml:description>
+          <maml:para>Activity ID passed to Write-Progress when -ProgressActivity is specified. Defaults to 1.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+        <dev:type><maml:name>System.Int32</maml:name></dev:type>
+        <dev:defaultValue>1</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>OnProgress</maml:name>
+        <maml:description>
+          <maml:para>Optional scriptblock invoked on the PowerShell pipeline thread for each progress notification from a *WithProgress operation. Receives the progress payload as $args[0].</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+        <dev:type><maml:name>System.Management.Automation.ScriptBlock</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>NoClose</maml:name>
+        <maml:description>
+          <maml:para>Skips calling IAsyncInfo.Close() after the WinRT operation finishes or terminates.</maml:para>
+        </maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type><maml:name>Windows.Foundation.IAsyncInfo</maml:name></dev:type>
+        <maml:description><maml:para>Objects implementing IAsyncAction, IAsyncActionWithProgress&lt;TProgress&gt;, IAsyncOperation&lt;TResult&gt;, or IAsyncOperationWithProgress&lt;TResult, TProgress&gt;.</maml:para></maml:description>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type><maml:name>System.Object</maml:name></dev:type>
+        <maml:description><maml:para>The typed TResult value for IAsyncOperation* inputs, or nothing for IAsyncAction* inputs.</maml:para></maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <command:examples>
+      <command:example>
+        <maml:title>Example 1: Await a WinRT IAsyncOperation with a timeout</maml:title>
+        <dev:code>$operation | Wait-WinRTAsync -Timeout ([timespan]::FromSeconds(30))</dev:code>
+        <dev:remarks><maml:para>Awaits the WinRT operation, cancels via IAsyncInfo.Cancel() if 30 seconds elapse, and emits the typed result.</maml:para></dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Example 2: Marshal progress updates safely onto the pipeline thread</maml:title>
+        <dev:code>$operation | Wait-WinRTAsync -ProgressActivity 'Downloading package' -OnProgress { param($p) Write-Verbose "Progress: $p" }</dev:code>
+        <dev:remarks><maml:para>Reports Write-Progress and invokes -OnProgress safely on the PowerShell runspace thread.</maml:para></dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.WinRT/Wait-WinRTAsync.html</maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10"
+                   xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
+                   xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>ConvertTo-WinRTTask</command:name>
+      <command:verb>ConvertTo</command:verb>
+      <command:noun>WinRTTask</command:noun>
+      <maml:description>
+        <maml:para>Converts a Windows Runtime (WinRT) asynchronous action or operation into a .NET Task or Task&lt;TResult&gt;.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Bridges any object implementing Windows.Foundation.IAsyncAction, IAsyncActionWithProgress&lt;TProgress&gt;, IAsyncOperation&lt;TResult&gt;, or IAsyncOperationWithProgress&lt;TResult, TProgress&gt; into a standard .NET System.Threading.Tasks.Task or Task&lt;TResult&gt;.</maml:para>
+      <maml:para>Enables composing multiple concurrent WinRT operations with [System.Threading.Tasks.Task]::WhenAll() or interoperating with .NET async APIs without manual generic reflection. Windows 10 (build 19041 or later) only.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <command:name>ConvertTo-WinRTTask</command:name>
+        <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+          <maml:name>InputObject</maml:name>
+          <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>CancellationToken</maml:name>
+          <command:parameterValue required="true" variableLength="false">CancellationToken</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>Progress</maml:name>
+          <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>NoClose</maml:name>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>InputObject</maml:name>
+        <maml:description>
+          <maml:para>A WinRT asynchronous object implementing IAsyncAction, IAsyncActionWithProgress&lt;TProgress&gt;, IAsyncOperation&lt;TResult&gt;, or IAsyncOperationWithProgress&lt;TResult, TProgress&gt;.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+        <dev:type><maml:name>System.Object</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>CancellationToken</maml:name>
+        <maml:description>
+          <maml:para>Optional CancellationToken whose cancellation propagates to IAsyncInfo.Cancel().</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">CancellationToken</command:parameterValue>
+        <dev:type><maml:name>System.Threading.CancellationToken</maml:name></dev:type>
+        <dev:defaultValue>CancellationToken.None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Progress</maml:name>
+        <maml:description>
+          <maml:para>Optional System.IProgress&lt;T&gt; object forwarded progress notifications from *WithProgress operations.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+        <dev:type><maml:name>System.Object</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>NoClose</maml:name>
+        <maml:description>
+          <maml:para>Skips calling IAsyncInfo.Close() when the underlying WinRT operation finishes or terminates.</maml:para>
+        </maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type><maml:name>Windows.Foundation.IAsyncInfo</maml:name></dev:type>
+        <maml:description><maml:para>Objects implementing IAsyncAction, IAsyncActionWithProgress&lt;TProgress&gt;, IAsyncOperation&lt;TResult&gt;, or IAsyncOperationWithProgress&lt;TResult, TProgress&gt;.</maml:para></maml:description>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type><maml:name>System.Threading.Tasks.Task</maml:name></dev:type>
+        <maml:description><maml:para>A Task for IAsyncAction* inputs or a typed Task&lt;TResult&gt; for IAsyncOperation* inputs.</maml:para></maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <command:examples>
+      <command:example>
+        <maml:title>Example 1: Compose multiple WinRT operations with Task.WhenAll</maml:title>
+        <dev:code>$tasks = $operations | ConvertTo-WinRTTask
+[System.Threading.Tasks.Task]::WhenAll([System.Threading.Tasks.Task[]]$tasks).GetAwaiter().GetResult()</dev:code>
+        <dev:remarks><maml:para>Converts multiple WinRT async objects into .NET Tasks and awaits all of them concurrently.</maml:para></dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.WinRT/ConvertTo-WinRTTask.html</maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+</helpItems>

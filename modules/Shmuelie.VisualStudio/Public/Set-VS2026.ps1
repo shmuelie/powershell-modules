@@ -22,7 +22,7 @@ function Set-VS2026 {
         Set-VS2026 -Channel Preview -Architecture amd64 -HostArchitecture amd64
         Initializes the newest eligible VS 2026 Preview installation.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.VisualStudio/Set-VS2026.html')]
     param(
         [Alias('Arch')]
         [ValidateSet('x86', 'amd64', 'arm', 'arm64')]

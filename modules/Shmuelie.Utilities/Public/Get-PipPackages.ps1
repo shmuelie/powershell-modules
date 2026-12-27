@@ -24,7 +24,7 @@ function Get-PipPackages {
     Get-PipPackages -User -PackageState UpToDate
     Lists user-installed packages that are up to date.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Get-PipPackages.html')]
     param (
         [switch]$User,
         [ValidateSet('Any','Outdated','UpToDate')]

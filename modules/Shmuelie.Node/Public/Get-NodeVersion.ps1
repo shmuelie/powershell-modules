@@ -18,7 +18,7 @@ function Get-NodeVersion {
         Get-NodeVersion -Available
         Lists available Node.js versions for download
     #>
-    [CmdletBinding(DefaultParameterSetName = 'List')]
+    [CmdletBinding(DefaultParameterSetName = 'List', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Get-NodeVersion.html')]
     param(
         [Parameter(ParameterSetName = 'Current')]
         [switch]$Current,
