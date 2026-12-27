@@ -5,6 +5,12 @@ under [Unreleased]; versions change only when a release is cut.
 
 ## [Unreleased]
 
+### Added
+- Cross-platform `Copilot` provider covering GitHub Copilot CLI updates (with
+  explicit `Channel` option defaulting to `stable`, supporting `stable` and
+  `prerelease`) and managed installed Copilot plugins (lazily using
+  `Shmuelie.Copilot` when available, with native CLI fallback otherwise).
+
 ## [0.3.0] - 2026-09-11
 
 ### Added

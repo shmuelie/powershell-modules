@@ -28,8 +28,11 @@ See the module README for provider availability and supported options.
 The Windows-only WinGet provider uses optional Microsoft.WinGet.Client and
 winget.exe 1.8.1911+ dependencies. It accepts source agreements by default,
 including preview discovery; package agreements require explicit Boolean opt-in.
-All eight providers are implemented; unavailable integrations report `Skipped` with a reason.
+All nine providers are implemented; unavailable integrations report `Skipped` with a reason.
 Importing the core is portable and does not import optional provider modules.
+The cross-platform `Copilot` provider updates the GitHub Copilot CLI with an
+explicit channel (`stable` or `prerelease`, default `stable`) and managed
+installed Copilot plugins (using `Shmuelie.Copilot` lazily when available).
 The Windows-only AppInstaller adapter lazily uses compiled Shmuelie.Windows
 commands with opt-in request results. Its operation-scoped outcomes report
 completed update-check requests, never inferred application version changes.

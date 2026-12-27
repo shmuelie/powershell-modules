@@ -31,7 +31,7 @@ Describe 'PackageManagement foundation surface' {
         }
         Mock Import-Module -ModuleName Shmuelie.PackageManagement { throw 'Must not import optional modules.' }
         $results = @(Update-AllPackages)
-        $results.Provider | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+        $results.Provider | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Copilot', 'WinGet', 'AppInstaller')
         foreach ($result in $results) {
             $result.PSTypeNames[0] | Should -BeExactly 'Shmuelie.PackageManagement.UpdateResult'
             $result.Status | Should -BeExactly 'Skipped'
@@ -517,7 +517,7 @@ Describe 'DotNet package provider' {
             Mock Get-Command { throw 'Catalog must not discover commands.' }
             Mock Import-Module { throw 'Catalog must not import modules.' }
             $catalog = @(Get-PackageProvider)
-            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Copilot', 'WinGet', 'AppInstaller')
             $catalog[1].RequiredModules | Should -Be @('Shmuelie.DotNet')
             $catalog[1].OptionNames | Should -Be @('Name')
             $catalog[1].GetTargets | Should -BeOfType ([scriptblock])
@@ -1466,7 +1466,7 @@ Describe 'Update-AllPackages Npm adapter' {
 
     It 'keeps the eight-name catalog side-effect-free and declares Npm dependencies' {
         $catalog = & (Get-Module Shmuelie.PackageManagement) { @(Get-PackageProvider) }
-        $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+        $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Copilot', 'WinGet', 'AppInstaller')
         $catalog[2].GetTargets | Should -BeOfType ([scriptblock])
         $catalog[2].Update | Should -BeOfType ([scriptblock])
         $catalog[2].RequiredModules | Should -Be @('Shmuelie.Node')
@@ -1743,7 +1743,7 @@ Describe 'Update-AllPackages Pip provider' {
 
     It 'keeps catalog enumeration and completion side-effect-free' {
         $catalog = & (Microsoft.PowerShell.Core\Get-Module Shmuelie.PackageManagement) { @(Get-PackageProvider) }
-        $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+        $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Copilot', 'WinGet', 'AppInstaller')
         $pip = $catalog | Where-Object Name -EQ Pip
         $pip.RequiredModules | Should -Be @('Shmuelie.Utilities')
         $pip.OptionNames | Should -Be @('User', 'TopLevelOnly')
@@ -2087,7 +2087,7 @@ Describe 'Uv package provider' {
 
         It 'keeps catalog order and descriptor discovery side-effect-free' {
             $catalog = @(Get-PackageProvider)
-            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Copilot', 'WinGet', 'AppInstaller')
             ($catalog | Where-Object Name -EQ Uv).OptionNames | Should -Be @('Scope', 'TopLevelOnly')
             Should -Invoke Get-Module -Times 0 -Exactly
             Should -Invoke Get-Command -Times 0 -Exactly
@@ -2502,7 +2502,7 @@ Describe 'VSCode package provider' {
                 It 'keeps catalog lookup ordered and side-effect-free' {
                     Mock Get-Module { throw 'Must not probe modules.' }
                     $catalog = @(Get-PackageProvider)
-                    $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+                    $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Copilot', 'WinGet', 'AppInstaller')
                     $descriptor = $catalog | Where-Object Name -EQ VSCode
                     $descriptor.OptionNames | Should -Be @('Profiles')
                     $descriptor.RequiredModules | Should -Be @('Shmuelie.Utilities')
@@ -2798,7 +2798,7 @@ Describe 'WinGet package provider' {
         It 'keeps catalog ordered and WinGet discovery side-effect-free' {
             Mock Get-Module { throw 'No dependency probing allowed.' }
             $catalog = @(Get-PackageProvider)
-            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Copilot', 'WinGet', 'AppInstaller')
             ($catalog | Where-Object Name -EQ WinGet).OptionNames | Should -Be @('Source', 'Include', 'Exclude', 'AcceptPackageAgreements')
             ($catalog | Where-Object Name -EQ WinGet).GetTargets | Should -BeOfType ([scriptblock])
             ($catalog | Where-Object Name -EQ WinGet).Update | Should -BeOfType ([scriptblock])
@@ -3168,7 +3168,7 @@ Describe 'AppInstaller package provider' {
 
         It 'keeps the eight descriptors ordered and AppInstaller discovery side-effect-free' {
             $catalog = @(Get-PackageProvider)
-            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Copilot', 'WinGet', 'AppInstaller')
             $descriptor = $catalog | Where-Object Name -EQ AppInstaller
             $descriptor.Platforms | Should -Be @('Windows')
             $descriptor.RequiredModules | Should -Be @('Shmuelie.Windows')
@@ -3500,5 +3500,213 @@ $count = & (Get-Module Shmuelie.PackageManagement) { $script:UpdateCount }
         if ($Answer -eq 'n') {
             $actual.Reason | Should -BeExactly 'Update was not confirmed.'
         }
+    }
+}
+
+Describe 'Copilot package provider' {
+    BeforeAll {
+        $copilotManifest = Join-Path $repoRoot 'modules' 'Shmuelie.Copilot' 'Shmuelie.Copilot.psd1'
+        Import-Module $copilotManifest -Force
+        $script:CopilotGetPluginCommand = Get-Command 'Shmuelie.Copilot\Get-CopilotPlugin' -ListImported -ErrorAction Stop
+        $script:CopilotUpdatePluginCommand = Get-Command 'Shmuelie.Copilot\Update-CopilotPlugin' -ListImported -ErrorAction Stop
+        $script:CopilotModuleInfo = Get-Module Shmuelie.Copilot
+    }
+
+    AfterAll {
+        Remove-Module Shmuelie.Copilot -Force -ErrorAction SilentlyContinue
+    }
+
+    BeforeEach {
+        Mock Get-PackageProviderPlatform -ModuleName Shmuelie.PackageManagement { 'Linux' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            throw "Unexpected unmocked copilot command: $($Arguments -join ' ')"
+        }
+        Mock 'Shmuelie.Copilot\Get-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            throw 'Unexpected unmocked Get-CopilotPlugin.'
+        }
+        Mock 'Shmuelie.Copilot\Update-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            throw 'Unexpected unmocked Update-CopilotPlugin.'
+        }
+    }
+
+    It 'keeps descriptor discovery side-effect-free and cross-platform with only the Channel option' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { throw 'Catalog must not probe dependencies.' }
+        $descriptor = & (Get-Module Shmuelie.PackageManagement) { Get-CopilotPackageProvider }
+        $descriptor.Name | Should -BeExactly 'Copilot'
+        $descriptor.Platforms | Should -Be @('Windows', 'Linux', 'MacOS')
+        @($descriptor.RequiredModules) | Should -HaveCount 0
+        $descriptor.RequiredCommands | Should -Be @('copilot')
+        $descriptor.OptionNames | Should -Be @('Channel')
+    }
+
+    It 'reports Skipped when copilot is not installed' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $null } -ParameterFilter { $Name -eq 'copilot' }
+        $results = @(Update-AllPackages -Provider Copilot)
+        $results | Should -HaveCount 1
+        $results[0].Provider | Should -BeExactly 'Copilot'
+        $results[0].Target | Should -BeExactly 'Copilot'
+        $results[0].Status | Should -BeExactly 'Skipped'
+        $results[0].Reason | Should -Match "command 'copilot'"
+        $results[0].Error | Should -BeNullOrEmpty
+        Should -Invoke Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement -Times 0 -Exactly
+    }
+
+    It 'rejects invalid Channel values before discovery or mutation' -ForEach @(
+        @{ Channel = 'nightly' }
+        @{ Channel = '' }
+        @{ Channel = 42 }
+    ) {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = 'copilot' } } -ParameterFilter { $Name -eq 'copilot' }
+        $results = @(Update-AllPackages -Provider Copilot -ProviderOptions @{ Copilot = @{ Channel = $Channel } } -WhatIf)
+        $results | Should -HaveCount 1
+        $results[0].Status | Should -BeExactly 'Failed'
+        $results[0].Reason | Should -Match "stable.*prerelease"
+        Should -Invoke Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement -Times 0 -Exactly
+    }
+
+    It 'performs read-only -WhatIf discovery using lazy Shmuelie.Copilot and skips unmanaged plugins' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = 'copilot' } } -ParameterFilter { $Name -eq 'copilot' }
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $script:CopilotGetPluginCommand } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot\Get-CopilotPlugin'
+        }
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $script:CopilotUpdatePluginCommand } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot\Update-CopilotPlugin'
+        }
+        Mock Get-Module -ModuleName Shmuelie.PackageManagement { $script:CopilotModuleInfo } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot'
+        }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('GitHub Copilot CLI 1.0.130-12.', "Run 'copilot update' to check for updates.")
+        } -ParameterFilter { ($Arguments -join ' ') -eq '--version' }
+        Mock 'Shmuelie.Copilot\Get-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            @(
+                [pscustomobject]@{ PSTypeName = 'CopilotPlugin'; Name = 'arch'; FullName = 'arch@awesome'; Version = '1.2.0'; Managed = $true; Source = 'marketplace' }
+                [pscustomobject]@{ PSTypeName = 'CopilotPlugin'; Name = 'core'; FullName = 'core'; Version = '1.0.0'; Managed = $false; Source = 'builtin' }
+            )
+        }
+        Mock 'Shmuelie.Copilot\Update-CopilotPlugin' -ModuleName Shmuelie.PackageManagement { throw 'Must not update during -WhatIf.' }
+
+        $results = @(Update-AllPackages -Provider Copilot -WhatIf)
+        $results | Should -HaveCount 2
+        $results.Target | Should -Be @('cli:copilot', 'plugin:arch@awesome')
+        $results.Status | Should -Be @('Planned', 'Planned')
+        $results[0].PreviousVersion | Should -BeExactly '1.0.130-12'
+        $results[1].PreviousVersion | Should -BeExactly '1.2.0'
+    }
+
+    It 'passes explicit channel (defaulting to stable even on prerelease installs) and updates plugins via Shmuelie.Copilot' {
+        $script:CliUpdated = $false
+        $script:PluginUpdated = $false
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = 'copilot' } } -ParameterFilter { $Name -eq 'copilot' }
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $script:CopilotGetPluginCommand } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot\Get-CopilotPlugin'
+        }
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $script:CopilotUpdatePluginCommand } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot\Update-CopilotPlugin'
+        }
+        Mock Get-Module -ModuleName Shmuelie.PackageManagement { $script:CopilotModuleInfo } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot'
+        }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            if ($script:CliUpdated) { @('GitHub Copilot CLI 1.1.0.') } else { @('GitHub Copilot CLI 1.0.130-12.') }
+        } -ParameterFilter { ($Arguments -join ' ') -eq '--version' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            $script:CliUpdated = $true
+            @('Updated to 1.1.0')
+        } -ParameterFilter { ($Arguments -join ' ') -eq 'update stable' }
+        Mock 'Shmuelie.Copilot\Get-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            $ver = if ($script:PluginUpdated) { '1.3.0' } else { '1.2.0' }
+            @([pscustomobject]@{ PSTypeName = 'CopilotPlugin'; Name = 'arch'; FullName = 'arch@awesome'; Version = $ver; Managed = $true; Source = 'marketplace' })
+        }
+        Mock 'Shmuelie.Copilot\Update-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            $script:PluginUpdated = $true
+            [pscustomobject]@{ PSTypeName = 'CopilotPluginUpdateResult'; Name = 'arch@awesome'; Success = $true; Error = $null }
+        }
+
+        $results = @(Update-AllPackages -Provider Copilot -ProviderOptions @{ Copilot = @{ Channel = 'stable' } } -Confirm:$false)
+        $results | Should -HaveCount 2
+        $results[0].Target | Should -BeExactly 'cli:copilot'
+        $results[0].Status | Should -BeExactly 'Updated'
+        $results[0].PreviousVersion | Should -BeExactly '1.0.130-12'
+        $results[0].ResultingVersion | Should -BeExactly '1.1.0'
+        $results[1].Target | Should -BeExactly 'plugin:arch@awesome'
+        $results[1].Status | Should -BeExactly 'Updated'
+        $results[1].PreviousVersion | Should -BeExactly '1.2.0'
+        $results[1].ResultingVersion | Should -BeExactly '1.3.0'
+        Should -Invoke Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement -Times 1 -Exactly -ParameterFilter {
+            ($Arguments -join ' ') -eq 'update stable'
+        }
+    }
+
+    It 'supports prerelease channel and falls back to native copilot plugin CLI when Shmuelie.Copilot is unavailable' {
+        $script:FallbackPluginUpdated = $false
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = 'copilot' } } -ParameterFilter { $Name -eq 'copilot' }
+        Mock Get-Module -ModuleName Shmuelie.PackageManagement { $null } -ParameterFilter { $Name -eq 'Shmuelie.Copilot' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('GitHub Copilot CLI 1.0.130-12.')
+        } -ParameterFilter { ($Arguments -join ' ') -eq '--version' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('Already up to date.')
+        } -ParameterFilter { ($Arguments -join ' ') -eq 'update prerelease' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            $ver = if ($script:FallbackPluginUpdated) { '2.0.0' } else { '1.0.0' }
+            @(
+                "[
+                    { `"name`": `"helper`", `"marketplace`": `"dev`", `"version`": `"$ver`", `"enabled`": true, `"source`": `"marketplace`" },
+                    { `"name`": `"local-dev`", `"marketplace`": `"`", `"version`": `"0.1.0`", `"enabled`": true, `"source`": `"plugin-dir`" }
+                ]"
+            )
+        } -ParameterFilter { ($Arguments -join ' ') -eq 'plugin list --json' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            $script:FallbackPluginUpdated = $true
+            @('Updated helper@dev')
+        } -ParameterFilter { ($Arguments -join ' ') -eq 'plugin update helper@dev' }
+
+        $results = @(Update-AllPackages -Provider Copilot -ProviderOptions @{ Copilot = @{ Channel = 'PRERELEASE' } } -Confirm:$false)
+        $results | Should -HaveCount 2
+        $results[0].Target | Should -BeExactly 'cli:copilot'
+        $results[0].Status | Should -BeExactly 'Unchanged'
+        $results[0].ResultingVersion | Should -BeExactly '1.0.130-12'
+        $results[1].Target | Should -BeExactly 'plugin:helper@dev'
+        $results[1].Status | Should -BeExactly 'Updated'
+        $results[1].PreviousVersion | Should -BeExactly '1.0.0'
+        $results[1].ResultingVersion | Should -BeExactly '2.0.0'
+    }
+
+    It 'surfaces plugin update errors as typed Failed results and honors -StopOnFailure' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = 'copilot' } } -ParameterFilter { $Name -eq 'copilot' }
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $script:CopilotGetPluginCommand } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot\Get-CopilotPlugin'
+        }
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $script:CopilotUpdatePluginCommand } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot\Update-CopilotPlugin'
+        }
+        Mock Get-Module -ModuleName Shmuelie.PackageManagement { $script:CopilotModuleInfo } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot'
+        }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('GitHub Copilot CLI 1.0.0.')
+        } -ParameterFilter { ($Arguments -join ' ') -eq '--version' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('Already up to date.')
+        } -ParameterFilter { ($Arguments -join ' ') -eq 'update stable' }
+        Mock 'Shmuelie.Copilot\Get-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            @(
+                [pscustomobject]@{ PSTypeName = 'CopilotPlugin'; Name = 'first'; FullName = 'first@mkt'; Version = '1.0.0'; Managed = $true; Source = 'marketplace' }
+                [pscustomobject]@{ PSTypeName = 'CopilotPlugin'; Name = 'second'; FullName = 'second@mkt'; Version = '1.0.0'; Managed = $true; Source = 'marketplace' }
+            )
+        }
+        Mock 'Shmuelie.Copilot\Update-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            [pscustomobject]@{ PSTypeName = 'CopilotPluginUpdateResult'; Name = 'first@mkt'; Success = $false; Error = 'EBUSY lock' }
+        } -ParameterFilter { $InputObject.FullName -eq 'first@mkt' }
+
+        $results = @(Update-AllPackages -Provider Copilot -Confirm:$false -StopOnFailure)
+        $results | Should -HaveCount 2
+        $results[0].Target | Should -BeExactly 'cli:copilot'
+        $results[0].Status | Should -BeExactly 'Unchanged'
+        $results[1].Target | Should -BeExactly 'plugin:first@mkt'
+        $results[1].Status | Should -BeExactly 'Failed'
+        $results[1].Reason | Should -Match 'EBUSY lock'
+        Should -Invoke 'Shmuelie.Copilot\Update-CopilotPlugin' -ModuleName Shmuelie.PackageManagement -Times 1 -Exactly
     }
 }

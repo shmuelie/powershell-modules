@@ -3,7 +3,7 @@ function Get-PackageProvider {
     param()
 
     # Only checked-in integrations belong in this catalog, never user-supplied code.
-    foreach ($name in 'PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller') {
+    foreach ($name in 'PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Copilot', 'WinGet', 'AppInstaller') {
         if ($name -eq 'PSResourceGet') {
             Get-PSResourceGetPackageProvider
             continue
@@ -26,6 +26,10 @@ function Get-PackageProvider {
         }
         if ($name -eq 'VSCode') {
             Get-VSCodePackageProvider
+            continue
+        }
+        if ($name -eq 'Copilot') {
+            Get-CopilotPackageProvider
             continue
         }
         if ($name -eq 'WinGet') {
