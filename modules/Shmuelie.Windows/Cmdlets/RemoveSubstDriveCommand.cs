@@ -7,7 +7,7 @@ namespace Shmuelie.Windows.Cmdlets;
 /// Removes a Windows <c>subst</c> virtual drive mapping by drive letter.
 /// Accepts <c>DriveLetter</c> from the pipeline by property name.
 /// </summary>
-[Cmdlet(VerbsCommon.Remove, "SubstDrive", SupportsShouldProcess = true)]
+[Cmdlet(VerbsCommon.Remove, "SubstDrive", SupportsShouldProcess = true, HelpUri = "https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Remove-SubstDrive.html")]
 public sealed class RemoveSubstDriveCommand : SubstDriveCommandBase
 {
     /// <summary>

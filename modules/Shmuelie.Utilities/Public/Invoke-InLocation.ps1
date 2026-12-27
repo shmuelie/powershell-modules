@@ -14,7 +14,7 @@ function Invoke-InLocation {
     .EXAMPLE
     Invoke-InLocation -Location $HOME -ScriptBlock { ls }
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Invoke-InLocation.html')]
     param(
         [Alias('Path')]
         [ValidateScript({ Test-Path -Path $_ -PathType Container })]

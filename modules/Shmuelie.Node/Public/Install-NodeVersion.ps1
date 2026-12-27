@@ -18,7 +18,7 @@ function Install-NodeVersion {
         Install-NodeVersion -Version lts -Architecture 64
         Installs the latest LTS version for 64-bit
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Install-NodeVersion.html')]
     param(
         [Parameter(Mandatory = $true, Position = 0)]
         [string]$Version,

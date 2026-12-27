@@ -17,7 +17,7 @@ function Set-NodeVersion {
         Set-NodeVersion -Version 16.20.1 -Architecture 64
         Switches to Node.js version 16.20.1 64-bit
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Set-NodeVersion.html')]
     param(
         [Parameter(Mandatory = $true, Position = 0, ParameterSetName = 'ExplicitVersion')]
         [string]$Version,

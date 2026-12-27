@@ -5,7 +5,7 @@ namespace Shmuelie.Windows.Cmdlets;
 /// <summary>
 /// Gets Windows <c>subst</c> virtual drive mappings.
 /// </summary>
-[Cmdlet(VerbsCommon.Get, "SubstDrive")]
+[Cmdlet(VerbsCommon.Get, "SubstDrive", HelpUri = "https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Get-SubstDrive.html")]
 [OutputType(typeof(SubstDrive))]
 public sealed class GetSubstDriveCommand : SubstDriveCommandBase
 {

@@ -39,7 +39,7 @@ function Compress-CopilotSession {
         Get-CopilotSession | Where-Object EventSize -gt 5MB | Compress-CopilotSession
         # Compacts all oversized sessions for the current directory.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Compress-CopilotSession.html')]
     param(
         [Parameter(ParameterSetName = 'ById', Mandatory, Position = 0)]
         [ValidateNotNullOrEmpty()]

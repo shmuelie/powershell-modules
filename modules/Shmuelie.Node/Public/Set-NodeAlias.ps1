@@ -12,7 +12,7 @@ function Set-NodeAlias {
         Set-NodeAlias -Name default -Version 18.17.0
         Creates an alias 'default' for Node.js version 18.17.0
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Set-NodeAlias.html')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Name,

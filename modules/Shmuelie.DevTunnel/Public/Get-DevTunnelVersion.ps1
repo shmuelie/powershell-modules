@@ -5,7 +5,7 @@ function Get-DevTunnelVersion {
     .EXAMPLE
         Get-DevTunnelVersion
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Get-DevTunnelVersion.html')]
     [OutputType('Shmuelie.DevTunnel.Version')]
     param()
     $filePath = Resolve-DevTunnelCli

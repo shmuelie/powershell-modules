@@ -19,7 +19,7 @@ function Set-VS2017 {
         Set-VS2017 -Architecture amd64 -HostArchitecture amd64
         Initializes the current session for 64-bit development.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.VisualStudio/Set-VS2017.html')]
     param(
         [Alias('Arch')]
         [ValidateSet('x86', 'amd64', 'arm', 'arm64')]

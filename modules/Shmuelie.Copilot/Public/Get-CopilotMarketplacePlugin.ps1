@@ -23,7 +23,7 @@ function Get-CopilotMarketplacePlugin {
         Browses the dotnet marketplace via pipeline.
     #>
     [OutputType('CopilotMarketplaceEntry')]
-    [CmdletBinding(DefaultParameterSetName = 'ByName')]
+    [CmdletBinding(DefaultParameterSetName = 'ByName', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Get-CopilotMarketplacePlugin.html')]
     param(
         [Parameter(ParameterSetName = 'ByObject', ValueFromPipeline, Mandatory)]
         [PSObject]$InputObject,

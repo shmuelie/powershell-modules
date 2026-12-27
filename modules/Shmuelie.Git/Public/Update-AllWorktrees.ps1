@@ -76,7 +76,7 @@ function Update-AllWorktrees {
     Shows multiline details for each updated, removed, or failed worktree.
     #>
     [OutputType('AllWorktreesUpdateResult', 'AllWorktreesChangedResult')]
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Update-AllWorktrees.html')]
     param(
         [Alias('Root')]
         [string]$Path,

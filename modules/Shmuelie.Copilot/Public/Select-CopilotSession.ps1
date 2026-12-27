@@ -110,7 +110,7 @@ function Select-CopilotSession {
         }
         # A portable selector; returning $null instead cancels the resume.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Select-CopilotSession.html')]
     param(
         [SupportsWildcards()]
         [ValidateNotNullOrEmpty()]

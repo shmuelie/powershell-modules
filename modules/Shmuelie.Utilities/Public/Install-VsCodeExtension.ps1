@@ -20,7 +20,7 @@ function Install-VsCodeExtension {
         Install-VsCodeExtension -Id ms-python.python -PreRelease
         Installs the pre-release version.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ById')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ById', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Install-VsCodeExtension.html')]
     param(
         [Parameter(ParameterSetName = 'ById', Position = 0, Mandatory)]
         [ValidateNotNullOrEmpty()]

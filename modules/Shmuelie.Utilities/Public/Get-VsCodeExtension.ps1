@@ -22,7 +22,7 @@ function Get-VsCodeExtension {
         Lists extensions in a specific profile.
     #>
     [OutputType('VsCodeExtension')]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Get-VsCodeExtension.html')]
     param(
         [Parameter(Position = 0)]
         [string]$Name = '*',

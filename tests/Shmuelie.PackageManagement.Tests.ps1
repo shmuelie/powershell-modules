@@ -31,7 +31,7 @@ Describe 'PackageManagement foundation surface' {
         }
         Mock Import-Module -ModuleName Shmuelie.PackageManagement { throw 'Must not import optional modules.' }
         $results = @(Update-AllPackages)
-        $results.Provider | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+        $results.Provider | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Rust', 'Copilot', 'WinGet', 'AppInstaller')
         foreach ($result in $results) {
             $result.PSTypeNames[0] | Should -BeExactly 'Shmuelie.PackageManagement.UpdateResult'
             $result.Status | Should -BeExactly 'Skipped'
@@ -517,7 +517,7 @@ Describe 'DotNet package provider' {
             Mock Get-Command { throw 'Catalog must not discover commands.' }
             Mock Import-Module { throw 'Catalog must not import modules.' }
             $catalog = @(Get-PackageProvider)
-            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Rust', 'Copilot', 'WinGet', 'AppInstaller')
             $catalog[1].RequiredModules | Should -Be @('Shmuelie.DotNet')
             $catalog[1].OptionNames | Should -Be @('Name')
             $catalog[1].GetTargets | Should -BeOfType ([scriptblock])
@@ -1466,7 +1466,7 @@ Describe 'Update-AllPackages Npm adapter' {
 
     It 'keeps the eight-name catalog side-effect-free and declares Npm dependencies' {
         $catalog = & (Get-Module Shmuelie.PackageManagement) { @(Get-PackageProvider) }
-        $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+        $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Rust', 'Copilot', 'WinGet', 'AppInstaller')
         $catalog[2].GetTargets | Should -BeOfType ([scriptblock])
         $catalog[2].Update | Should -BeOfType ([scriptblock])
         $catalog[2].RequiredModules | Should -Be @('Shmuelie.Node')
@@ -1743,7 +1743,7 @@ Describe 'Update-AllPackages Pip provider' {
 
     It 'keeps catalog enumeration and completion side-effect-free' {
         $catalog = & (Microsoft.PowerShell.Core\Get-Module Shmuelie.PackageManagement) { @(Get-PackageProvider) }
-        $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+        $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Rust', 'Copilot', 'WinGet', 'AppInstaller')
         $pip = $catalog | Where-Object Name -EQ Pip
         $pip.RequiredModules | Should -Be @('Shmuelie.Utilities')
         $pip.OptionNames | Should -Be @('User', 'TopLevelOnly')
@@ -2087,7 +2087,7 @@ Describe 'Uv package provider' {
 
         It 'keeps catalog order and descriptor discovery side-effect-free' {
             $catalog = @(Get-PackageProvider)
-            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Rust', 'Copilot', 'WinGet', 'AppInstaller')
             ($catalog | Where-Object Name -EQ Uv).OptionNames | Should -Be @('Scope', 'TopLevelOnly')
             Should -Invoke Get-Module -Times 0 -Exactly
             Should -Invoke Get-Command -Times 0 -Exactly
@@ -2502,7 +2502,7 @@ Describe 'VSCode package provider' {
                 It 'keeps catalog lookup ordered and side-effect-free' {
                     Mock Get-Module { throw 'Must not probe modules.' }
                     $catalog = @(Get-PackageProvider)
-                    $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+                    $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Rust', 'Copilot', 'WinGet', 'AppInstaller')
                     $descriptor = $catalog | Where-Object Name -EQ VSCode
                     $descriptor.OptionNames | Should -Be @('Profiles')
                     $descriptor.RequiredModules | Should -Be @('Shmuelie.Utilities')
@@ -2798,7 +2798,7 @@ Describe 'WinGet package provider' {
         It 'keeps catalog ordered and WinGet discovery side-effect-free' {
             Mock Get-Module { throw 'No dependency probing allowed.' }
             $catalog = @(Get-PackageProvider)
-            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Rust', 'Copilot', 'WinGet', 'AppInstaller')
             ($catalog | Where-Object Name -EQ WinGet).OptionNames | Should -Be @('Source', 'Include', 'Exclude', 'AcceptPackageAgreements')
             ($catalog | Where-Object Name -EQ WinGet).GetTargets | Should -BeOfType ([scriptblock])
             ($catalog | Where-Object Name -EQ WinGet).Update | Should -BeOfType ([scriptblock])
@@ -3168,7 +3168,7 @@ Describe 'AppInstaller package provider' {
 
         It 'keeps the eight descriptors ordered and AppInstaller discovery side-effect-free' {
             $catalog = @(Get-PackageProvider)
-            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'WinGet', 'AppInstaller')
+            $catalog.Name | Should -Be @('PSResourceGet', 'DotNet', 'Npm', 'Pip', 'Uv', 'VSCode', 'Rust', 'Copilot', 'WinGet', 'AppInstaller')
             $descriptor = $catalog | Where-Object Name -EQ AppInstaller
             $descriptor.Platforms | Should -Be @('Windows')
             $descriptor.RequiredModules | Should -Be @('Shmuelie.Windows')
@@ -3500,5 +3500,462 @@ $count = & (Get-Module Shmuelie.PackageManagement) { $script:UpdateCount }
         if ($Answer -eq 'n') {
             $actual.Reason | Should -BeExactly 'Update was not confirmed.'
         }
+    }
+}
+
+Describe 'Rust package provider' {
+    BeforeEach {
+        Mock Get-PackageProviderPlatform -ModuleName Shmuelie.PackageManagement { 'Linux' }
+        Mock Import-Module -ModuleName Shmuelie.PackageManagement { throw 'Rust provider must not import external modules.' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            throw "Unexpected unmocked Rust command: $Executable $($Arguments -join ' ')"
+        }
+    }
+
+    It 'keeps descriptor discovery side-effect-free and cross-platform with no options' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { throw 'Catalog must not probe dependencies.' }
+        $descriptor = & (Get-Module Shmuelie.PackageManagement) { Get-RustPackageProvider }
+        $descriptor.Name | Should -BeExactly 'Rust'
+        $descriptor.Platforms | Should -Be @('Windows', 'Linux', 'MacOS')
+        @($descriptor.RequiredModules) | Should -HaveCount 0
+        @($descriptor.RequiredCommands) | Should -HaveCount 0
+        @($descriptor.OptionNames) | Should -HaveCount 0
+    }
+
+    It 'reports Skipped when neither rustup nor cargo is installed' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $null } -ParameterFilter { $Name -in 'rustup', 'cargo' }
+        $results = @(Update-AllPackages -Provider Rust)
+        $results | Should -HaveCount 1
+        $results[0].Provider | Should -BeExactly 'Rust'
+        $results[0].Target | Should -BeExactly 'Rust'
+        $results[0].Status | Should -BeExactly 'Skipped'
+        $results[0].Reason | Should -Match 'rustup or cargo'
+        $results[0].Error | Should -BeNullOrEmpty
+        Should -Invoke Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement -Times 0 -Exactly
+    }
+
+    It 'rejects unsupported ProviderOptions before discovery' {
+        { Update-AllPackages -Provider Rust -ProviderOptions @{ Rust = @{ Channel = 'stable' } } } |
+            Should -Throw '*Unknown option*'
+    }
+
+    It 'performs read-only -WhatIf discovery using rustup check and cargo-install-update when available' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = $Name } } -ParameterFilter {
+            $Name -in 'rustup', 'cargo', 'cargo-install-update'
+        }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @(
+                'stable-x86_64-unknown-linux-gnu - Update available : 1.83.0 (90b35a623 2024-11-26) -> 1.84.0 (9fc6b4312 2025-01-07)'
+                'nightly-x86_64-unknown-linux-gnu - Up to date : 1.86.0-nightly (abc1234 2025-01-07)'
+                'rustup - Update available : 1.27.1 -> 1.28.0'
+            )
+        } -ParameterFilter { $Executable -eq 'rustup' -and ($Arguments -join ' ') -eq 'check' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @(
+                'Package       Installed  Latest   Needs update'
+                'cargo-update  v16.0.0    v16.1.0  Yes'
+                'ripgrep       v14.1.0    v14.1.0  No'
+                'my-git-tool   abc1234    def5678  Yes'
+            )
+        } -ParameterFilter { $Executable -eq 'cargo' -and ($Arguments -join ' ') -eq 'install-update --list' }
+
+        $results = @(Update-AllPackages -Provider Rust -WhatIf)
+        $results | Should -HaveCount 4
+        $results.Target | Should -Be @('rustup:stable-x86_64-unknown-linux-gnu', 'rustup:self', 'cargo:cargo-update', 'cargo:my-git-tool')
+        $results.Status | Should -Be @('Planned', 'Planned', 'Planned', 'Planned')
+        $results[0].PreviousVersion | Should -BeExactly '1.83.0 (90b35a623 2024-11-26)'
+        $results[0].ResultingVersion | Should -BeExactly '1.84.0 (9fc6b4312 2025-01-07)'
+        $results[1].PreviousVersion | Should -BeExactly '1.27.1'
+        $results[1].ResultingVersion | Should -BeExactly '1.28.0'
+        $results[2].PreviousVersion | Should -BeExactly '16.0.0'
+        $results[2].ResultingVersion | Should -BeExactly '16.1.0'
+        $results[3].PreviousVersion | Should -BeExactly 'abc1234'
+        $results[3].ResultingVersion | Should -BeExactly 'def5678'
+    }
+
+    It 'falls back to plain crates.io installs from cargo install --list and skips git, local-path, and custom-registry installs' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement {
+            if ($Name -eq 'cargo') { [pscustomobject]@{ Name = 'cargo' } } else { $null }
+        } -ParameterFilter { $Name -in 'rustup', 'cargo', 'cargo-install-update' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @(
+                'bat v0.24.0:'
+                '    bat'
+                'my-fork v0.3.0 (https://github.com/user/my-fork#a1b2c3d4):'
+                '    my-fork'
+                'local-win v0.1.0 (C:\Users\dev\src\local-win):'
+                '    local-win'
+                'local-unix v0.1.0 (/home/dev/src/local-unix):'
+                '    local-unix'
+                'custom-reg v1.2.0 (registry+https://registry.example/index):'
+                '    custom-reg'
+                'ripgrep v14.1.0:'
+                '    rg'
+            )
+        } -ParameterFilter { $Executable -eq 'cargo' -and ($Arguments -join ' ') -eq 'install --list' }
+
+        $results = @(Update-AllPackages -Provider Rust -WhatIf)
+        $results | Should -HaveCount 2
+        $results.Target | Should -Be @('cargo:bat', 'cargo:ripgrep')
+        $results.PreviousVersion | Should -Be @('0.24.0', '14.1.0')
+        $results[0].ResultingVersion | Should -BeNullOrEmpty
+        $results[1].ResultingVersion | Should -BeNullOrEmpty
+        $results.Status | Should -Be @('Planned', 'Planned')
+    }
+
+    It 'updates rustup toolchains, rustup self, and cargo-install-update packages and observes resulting versions' {
+        $script:RustupUpdated = $false
+        $script:SelfUpdated = $false
+        $script:CargoUpdated = $false
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = $Name } } -ParameterFilter {
+            $Name -in 'rustup', 'cargo', 'cargo-install-update'
+        }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            $tcLine = if ($script:RustupUpdated) {
+                'stable-x86_64-unknown-linux-gnu - Up to date : 1.84.0 (9fc6b4312 2025-01-07)'
+            } else {
+                'stable-x86_64-unknown-linux-gnu - Update available : 1.83.0 (90b35a623 2024-11-26) -> 1.84.0 (9fc6b4312 2025-01-07)'
+            }
+            $selfLine = if ($script:SelfUpdated) {
+                'rustup - Up to date : 1.28.0'
+            } else {
+                'rustup - Update available : 1.27.1 -> 1.28.0'
+            }
+            @($tcLine, $selfLine)
+        } -ParameterFilter { $Executable -eq 'rustup' -and ($Arguments -join ' ') -eq 'check' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            $script:RustupUpdated = $true
+            @('info: syncing channel updates')
+        } -ParameterFilter { $Executable -eq 'rustup' -and ($Arguments -join ' ') -eq 'update stable-x86_64-unknown-linux-gnu' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            $script:SelfUpdated = $true
+            @('info: checking for self-update')
+        } -ParameterFilter { $Executable -eq 'rustup' -and ($Arguments -join ' ') -eq 'self update' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            if ($script:CargoUpdated) {
+                @(
+                    'Package       Installed  Latest   Needs update'
+                    'cargo-update  v16.1.0    v16.1.0  No'
+                )
+            } else {
+                @(
+                    'Package       Installed  Latest   Needs update'
+                    'cargo-update  v16.0.0    v16.1.0  Yes'
+                )
+            }
+        } -ParameterFilter { $Executable -eq 'cargo' -and ($Arguments -join ' ') -eq 'install-update --list' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            $script:CargoUpdated = $true
+            @('Updating cargo-update')
+        } -ParameterFilter { $Executable -eq 'cargo' -and ($Arguments -join ' ') -eq 'install-update cargo-update' }
+
+        $results = @(Update-AllPackages -Provider Rust -Confirm:$false)
+        $results | Should -HaveCount 3
+        $results.Target | Should -Be @('rustup:stable-x86_64-unknown-linux-gnu', 'rustup:self', 'cargo:cargo-update')
+        $results.Status | Should -Be @('Updated', 'Updated', 'Updated')
+        $results[0].ResultingVersion | Should -BeExactly '1.84.0 (9fc6b4312 2025-01-07)'
+        $results[1].ResultingVersion | Should -BeExactly '1.28.0'
+        $results[2].ResultingVersion | Should -BeExactly '16.1.0'
+    }
+
+    It 'updates plain crates.io fallback crates with cargo install and distinguishes Updated from Unchanged' {
+        $script:BatUpdated = $false
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement {
+            if ($Name -eq 'cargo') { [pscustomobject]@{ Name = 'cargo' } } else { $null }
+        } -ParameterFilter { $Name -in 'rustup', 'cargo', 'cargo-install-update' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            $batVer = if ($script:BatUpdated) { 'v0.25.0' } else { 'v0.24.0' }
+            @(
+                "bat ${batVer}:"
+                '    bat'
+                'ripgrep v14.1.0:'
+                '    rg'
+            )
+        } -ParameterFilter { $Executable -eq 'cargo' -and ($Arguments -join ' ') -eq 'install --list' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            $script:BatUpdated = $true
+            @('Installed package bat v0.25.0')
+        } -ParameterFilter { $Executable -eq 'cargo' -and ($Arguments -join ' ') -eq 'install bat' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('Ignored package ripgrep v14.1.0, is already installed')
+        } -ParameterFilter { $Executable -eq 'cargo' -and ($Arguments -join ' ') -eq 'install ripgrep' }
+
+        $results = @(Update-AllPackages -Provider Rust -Confirm:$false)
+        $results | Should -HaveCount 2
+        $results[0].Target | Should -BeExactly 'cargo:bat'
+        $results[0].Status | Should -BeExactly 'Updated'
+        $results[0].PreviousVersion | Should -BeExactly '0.24.0'
+        $results[0].ResultingVersion | Should -BeExactly '0.25.0'
+        $results[1].Target | Should -BeExactly 'cargo:ripgrep'
+        $results[1].Status | Should -BeExactly 'Unchanged'
+        $results[1].PreviousVersion | Should -BeExactly '14.1.0'
+        $results[1].ResultingVersion | Should -BeExactly '14.1.0'
+    }
+
+    It 'reports provider-level Unchanged when rustup is up to date and no cargo crates need updates' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = $Name } } -ParameterFilter {
+            $Name -in 'rustup', 'cargo', 'cargo-install-update'
+        }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('stable-x86_64-unknown-linux-gnu - Up to date : 1.84.0 (9fc6b4312 2025-01-07)')
+        } -ParameterFilter { $Executable -eq 'rustup' -and ($Arguments -join ' ') -eq 'check' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('No packages need updating.')
+        } -ParameterFilter { $Executable -eq 'cargo' -and ($Arguments -join ' ') -eq 'install-update --list' }
+
+        $results = @(Update-AllPackages -Provider Rust -Confirm:$false)
+        $results | Should -HaveCount 1
+        $results[0].Target | Should -BeExactly 'Rust'
+        $results[0].Status | Should -BeExactly 'Unchanged'
+        $results[0].Reason | Should -BeExactly 'Provider reported no update targets.'
+    }
+
+    It 'surfaces malformed discovery output as a provider Failed result without mutating' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement {
+            if ($Name -eq 'rustup') { [pscustomobject]@{ Name = 'rustup' } } else { $null }
+        } -ParameterFilter { $Name -in 'rustup', 'cargo' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('unexpected garbage from rustup')
+        } -ParameterFilter { $Executable -eq 'rustup' -and ($Arguments -join ' ') -eq 'check' }
+
+        $results = @(Update-AllPackages -Provider Rust -Confirm:$false)
+        $results | Should -HaveCount 1
+        $results[0].Status | Should -BeExactly 'Failed'
+        $results[0].Error | Should -Not -BeNullOrEmpty
+        $results[0].Reason | Should -Match 'Unsupported rustup check output'
+    }
+
+    It 'honors -StopOnFailure when an individual Rust target update fails' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement {
+            if ($Name -eq 'cargo') { [pscustomobject]@{ Name = 'cargo' } } else { $null }
+        } -ParameterFilter { $Name -in 'rustup', 'cargo', 'cargo-install-update' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @(
+                'bat v0.24.0:'
+                '    bat'
+                'ripgrep v14.1.0:'
+                '    rg'
+            )
+        } -ParameterFilter { $Executable -eq 'cargo' -and ($Arguments -join ' ') -eq 'install --list' }
+        Mock Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement {
+            throw 'cargo install bat failed (exit 101): compilation error'
+        } -ParameterFilter { $Executable -eq 'cargo' -and ($Arguments -join ' ') -eq 'install bat' }
+
+        $results = @(Update-AllPackages -Provider Rust -Confirm:$false -StopOnFailure)
+        $results | Should -HaveCount 1
+        $results[0].Target | Should -BeExactly 'cargo:bat'
+        $results[0].Status | Should -BeExactly 'Failed'
+        $results[0].Reason | Should -Match 'compilation error'
+        Should -Invoke Invoke-RustProviderCommand -ModuleName Shmuelie.PackageManagement -Times 0 -Exactly -ParameterFilter {
+            $Executable -eq 'cargo' -and ($Arguments -join ' ') -eq 'install ripgrep'
+        }
+    }
+}
+
+Describe 'Copilot package provider' {
+    BeforeAll {
+        $copilotManifest = Join-Path $repoRoot 'modules' 'Shmuelie.Copilot' 'Shmuelie.Copilot.psd1'
+        Import-Module $copilotManifest -Force
+        $script:CopilotGetPluginCommand = Get-Command 'Shmuelie.Copilot\Get-CopilotPlugin' -ListImported -ErrorAction Stop
+        $script:CopilotUpdatePluginCommand = Get-Command 'Shmuelie.Copilot\Update-CopilotPlugin' -ListImported -ErrorAction Stop
+        $script:CopilotModuleInfo = Get-Module Shmuelie.Copilot
+    }
+
+    AfterAll {
+        Remove-Module Shmuelie.Copilot -Force -ErrorAction SilentlyContinue
+    }
+
+    BeforeEach {
+        Mock Get-PackageProviderPlatform -ModuleName Shmuelie.PackageManagement { 'Linux' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            throw "Unexpected unmocked copilot command: $($Arguments -join ' ')"
+        }
+        Mock 'Shmuelie.Copilot\Get-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            throw 'Unexpected unmocked Get-CopilotPlugin.'
+        }
+        Mock 'Shmuelie.Copilot\Update-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            throw 'Unexpected unmocked Update-CopilotPlugin.'
+        }
+    }
+
+    It 'keeps descriptor discovery side-effect-free and cross-platform with only the Channel option' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { throw 'Catalog must not probe dependencies.' }
+        $descriptor = & (Get-Module Shmuelie.PackageManagement) { Get-CopilotPackageProvider }
+        $descriptor.Name | Should -BeExactly 'Copilot'
+        $descriptor.Platforms | Should -Be @('Windows', 'Linux', 'MacOS')
+        @($descriptor.RequiredModules) | Should -HaveCount 0
+        $descriptor.RequiredCommands | Should -Be @('copilot')
+        $descriptor.OptionNames | Should -Be @('Channel')
+    }
+
+    It 'reports Skipped when copilot is not installed' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $null } -ParameterFilter { $Name -eq 'copilot' }
+        $results = @(Update-AllPackages -Provider Copilot)
+        $results | Should -HaveCount 1
+        $results[0].Provider | Should -BeExactly 'Copilot'
+        $results[0].Target | Should -BeExactly 'Copilot'
+        $results[0].Status | Should -BeExactly 'Skipped'
+        $results[0].Reason | Should -Match "command 'copilot'"
+        $results[0].Error | Should -BeNullOrEmpty
+        Should -Invoke Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement -Times 0 -Exactly
+    }
+
+    It 'rejects invalid Channel values before discovery or mutation' -ForEach @(
+        @{ Channel = 'nightly' }
+        @{ Channel = '' }
+        @{ Channel = 42 }
+    ) {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = 'copilot' } } -ParameterFilter { $Name -eq 'copilot' }
+        $results = @(Update-AllPackages -Provider Copilot -ProviderOptions @{ Copilot = @{ Channel = $Channel } } -WhatIf)
+        $results | Should -HaveCount 1
+        $results[0].Status | Should -BeExactly 'Failed'
+        $results[0].Reason | Should -Match "stable.*prerelease"
+        Should -Invoke Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement -Times 0 -Exactly
+    }
+
+    It 'performs read-only -WhatIf discovery using lazy Shmuelie.Copilot and skips unmanaged plugins' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = 'copilot' } } -ParameterFilter { $Name -eq 'copilot' }
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $script:CopilotGetPluginCommand } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot\Get-CopilotPlugin'
+        }
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $script:CopilotUpdatePluginCommand } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot\Update-CopilotPlugin'
+        }
+        Mock Get-Module -ModuleName Shmuelie.PackageManagement { $script:CopilotModuleInfo } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot'
+        }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('GitHub Copilot CLI 1.0.130-12.', "Run 'copilot update' to check for updates.")
+        } -ParameterFilter { ($Arguments -join ' ') -eq '--version' }
+        Mock 'Shmuelie.Copilot\Get-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            @(
+                [pscustomobject]@{ PSTypeName = 'CopilotPlugin'; Name = 'arch'; FullName = 'arch@awesome'; Version = '1.2.0'; Managed = $true; Source = 'marketplace' }
+                [pscustomobject]@{ PSTypeName = 'CopilotPlugin'; Name = 'core'; FullName = 'core'; Version = '1.0.0'; Managed = $false; Source = 'builtin' }
+            )
+        }
+        Mock 'Shmuelie.Copilot\Update-CopilotPlugin' -ModuleName Shmuelie.PackageManagement { throw 'Must not update during -WhatIf.' }
+
+        $results = @(Update-AllPackages -Provider Copilot -WhatIf)
+        $results | Should -HaveCount 2
+        $results.Target | Should -Be @('cli:copilot', 'plugin:arch@awesome')
+        $results.Status | Should -Be @('Planned', 'Planned')
+        $results[0].PreviousVersion | Should -BeExactly '1.0.130-12'
+        $results[1].PreviousVersion | Should -BeExactly '1.2.0'
+    }
+
+    It 'passes explicit channel (defaulting to stable even on prerelease installs) and updates plugins via Shmuelie.Copilot' {
+        $script:CliUpdated = $false
+        $script:PluginUpdated = $false
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = 'copilot' } } -ParameterFilter { $Name -eq 'copilot' }
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $script:CopilotGetPluginCommand } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot\Get-CopilotPlugin'
+        }
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $script:CopilotUpdatePluginCommand } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot\Update-CopilotPlugin'
+        }
+        Mock Get-Module -ModuleName Shmuelie.PackageManagement { $script:CopilotModuleInfo } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot'
+        }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            if ($script:CliUpdated) { @('GitHub Copilot CLI 1.1.0.') } else { @('GitHub Copilot CLI 1.0.130-12.') }
+        } -ParameterFilter { ($Arguments -join ' ') -eq '--version' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            $script:CliUpdated = $true
+            @('Updated to 1.1.0')
+        } -ParameterFilter { ($Arguments -join ' ') -eq 'update stable' }
+        Mock 'Shmuelie.Copilot\Get-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            $ver = if ($script:PluginUpdated) { '1.3.0' } else { '1.2.0' }
+            @([pscustomobject]@{ PSTypeName = 'CopilotPlugin'; Name = 'arch'; FullName = 'arch@awesome'; Version = $ver; Managed = $true; Source = 'marketplace' })
+        }
+        Mock 'Shmuelie.Copilot\Update-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            $script:PluginUpdated = $true
+            [pscustomobject]@{ PSTypeName = 'CopilotPluginUpdateResult'; Name = 'arch@awesome'; Success = $true; Error = $null }
+        }
+
+        $results = @(Update-AllPackages -Provider Copilot -ProviderOptions @{ Copilot = @{ Channel = 'stable' } } -Confirm:$false)
+        $results | Should -HaveCount 2
+        $results[0].Target | Should -BeExactly 'cli:copilot'
+        $results[0].Status | Should -BeExactly 'Updated'
+        $results[0].PreviousVersion | Should -BeExactly '1.0.130-12'
+        $results[0].ResultingVersion | Should -BeExactly '1.1.0'
+        $results[1].Target | Should -BeExactly 'plugin:arch@awesome'
+        $results[1].Status | Should -BeExactly 'Updated'
+        $results[1].PreviousVersion | Should -BeExactly '1.2.0'
+        $results[1].ResultingVersion | Should -BeExactly '1.3.0'
+        Should -Invoke Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement -Times 1 -Exactly -ParameterFilter {
+            ($Arguments -join ' ') -eq 'update stable'
+        }
+    }
+
+    It 'supports prerelease channel and falls back to native copilot plugin CLI when Shmuelie.Copilot is unavailable' {
+        $script:FallbackPluginUpdated = $false
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = 'copilot' } } -ParameterFilter { $Name -eq 'copilot' }
+        Mock Get-Module -ModuleName Shmuelie.PackageManagement { $null } -ParameterFilter { $Name -eq 'Shmuelie.Copilot' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('GitHub Copilot CLI 1.0.130-12.')
+        } -ParameterFilter { ($Arguments -join ' ') -eq '--version' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('Already up to date.')
+        } -ParameterFilter { ($Arguments -join ' ') -eq 'update prerelease' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            $ver = if ($script:FallbackPluginUpdated) { '2.0.0' } else { '1.0.0' }
+            @(
+                "[
+                    { `"name`": `"helper`", `"marketplace`": `"dev`", `"version`": `"$ver`", `"enabled`": true, `"source`": `"marketplace`" },
+                    { `"name`": `"local-dev`", `"marketplace`": `"`", `"version`": `"0.1.0`", `"enabled`": true, `"source`": `"plugin-dir`" }
+                ]"
+            )
+        } -ParameterFilter { ($Arguments -join ' ') -eq 'plugin list --json' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            $script:FallbackPluginUpdated = $true
+            @('Updated helper@dev')
+        } -ParameterFilter { ($Arguments -join ' ') -eq 'plugin update helper@dev' }
+
+        $results = @(Update-AllPackages -Provider Copilot -ProviderOptions @{ Copilot = @{ Channel = 'PRERELEASE' } } -Confirm:$false)
+        $results | Should -HaveCount 2
+        $results[0].Target | Should -BeExactly 'cli:copilot'
+        $results[0].Status | Should -BeExactly 'Unchanged'
+        $results[0].ResultingVersion | Should -BeExactly '1.0.130-12'
+        $results[1].Target | Should -BeExactly 'plugin:helper@dev'
+        $results[1].Status | Should -BeExactly 'Updated'
+        $results[1].PreviousVersion | Should -BeExactly '1.0.0'
+        $results[1].ResultingVersion | Should -BeExactly '2.0.0'
+    }
+
+    It 'surfaces plugin update errors as typed Failed results and honors -StopOnFailure' {
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { [pscustomobject]@{ Name = 'copilot' } } -ParameterFilter { $Name -eq 'copilot' }
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $script:CopilotGetPluginCommand } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot\Get-CopilotPlugin'
+        }
+        Mock Get-Command -ModuleName Shmuelie.PackageManagement { $script:CopilotUpdatePluginCommand } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot\Update-CopilotPlugin'
+        }
+        Mock Get-Module -ModuleName Shmuelie.PackageManagement { $script:CopilotModuleInfo } -ParameterFilter {
+            $Name -eq 'Shmuelie.Copilot'
+        }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('GitHub Copilot CLI 1.0.0.')
+        } -ParameterFilter { ($Arguments -join ' ') -eq '--version' }
+        Mock Invoke-CopilotProviderCommand -ModuleName Shmuelie.PackageManagement {
+            @('Already up to date.')
+        } -ParameterFilter { ($Arguments -join ' ') -eq 'update stable' }
+        Mock 'Shmuelie.Copilot\Get-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            @(
+                [pscustomobject]@{ PSTypeName = 'CopilotPlugin'; Name = 'first'; FullName = 'first@mkt'; Version = '1.0.0'; Managed = $true; Source = 'marketplace' }
+                [pscustomobject]@{ PSTypeName = 'CopilotPlugin'; Name = 'second'; FullName = 'second@mkt'; Version = '1.0.0'; Managed = $true; Source = 'marketplace' }
+            )
+        }
+        Mock 'Shmuelie.Copilot\Update-CopilotPlugin' -ModuleName Shmuelie.PackageManagement {
+            [pscustomobject]@{ PSTypeName = 'CopilotPluginUpdateResult'; Name = 'first@mkt'; Success = $false; Error = 'EBUSY lock' }
+        } -ParameterFilter { $InputObject.FullName -eq 'first@mkt' }
+
+        $results = @(Update-AllPackages -Provider Copilot -Confirm:$false -StopOnFailure)
+        $results | Should -HaveCount 2
+        $results[0].Target | Should -BeExactly 'cli:copilot'
+        $results[0].Status | Should -BeExactly 'Unchanged'
+        $results[1].Target | Should -BeExactly 'plugin:first@mkt'
+        $results[1].Status | Should -BeExactly 'Failed'
+        $results[1].Reason | Should -Match 'EBUSY lock'
+        Should -Invoke 'Shmuelie.Copilot\Update-CopilotPlugin' -ModuleName Shmuelie.PackageManagement -Times 1 -Exactly
     }
 }

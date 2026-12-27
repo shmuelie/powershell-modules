@@ -10,7 +10,7 @@ function Install-DotNetTool {
         Install-DotNetTool -Name dotnet-ef
         Installs dotnet-ef globally.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DotNet/Install-DotNetTool.html')]
     param(
         [Parameter(Position = 0, Mandatory)]
         [ValidateNotNullOrEmpty()]

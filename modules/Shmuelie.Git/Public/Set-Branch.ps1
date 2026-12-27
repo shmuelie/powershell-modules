@@ -43,9 +43,11 @@ function Set-Branch {
         Set-Branch -Branch main -Force -WhatIf
         Previews discarding local changes and switching to main without mutation.
     .LINK
+        https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Set-Branch.html
+    .LINK
         https://git-scm.com/docs/git-switch
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Switch')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Switch', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Set-Branch.html')]
     param(
         [Parameter(Mandatory, Position = 0)]
         [Alias('BranchName')]

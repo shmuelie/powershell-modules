@@ -10,7 +10,7 @@ function Remove-NodeAlias {
         Remove-NodeAlias -Name default
         Removes the 'default' alias
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Remove-NodeAlias.html')]
     param(
         [Parameter(Mandatory = $true)]
         [string]$Name

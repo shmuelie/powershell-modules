@@ -16,7 +16,7 @@ function Repair-Worktree {
     Repairs the links for a moved worktree directory.
     #>
     [OutputType('WorktreeMaintenanceResult')]
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Repair-Worktree.html')]
     param(
         [Parameter(ValueFromPipeline, ValueFromPipelineByPropertyName)]
         [string[]]$Path

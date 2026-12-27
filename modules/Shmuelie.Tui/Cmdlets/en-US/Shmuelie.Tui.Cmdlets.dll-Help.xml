@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<helpItems xmlns="http://msh" schema="maml">
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10"
+                   xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
+                   xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Select-TuiItem</command:name>
+      <command:verb>Select</command:verb>
+      <command:noun>TuiItem</command:noun>
+      <maml:description>
+        <maml:para>Opens an interactive, filterable VT/ANSI terminal selector with a responsive preview pane and custom actions.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Displays an interactive, zero-dependency VT/ANSI list selector supporting live substring/fuzzy filtering, keyboard navigation (Up/Down, PageUp/PageDown, Home/End), responsive side-by-side/stacked/compact preview layouts, F1 full-details overlay, Ctrl+P preview toggle, custom actions, and explicit Esc/Ctrl+C cancellation with no accidental default selection.</maml:para>
+      <maml:para>Always returns a typed Shmuelie.Tui.TuiSelectionResult distinguishing Item selection (preserving exact original PowerShell objects), Action selection, and Cancelled outcomes. Sanitizes terminal escape sequences and control characters from untrusted labels and preview content, honors NO_COLOR, restores terminal state on exit or error, and fails closed on non-interactive hosts.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <command:name>Select-TuiItem</command:name>
+        <command:parameter required="false" globbing="false" pipelineInput="true (ByValue)" position="0">
+          <maml:name>InputObject</maml:name>
+          <command:parameterValue required="true" variableLength="true">Object[]</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>LabelProperty</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>LabelScript</maml:name>
+          <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>PreviewProperty</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>PreviewScript</maml:name>
+          <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>SearchProperty</maml:name>
+          <command:parameterValue required="true" variableLength="true">String[]</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>SearchScript</maml:name>
+          <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>DisambiguateProperty</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>Action</maml:name>
+          <command:parameterValue required="true" variableLength="true">Object[]</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>Title</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>Prompt</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>MultiSelect</maml:name>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>NoPreview</maml:name>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>InputObject</maml:name>
+        <maml:description><maml:para>Candidate items to choose from. Exact original objects are preserved in the returned TuiSelectionResult.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="true">Object[]</command:parameterValue>
+        <dev:type><maml:name>System.Object[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>LabelProperty</maml:name>
+        <maml:description><maml:para>Property name used to project each item's display label.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>LabelScript</maml:name>
+        <maml:description><maml:para>Scriptblock returning each item's display label (item passed as $args[0]).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+        <dev:type><maml:name>System.Management.Automation.ScriptBlock</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>PreviewProperty</maml:name>
+        <maml:description><maml:para>Property name used to project each item's preview pane text.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>PreviewScript</maml:name>
+        <maml:description><maml:para>Scriptblock returning multi-line preview text for each item (item passed as $args[0]).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+        <dev:type><maml:name>System.Management.Automation.ScriptBlock</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>SearchProperty</maml:name>
+        <maml:description><maml:para>Additional property names included when live-filtering candidates.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="true">String[]</command:parameterValue>
+        <dev:type><maml:name>System.String[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>SearchScript</maml:name>
+        <maml:description><maml:para>Scriptblock returning additional searchable text for each item.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+        <dev:type><maml:name>System.Management.Automation.ScriptBlock</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>DisambiguateProperty</maml:name>
+        <maml:description><maml:para>Property appended in parentheses only for items whose sanitized labels collide across the full candidate set.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Action</maml:name>
+        <maml:description><maml:para>Custom non-item actions (Shmuelie.Tui.TuiAction instances or hashtables with Key, Label, optional Description, and optional Shortcut letter triggered via Ctrl+Key).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="true">Object[]</command:parameterValue>
+        <dev:type><maml:name>System.Object[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Title</maml:name>
+        <maml:description><maml:para>Header title rendered at the top of the selector.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>Select an item</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Prompt</maml:name>
+        <maml:description><maml:para>Prompt prefix displayed before the live filter input.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>Filter: </dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>MultiSelect</maml:name>
+        <maml:description><maml:para>Enables toggling multiple candidates with Space and returning all marked items in SelectedItems on Enter.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>NoPreview</maml:name>
+        <maml:description><maml:para>Starts with the preview pane hidden (still toggleable with Ctrl+P or F1).</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type><maml:name>System.Object</maml:name></dev:type>
+        <maml:description><maml:para>Any PowerShell objects to present in the selector.</maml:para></maml:description>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type><maml:name>Shmuelie.Tui.TuiSelectionResult</maml:name></dev:type>
+        <maml:description><maml:para>Typed selection outcome containing Kind (Item, Action, or Cancelled), SelectedItem, SelectedItems, ActionKey, ActionLabel, and Query.</maml:para></maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <command:examples>
+      <command:example>
+        <maml:title>Example 1: Select an item with live filtering and custom actions</maml:title>
+        <dev:code>$selection = $sessions | Select-TuiItem -Title 'Select session' -LabelProperty Summary -DisambiguateProperty Branch -Action @(
+    @{ Key = 'New'; Label = 'New session'; Shortcut = 'N' }
+    @{ Key = 'Cancel'; Label = 'Cancel' }
+)</dev:code>
+        <dev:remarks><maml:para>Returns a TuiSelectionResult whose Kind distinguishes an Item selection, a custom Action, or explicit Cancellation.</maml:para></dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui/Select-TuiItem.html</maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+</helpItems>

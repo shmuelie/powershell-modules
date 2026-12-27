@@ -8,7 +8,7 @@ function Connect-DevTunnelAccount {
     .EXAMPLE
         Connect-DevTunnelAccount -GitHub -DeviceCode
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Connect-DevTunnelAccount.html')]
     param([switch]$GitHub, [switch]$DeviceCode)
     if ($PSCmdlet.ShouldProcess('devtunnel account', 'Log in')) {
         Invoke-DevTunnelCommand -Arguments (New-DevTunnelArguments -Command user, login -Parameters $PSBoundParameters) -Stream -Sensitive

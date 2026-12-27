@@ -29,7 +29,7 @@
     Resolve-DscConfig -File .\machine.dsc.yaml
 #>
 function Resolve-DscConfig {
-    [CmdletBinding(DefaultParameterSetName = 'ByFile')]
+    [CmdletBinding(DefaultParameterSetName = 'ByFile', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Dsc/Resolve-DscConfig.html')]
     param(
         [Parameter(Mandatory, ParameterSetName = 'ByFile', Position = 0)]
         [string]$File,

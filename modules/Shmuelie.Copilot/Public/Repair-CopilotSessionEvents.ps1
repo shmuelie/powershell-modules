@@ -54,7 +54,7 @@ function Repair-CopilotSessionEvents {
         $fixed = Repair-CopilotSessionEvents -EventLines (Get-Content events.jsonl)
         # Returns sanitized lines without writing to disk.
     #>
-    [CmdletBinding(DefaultParameterSetName = 'ByEventLines', SupportsShouldProcess)]
+    [CmdletBinding(DefaultParameterSetName = 'ByEventLines', SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Repair-CopilotSessionEvents.html')]
     param(
         [Parameter(ParameterSetName = 'ByEventLines', Mandatory, Position = 0)]
         [string[]]$EventLines,

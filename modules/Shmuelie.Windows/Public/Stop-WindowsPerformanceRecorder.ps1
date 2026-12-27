@@ -15,7 +15,7 @@ function Stop-WindowsPerformanceRecorder {
     .NOTES
     Windows only. Preserves the caller's preferences and LASTEXITCODE.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Stop-WindowsPerformanceRecorder.html')]
     param(
         [Parameter(Mandatory)]
         [ValidateNotNullOrWhiteSpace()]

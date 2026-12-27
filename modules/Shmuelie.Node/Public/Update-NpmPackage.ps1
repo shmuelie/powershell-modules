@@ -28,7 +28,7 @@ function Update-NpmPackage {
         Shows only packages that failed to update
     #>
     [OutputType('NpmUpdateResult')]
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Update-NpmPackage.html')]
     param(
         [Parameter(Mandatory = $true, Position = 0, ValueFromPipelineByPropertyName = $true)]
         [ValidateLength(1, 214)]

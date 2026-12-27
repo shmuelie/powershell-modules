@@ -85,7 +85,7 @@ function Update-InstalledPSResource {
         Updates matching modules from an authenticated GitHub Packages NuGet
         PSResourceRepository, forwarding the supplied credential to lookup and save.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Update-InstalledPSResource.html')]
     param(
         [Parameter(Mandatory, Position = 0)]
         [ValidateNotNullOrEmpty()]

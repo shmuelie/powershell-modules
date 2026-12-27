@@ -11,7 +11,7 @@ function Start-DevTunnel {
     .EXAMPLE
         Start-DevTunnel -TunnelId my-tunnel
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Start-DevTunnel.html')]
     param(
         [ValidatePattern('\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z')][string]$TunnelId,
         [ValidateNotNullOrEmpty()][ValidateRange(1, 65535)][int[]]$PortNumber,

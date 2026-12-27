@@ -3,7 +3,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
-$modules = @('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.VisualStudio', 'Shmuelie.Windows', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel')
+$modules = @('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.VisualStudio', 'Shmuelie.Windows', 'Shmuelie.WinRT', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel', 'Shmuelie.Tui')
 
 $buildScript = Join-Path $PSScriptRoot 'Build-Module.ps1'
 $artifactsRoot = Join-Path $repoRoot 'artifacts'
@@ -178,8 +178,9 @@ foreach ($module in $modules) {
 }
 
 # ---------------------------------------------------------------------------
-# Documentation checks: DocFX Markdown-only site with the expected pages and
-# no broken local links.
+# Documentation checks: DocFX Markdown-only site with the expected pages,
+# build-time cmdlet reference generation + HelpUri validation, and no broken
+# local links.
 # ---------------------------------------------------------------------------
 $docsRoot = Join-Path $repoRoot 'docs'
 $docsSitePattern = '^_site(?:[/\\]|$)'
@@ -198,6 +199,8 @@ if (-not (Test-Path (Join-Path $repoRoot '.config' 'dotnet-tools.json'))) {
     throw 'Missing .config/dotnet-tools.json tool manifest for DocFX.'
 }
 
+& (Join-Path $PSScriptRoot 'Build-CmdletDocs.ps1') -OutputRoot $modulesDocsRoot
+
 $htmlDocFiles = @(Get-ChildItem -LiteralPath $docsRoot -Filter '*.html' -File -Recurse -ErrorAction SilentlyContinue |
     Where-Object {
         [System.IO.Path]::GetRelativePath($docsRoot, $_.FullName) -notmatch $docsSitePattern
@@ -214,6 +217,9 @@ foreach ($module in $modules) {
     }
     if ($modulesTocContent -notmatch "(?m)^\s*href:\s*$([regex]::Escape("$module.md"))\s*$") {
         throw "Module documentation page docs/modules/$module.md is missing from docs/modules/toc.yml."
+    }
+    if ($modulesTocContent -notmatch "(?m)^\s*href:\s*$([regex]::Escape("$module/toc.yml"))\s*$") {
+        throw "Cmdlet reference TOC docs/modules/$module/toc.yml is missing from docs/modules/toc.yml."
     }
 }
 

@@ -10,7 +10,7 @@ function Set-NvmNpmMirror {
         Set-NvmNpmMirror -Url "https://github.com/npm/cli/archive/"
         Sets the npm download mirror for nvm-windows
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Set-NvmNpmMirror.html')]
     param(
         [Parameter()]
         [string]$Url

@@ -482,7 +482,7 @@ function Start-Copilot {
         } -Model gpt-5.4
         # Selects without console input on any supported platform.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Copilot')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Copilot', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Start-Copilot.html')]
     [OutputType('CopilotLaunchPlan')]
     param(
         [Parameter(Position = 0)]

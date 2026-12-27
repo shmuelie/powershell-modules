@@ -29,7 +29,7 @@ function Remove-CopilotSession {
         Get-CopilotSession | Remove-CopilotSession -WhatIf
         # Shows which sessions would be removed for the current directory.
     #>
-    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', DefaultParameterSetName = 'ById')]
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', DefaultParameterSetName = 'ById', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Remove-CopilotSession.html')]
     param(
         [Parameter(ParameterSetName = 'ById', Mandatory, Position = 0)]
         [ValidateNotNullOrEmpty()]

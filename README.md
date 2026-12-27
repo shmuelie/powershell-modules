@@ -31,10 +31,12 @@ setup instructions.
 | [Shmuelie.DotNet](docs/modules/Shmuelie.DotNet.md) | User-local .NET SDK installation and tool management |
 | [Shmuelie.Utilities](docs/modules/Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points |
 | [Shmuelie.Windows](docs/modules/Shmuelie.Windows.md) | Windows-only installed-apps, Terminal, WPR, and service helpers |
+| [Shmuelie.WinRT](docs/modules/Shmuelie.WinRT.md) | Windows-only helpers for safely awaiting and converting WinRT async APIs |
 | [Shmuelie.Dsc](docs/modules/Shmuelie.Dsc.md) | DSC v3 resources for developer setup and `dsc` CLI wrapper cmdlets with native `Write-Progress` |
 | [Shmuelie.VisualStudio](docs/modules/Shmuelie.VisualStudio.md) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells |
 | [Shmuelie.PackageManagement](docs/modules/Shmuelie.PackageManagement.md) | Package update orchestration; see the module README for provider availability |
 | [Shmuelie.DevTunnel](docs/modules/Shmuelie.DevTunnel.md) | Microsoft devtunnel CLI accounts, tunnels, ports, access, hosting, and diagnostics |
+| [Shmuelie.Tui](docs/modules/Shmuelie.Tui.md) | Cross-platform zero-dependency VT/ANSI interactive filterable TUI selector |
 
 ## Documentation
 

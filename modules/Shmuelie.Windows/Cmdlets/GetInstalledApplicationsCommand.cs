@@ -15,7 +15,7 @@ namespace Shmuelie.Windows.Cmdlets;
 /// uninstall keys, and always unmounts the hive again. Use <c>-WhatIf</c> to
 /// preview the offline mount operations without changing the registry.
 /// </remarks>
-[Cmdlet(VerbsCommon.Get, "InstalledApplications", SupportsShouldProcess = true)]
+[Cmdlet(VerbsCommon.Get, "InstalledApplications", SupportsShouldProcess = true, HelpUri = "https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Get-InstalledApplications.html")]
 [OutputType(typeof(PSObject))]
 [SupportedOSPlatform("windows")]
 public sealed class GetInstalledApplicationsCommand : InstalledApplicationsCommandBase
