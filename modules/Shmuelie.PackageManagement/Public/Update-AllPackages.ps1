@@ -21,6 +21,10 @@ function Update-AllPackages {
         cargo-install-update when installed to preserve git, feature, and
         registry metadata, and restricts fallback updates to plain crates.io
         installs. It accepts no provider options.
+        Copilot is cross-platform and updates the GitHub Copilot CLI (using an
+        explicit Channel option of 'stable' or 'prerelease', defaulting to
+        'stable') and managed installed Copilot plugins (leveraging
+        Shmuelie.Copilot lazily when available).
 
         Each integration discovers targets without updating packages. ShouldProcess
         gates each target's update callback. WhatIf runs only discovery and
@@ -52,6 +56,9 @@ function Update-AllPackages {
         WinGet accepts Source, Include and Exclude package-ID wildcards, and
         Boolean AcceptPackageAgreements (default false). Source is one existing
         source name, not a wildcard or URL.
+        Copilot accepts Channel ('stable' or 'prerelease', default 'stable'),
+        passed explicitly to 'copilot update <channel>' so 'stable' works even
+        on prerelease installs.
     .PARAMETER StopOnFailure
         Stop after the first failing callback, before another target or
         provider starts. Preserve all results produced by that callback.

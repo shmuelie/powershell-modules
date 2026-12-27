@@ -7,8 +7,8 @@ Provider-neutral package update orchestration for PowerShell 7.4+.
 ## Provider availability
 
 The ordered catalog contains `PSResourceGet`, `DotNet`, `Npm`, `Pip`, `Uv`,
-`VSCode`, `Rust`, `WinGet`, and `AppInstaller`. All nine providers are
-implemented; **WinGet** and **AppInstaller** are Windows-only.
+`VSCode`, `Rust`, `Copilot`, `WinGet`, and `AppInstaller`. All ten providers
+are implemented; **WinGet** and **AppInstaller** are Windows-only.
 Unavailable dependencies also skip, never report successful updates.
 
 No provider modules are required at import time. Windows-only providers are
@@ -398,6 +398,31 @@ Update-AllPackages -Provider Rust -Confirm:$false
     overwriting forks or local builds. Approved updates run
     `cargo install <crate>` and re-read `cargo install --list` to observe the
     resulting version.
+
+## Copilot
+
+Cross-platform (`Windows`, `Linux`, and `MacOS`). Uses `copilot` on `PATH` and
+optionally leverages `Shmuelie.Copilot` lazily when installed. If `copilot` is
+not on `PATH`, the provider reports `Skipped`.
+
+| Option | Type | Default | Behavior |
+|---|---|---|---|
+| `Channel` | String | `'stable'` | Explicit update channel (`'stable'` or `'prerelease'`) passed to `copilot update <channel>` so `stable` works even on prerelease installs |
+
+```powershell
+Update-AllPackages -Provider Copilot -WhatIf
+Update-AllPackages -Provider Copilot -ProviderOptions @{ Copilot = @{ Channel = 'stable' } } -Confirm:$false
+Update-AllPackages -Provider Copilot -ProviderOptions @{ Copilot = @{ Channel = 'prerelease' } } -Confirm:$false
+```
+
+- **CLI (`cli:copilot`):** Read-only discovery inspects `copilot --version`.
+  Approved updates invoke `copilot update <channel>` explicitly and re-read
+  `copilot --version` to report the observed `ResultingVersion`.
+- **Managed plugins (`plugin:<FullName>`):** When `Shmuelie.Copilot` is
+  available, discovery and updates use `Shmuelie.Copilot\Get-CopilotPlugin` and
+  `Shmuelie.Copilot\Update-CopilotPlugin -Confirm:$false`; otherwise the adapter
+  falls back to `copilot plugin list --json` and `copilot plugin update <name>`.
+  Unmanaged plugins (`builtin`, `plugin-dir`) are skipped during discovery.
 
 ## App Installer update-check requests
 

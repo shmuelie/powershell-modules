@@ -11,6 +11,10 @@ under [Unreleased]; versions change only when a release is cut.
   `cargo-install-update` when present to preserve git, feature, and registry
   metadata; otherwise restricts fallback updates to plain crates.io installs,
   skipping git, local-path, and custom-registry installs.
+- Cross-platform `Copilot` provider covering GitHub Copilot CLI updates (with
+  explicit `Channel` option defaulting to `stable`, supporting `stable` and
+  `prerelease`) and managed installed Copilot plugins (lazily using
+  `Shmuelie.Copilot` when available, with native CLI fallback otherwise).
 
 ## [0.3.0] - 2026-09-11
 
