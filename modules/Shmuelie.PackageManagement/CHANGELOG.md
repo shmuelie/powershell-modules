@@ -5,6 +5,13 @@ under [Unreleased]; versions change only when a release is cut.
 
 ## [Unreleased]
 
+### Added
+- Cross-platform `Rust` provider covering `rustup` toolchains (plus `rustup`
+  self-update when available) and `cargo`-installed binaries. Prefers
+  `cargo-install-update` when present to preserve git, feature, and registry
+  metadata; otherwise restricts fallback updates to plain crates.io installs,
+  skipping git, local-path, and custom-registry installs.
+
 ## [0.3.0] - 2026-09-11
 
 ### Added
