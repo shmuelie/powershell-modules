@@ -8271,3 +8271,162 @@ Describe 'Copilot config, skill, instruction, and LSP cmdlets' -Tag 'CopilotConf
         }
     }
 }
+
+Describe 'Optional Shmuelie.Tui auto-detection and fallback' {
+    BeforeAll {
+        $script:TuiStub = New-Module -Name Shmuelie.Tui -ScriptBlock {
+            function Select-TuiItem {
+                [CmdletBinding()]
+                param(
+                    [Parameter(Position = 0, ValueFromPipeline)]
+                    [object[]]$InputObject,
+                    [string]$Title,
+                    [string]$LabelProperty,
+                    [string]$DisambiguateProperty,
+                    [string[]]$SearchProperty,
+                    [scriptblock]$PreviewScript,
+                    [object[]]$Action
+                )
+                throw 'Unmocked Shmuelie.Tui\Select-TuiItem.'
+            }
+            Export-ModuleMember -Function Select-TuiItem
+        }
+        Import-Module $script:TuiStub -Global -Force
+        $script:TuiSelectCommand = Get-Command 'Shmuelie.Tui\Select-TuiItem' -ListImported -ErrorAction Stop
+        $script:CopilotManifestPath = Join-Path (Split-Path (Split-Path $PSCommandPath -Parent) -Parent) 'modules' 'Shmuelie.Copilot' 'Shmuelie.Copilot.psd1'
+    }
+
+    AfterAll {
+        if ($script:TuiStub) {
+            Remove-Module -ModuleInfo $script:TuiStub -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    BeforeEach {
+        $script:SavedDisableTui = [System.Environment]::GetEnvironmentVariable('SHMUELIE_COPILOT_DISABLE_TUI')
+        [System.Environment]::SetEnvironmentVariable('SHMUELIE_COPILOT_DISABLE_TUI', $null)
+        $script:SampleSessions = @(
+            [pscustomobject]@{
+                PSTypeName = 'CopilotSession'
+                Id         = 'sess-1111'
+                Name       = 'Fix build'
+                Summary    = 'Fix build'
+                Repository = 'shmuelie/powershell-modules'
+                Branch     = 'main'
+                Cwd        = $TestDrive
+                UpdatedAt  = [datetimeoffset]::UtcNow.AddMinutes(-5)
+                EventCount = 4
+            }
+            [pscustomobject]@{
+                PSTypeName = 'CopilotSession'
+                Id         = 'sess-2222'
+                Name       = 'Add TUI'
+                Summary    = 'Add TUI'
+                Repository = 'shmuelie/powershell-modules'
+                Branch     = 'feat/tui'
+                Cwd        = $TestDrive
+                UpdatedAt  = [datetimeoffset]::UtcNow.AddMinutes(-1)
+                EventCount = 9
+            }
+        )
+    }
+
+    AfterEach {
+        [System.Environment]::SetEnvironmentVariable('SHMUELIE_COPILOT_DISABLE_TUI', $script:SavedDisableTui)
+    }
+
+    It 'does not declare an eager manifest dependency on Shmuelie.Tui' {
+        $manifest = Import-PowerShellDataFile -LiteralPath $script:CopilotManifestPath
+        $req = @($manifest.RequiredModules)
+        $req | Should -Not -Contain 'Shmuelie.Tui'
+    }
+
+    It 'uses Shmuelie.Tui lazily when available on an interactive VT host and maps Item/Action/Cancelled outcomes' {
+        InModuleScope Shmuelie.Copilot -Parameters @{
+            Sessions = $script:SampleSessions
+            TuiCmd   = $script:TuiSelectCommand
+        } {
+            Mock Test-CopilotInteractiveTerminal { $true }
+            Mock Get-Command { $TuiCmd } -ParameterFilter { $Name -eq 'Shmuelie.Tui\Select-TuiItem' }
+
+            Mock 'Shmuelie.Tui\Select-TuiItem' {
+                [pscustomobject]@{ Kind = 'Item'; SelectedItem = $Sessions[1]; SelectedItems = @($Sessions[1]); ActionKey = $null; Query = 'tui' }
+            }
+            $picked = Invoke-CopilotSessionPicker -Sessions $Sessions
+            $picked.Id | Should -BeExactly 'sess-2222'
+
+            Mock 'Shmuelie.Tui\Select-TuiItem' {
+                [pscustomobject]@{ Kind = 'Action'; SelectedItem = $null; SelectedItems = @(); ActionKey = 'Cancel'; Query = '' }
+            }
+            $cancelledAction = Invoke-CopilotSessionPicker -Sessions $Sessions
+            $cancelledAction | Should -BeNullOrEmpty
+
+            Mock 'Shmuelie.Tui\Select-TuiItem' {
+                [pscustomobject]@{ Kind = 'Cancelled'; SelectedItem = $null; SelectedItems = @(); ActionKey = $null; Query = '' }
+            }
+            $cancelled = Invoke-CopilotSessionPicker -Sessions $Sessions
+            $cancelled | Should -BeNullOrEmpty
+        }
+    }
+
+    It 'preserves -SessionSelector precedence over optional Shmuelie.Tui' {
+        InModuleScope Shmuelie.Copilot -Parameters @{
+            Sessions = $script:SampleSessions
+            TuiCmd   = $script:TuiSelectCommand
+        } {
+            Mock Resolve-CopilotSessionPath { "synthetic://$Id" }
+            Mock Test-CopilotInteractiveTerminal { $true }
+            Mock Get-Command { $TuiCmd } -ParameterFilter { $Name -eq 'Shmuelie.Tui\Select-TuiItem' }
+            Mock 'Shmuelie.Tui\Select-TuiItem' { throw 'TUI must not run when -SessionSelector is provided.' }
+
+            $chosen = Invoke-CopilotLaunchSessionPicker -Sessions $Sessions -SessionSelector {
+                param($s)
+                $s[0]
+            }
+            $chosen.Id | Should -BeExactly 'sess-1111'
+        }
+    }
+
+    It 'respects both -NoTui and SHMUELIE_COPILOT_DISABLE_TUI=1 opt-out controls' {
+        InModuleScope Shmuelie.Copilot -Parameters @{ TuiCmd = $script:TuiSelectCommand } {
+            Mock Test-CopilotInteractiveTerminal { $true }
+            Mock Get-Command { $TuiCmd } -ParameterFilter { $Name -eq 'Shmuelie.Tui\Select-TuiItem' }
+
+            Test-CopilotTuiEnabled | Should -BeTrue
+            Test-CopilotTuiEnabled -NoTui | Should -BeFalse
+
+            [System.Environment]::SetEnvironmentVariable('SHMUELIE_COPILOT_DISABLE_TUI', '1')
+            Test-CopilotTuiEnabled | Should -BeFalse
+        }
+    }
+
+    It 'falls back to native PromptForChoice when host is not interactive VT or Shmuelie.Tui is absent' {
+        InModuleScope Shmuelie.Copilot {
+            Mock Test-CopilotInteractiveTerminal { $false }
+            Test-CopilotTuiEnabled | Should -BeFalse
+
+            Mock Test-CopilotInteractiveTerminal { $true }
+            Mock Get-Command { $null } -ParameterFilter { $Name -eq 'Shmuelie.Tui\Select-TuiItem' }
+            Mock Get-Module { $null } -ParameterFilter { $Name -eq 'Shmuelie.Tui' }
+            Test-CopilotTuiEnabled | Should -BeFalse
+        }
+    }
+
+    It 'never invokes TUI or picker on Select-CopilotSession -WhatIf' {
+        InModuleScope Shmuelie.Copilot -Parameters @{
+            Sessions = $script:SampleSessions
+            TuiCmd   = $script:TuiSelectCommand
+        } {
+            Mock Get-CopilotSession { $Sessions }
+            Mock Test-CopilotInteractiveTerminal { $true }
+            Mock Get-Command { $TuiCmd } -ParameterFilter { $Name -eq 'Shmuelie.Tui\Select-TuiItem' }
+            Mock 'Shmuelie.Tui\Select-TuiItem' { throw 'TUI must not run under -WhatIf.' }
+
+            $errs = @()
+            Select-CopilotSession -WhatIf -ErrorAction Continue -ErrorVariable errs 2>$null
+            $errs | Should -Not -BeNullOrEmpty
+            $errs[0].Exception.Message | Should -Match 'Multiple Copilot sessions matched'
+            Should -Invoke 'Shmuelie.Tui\Select-TuiItem' -Times 0 -Exactly
+        }
+    }
+}

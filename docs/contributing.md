@@ -92,6 +92,13 @@ These input APIs **do not replace operation confirmation**. Keep
 managed. Do not add input prompts to preview or explicit noninteractive paths.
 Mandatory-parameter prompting already belongs to PowerShell; do not duplicate it.
 
+When `Shmuelie.Tui` is installed and the active host supports interactive VT
+rendering, modules may lazily auto-detect `Shmuelie.Tui\Select-TuiItem` without
+adding an eager manifest dependency, while preserving explicit selector callback
+precedence (for example `-SessionSelector`), opt-out controls (`-NoTui` and
+`SHMUELIE_COPILOT_DISABLE_TUI=1`), `-WhatIf`/preview silence, and clean fallback
+to `$Host.UI.PromptForChoice`.
+
 Test prompts with a controlled `PSHostUserInterface` in an isolated runspace,
 synthetic candidates, and fail-closed native boundaries. Cover exact mapping,
 metadata/defaults, cancellation, host errors, unavailable input, explicit

@@ -80,6 +80,11 @@ function Select-CopilotSession {
         choosing a session or falling back to another UI. Confirmation remains
         managed by PowerShell's standard -Confirm and -WhatIf support.
 
+    .PARAMETER NoTui
+        Disable optional Shmuelie.Tui auto-detection and force PowerShell's
+        native PromptForChoice session picker. Can also be disabled via the
+        SHMUELIE_COPILOT_DISABLE_TUI=1 environment variable.
+
     .PARAMETER Prompt
         Optional prompt to execute in autopilot mode within the resumed session.
 
@@ -140,6 +145,8 @@ function Select-CopilotSession {
         [ValidateNotNull()]
         [scriptblock]$SessionSelector,
 
+        [switch]$NoTui,
+
         [string]$Prompt,
 
         [Parameter(ValueFromRemainingArguments)]
@@ -190,7 +197,7 @@ function Select-CopilotSession {
         if ($SessionSelector) {
             Invoke-CopilotSessionSelector -Sessions $sessions -SessionSelector $SessionSelector
         } else {
-            Invoke-CopilotSessionPicker -Sessions $sessions
+            Invoke-CopilotSessionPicker -Sessions $sessions -NoTui:$NoTui
         }
     }
 

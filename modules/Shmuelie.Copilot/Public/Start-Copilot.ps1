@@ -103,6 +103,11 @@ function Start-Copilot {
         The AI model to use for the session. Use 'auto' for native model routing.
         Tab completion suggests common models but does not limit accepted values.
 
+    .PARAMETER NoTui
+        Disable optional Shmuelie.Tui auto-detection and force PowerShell's
+        native PromptForChoice session picker. Forwarded to Get-CopilotLaunchPlan.
+        Can also be disabled via the SHMUELIE_COPILOT_DISABLE_TUI=1 environment variable.
+
     .PARAMETER SessionSelector
         Optional scriptblock replacing the native host picker, forwarded unchanged
         to Get-CopilotLaunchPlan. Receives one object[] of CopilotSession candidates
@@ -516,6 +521,8 @@ function Start-Copilot {
 
         [ValidateNotNull()]
         [scriptblock]$SessionSelector,
+
+        [switch]$NoTui,
 
         [ArgumentCompleter({
             param($commandName, $parameterName, $wordToComplete)

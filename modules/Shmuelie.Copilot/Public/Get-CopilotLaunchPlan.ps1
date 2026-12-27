@@ -114,6 +114,11 @@ function Get-CopilotLaunchPlan {
         The AI model to use for the session. Use 'auto' for native model routing.
         Tab completion suggests common models but does not limit accepted values.
 
+    .PARAMETER NoTui
+        Disable optional Shmuelie.Tui auto-detection and force PowerShell's
+        native PromptForChoice session picker. Can also be disabled via the
+        SHMUELIE_COPILOT_DISABLE_TUI=1 environment variable.
+
     .PARAMETER SessionSelector
         Optional scriptblock replacing only the native host session picker. Receives
         one object[] argument containing CopilotSession objects with Id, Name,
@@ -504,6 +509,8 @@ function Get-CopilotLaunchPlan {
 
         [ValidateNotNull()]
         [scriptblock]$SessionSelector,
+
+        [switch]$NoTui,
 
         [ArgumentCompleter({
             param($commandName, $parameterName, $wordToComplete)
@@ -951,7 +958,7 @@ function Get-CopilotLaunchPlan {
                 $chosen = $null
                 if ($isShowPicker -and $sessions.Count -ge 1) {
                     # -NoAutoResume (alias -ShowPicker) forces the picker whenever any session exists.
-                    $chosen = Invoke-CopilotLaunchSessionPicker -Sessions $pickerSessions -SessionSelector $SessionSelector
+                    $chosen = Invoke-CopilotLaunchSessionPicker -Sessions $pickerSessions -SessionSelector $SessionSelector -NoTui:$NoTui
                 }
                 elseif ($sessions.Count -eq 1) {
                     $chosen = $sessions[0]
@@ -966,7 +973,7 @@ function Get-CopilotLaunchPlan {
                     Write-Verbose "Resuming the only named session: $($chosen.Summary) (last updated $($chosen.UpdatedAt.LocalDateTime))"
                 }
                 elseif ($sessions.Count -gt 1) {
-                    $chosen = Invoke-CopilotLaunchSessionPicker -Sessions $pickerSessions -SessionSelector $SessionSelector
+                    $chosen = Invoke-CopilotLaunchSessionPicker -Sessions $pickerSessions -SessionSelector $SessionSelector -NoTui:$NoTui
                 }
 
                 if ($chosen) { $copilotArgs += '--resume', $chosen.Id }
