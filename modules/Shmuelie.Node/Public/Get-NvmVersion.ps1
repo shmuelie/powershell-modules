@@ -8,7 +8,7 @@ function Get-NvmVersion {
         Get-NvmVersion
         Shows the current nvm for Windows version
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Get-NvmVersion.html')]
     param()
     
 

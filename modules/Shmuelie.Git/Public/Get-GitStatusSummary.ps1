@@ -27,7 +27,7 @@ function Get-GitStatusSummary {
         Returns just the formatted status string like [main ≡ +1 ~2 -0 | +0 ~1 -0].
     #>
     [OutputType('GitStatusSummary')]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Get-GitStatusSummary.html')]
     param(
         [Parameter(Position = 0, ValueFromPipeline, ValueFromPipelineByPropertyName)]
         [Alias('RepositoryPath', 'RepoPath')]

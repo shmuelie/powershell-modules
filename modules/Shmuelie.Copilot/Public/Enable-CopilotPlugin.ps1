@@ -19,7 +19,7 @@ function Enable-CopilotPlugin {
         Get-CopilotPlugin | Where-Object { $_.Managed -and -not $_.Enabled } | Enable-CopilotPlugin
         Enables all disabled managed plugins via pipeline.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Enable-CopilotPlugin.html')]
     param(
         [Parameter(ParameterSetName = 'ByObject', ValueFromPipeline, Mandatory)]
         [PSObject]$InputObject,

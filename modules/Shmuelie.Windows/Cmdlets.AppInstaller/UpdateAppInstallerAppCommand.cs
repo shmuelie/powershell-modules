@@ -26,7 +26,7 @@ namespace Shmuelie.Windows.Cmdlets;
 /// Completion does not mean the running app was upgraded. Without
 /// <c>-PassThru</c>, emits nothing.
 /// </remarks>
-[Cmdlet(VerbsData.Update, "AppInstallerApp", SupportsShouldProcess = true)]
+[Cmdlet(VerbsData.Update, "AppInstallerApp", SupportsShouldProcess = true, HelpUri = "https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Update-AppInstallerApp.html")]
 [OutputType(typeof(AppInstallerUpdateRequestResult))]
 [SupportedOSPlatform("windows10.0.19041.0")]
 public sealed class UpdateAppInstallerAppCommand : AppInstallerCommandBase

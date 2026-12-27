@@ -31,7 +31,7 @@ function Start-VsCodeChat {
         Start-VsCodeChat 'Add tests' -AddFile src\auth.cs, src\auth.test.cs
         Starts a chat session with context files attached.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Start-VsCodeChat.html')]
     param(
         [Parameter(Position = 0)]
         [string]$Prompt,

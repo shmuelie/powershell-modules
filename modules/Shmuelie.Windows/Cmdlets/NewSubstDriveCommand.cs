@@ -8,7 +8,7 @@ namespace Shmuelie.Windows.Cmdlets;
 /// Creates a Windows <c>subst</c> virtual drive mapping to an existing local
 /// FileSystem directory.
 /// </summary>
-[Cmdlet(VerbsCommon.New, "SubstDrive", SupportsShouldProcess = true)]
+[Cmdlet(VerbsCommon.New, "SubstDrive", SupportsShouldProcess = true, HelpUri = "https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/New-SubstDrive.html")]
 [OutputType(typeof(SubstDrive))]
 public sealed class NewSubstDriveCommand : SubstDriveCommandBase
 {

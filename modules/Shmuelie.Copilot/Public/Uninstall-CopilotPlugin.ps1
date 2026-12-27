@@ -18,7 +18,7 @@ function Uninstall-CopilotPlugin {
         Get-CopilotPlugin old-plugin | Uninstall-CopilotPlugin
         Uninstalls via pipeline.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Uninstall-CopilotPlugin.html')]
     param(
         [Parameter(ParameterSetName = 'ByObject', ValueFromPipeline, Mandatory)]
         [PSObject]$InputObject,

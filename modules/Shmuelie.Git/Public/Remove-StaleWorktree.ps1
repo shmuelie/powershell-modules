@@ -23,7 +23,7 @@ function Remove-StaleWorktree {
     Prunes stale worktree metadata using git's `--expire now` option.
     #>
     [OutputType('WorktreeMaintenanceResult')]
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Remove-StaleWorktree.html')]
     param(
         [switch]$DryRun,
 

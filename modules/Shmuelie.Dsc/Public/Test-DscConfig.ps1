@@ -29,7 +29,7 @@
     Test-DscConfig -File .\machine.dsc.yaml -Parameters @{ RepoRoot = 'D:\repos' }
 #>
 function Test-DscConfig {
-    [CmdletBinding(DefaultParameterSetName = 'ByFile')]
+    [CmdletBinding(DefaultParameterSetName = 'ByFile', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Dsc/Test-DscConfig.html')]
     param(
         [Parameter(Mandatory, ParameterSetName = 'ByFile', Position = 0)]
         [string]$File,

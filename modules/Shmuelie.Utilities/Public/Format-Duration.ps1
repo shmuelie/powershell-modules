@@ -21,7 +21,7 @@ function Format-Duration {
     Formats the elapsed time of the last command.
     #>
     [OutputType([string])]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Format-Duration.html')]
     param(
         [Parameter(Mandatory, ValueFromPipeline, Position = 0)]
         [TimeSpan]$TimeSpan

@@ -23,7 +23,7 @@ function Reset-TerminalModes {
     Reset-TerminalModes
     Restores normal terminal input/output after an engine crash.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Reset-TerminalModes.html')]
     param()
     if ([Console]::IsOutputRedirected) { return }
     [Console]::Write("`e[?2026;2004;1049;1006;1004;1003;1000l`e[=0u")

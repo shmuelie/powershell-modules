@@ -25,7 +25,7 @@ function Get-NpmPackage {
         Updates only outdated globally installed packages
     #>
     [OutputType('NpmPackage')]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Node/Get-NpmPackage.html')]
     param(
         [Parameter()]
         [switch]$Global,

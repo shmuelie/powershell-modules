@@ -4,6 +4,58 @@
                    xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
                    xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
     <command:details>
+      <command:name>Get-AppInstallerApp</command:name>
+      <command:verb>Get</command:verb>
+      <command:noun>AppInstallerApp</command:noun>
+      <maml:description>
+        <maml:para>Lists apps installed from App Installer (.appinstaller) files.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Enumerates the current user's MSIX/AppX packages that have an associated .appinstaller file and returns their package identity plus the configured App Installer update URI.</maml:para>
+      <maml:para>Reads App Installer metadata in-process through the WinRT PackageManager API. Returns nothing (no error) when no App Installer apps are installed. Windows only; requires Windows 10 build 19041 or later.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <command:name>Get-AppInstallerApp</command:name>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters />
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type><maml:name>None</maml:name></dev:type>
+        <maml:description><maml:para>This cmdlet does not accept pipeline input.</maml:para></maml:description>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type><maml:name>Shmuelie.Windows.AppInstallerApplication</maml:name></dev:type>
+        <maml:description><maml:para>Objects describing each installed App Installer application, including Name, Version, PackageFullName, PackageFamilyName, and AppInstallerUri.</maml:para></maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <command:examples>
+      <command:example>
+        <maml:title>Example 1: List all App Installer applications</maml:title>
+        <dev:code>Get-AppInstallerApp</dev:code>
+        <dev:remarks><maml:para>Lists all MSIX/AppX packages for the current user that have an associated .appinstaller update URI.</maml:para></dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Example 2: Preview update checks for discovered apps</maml:title>
+        <dev:code>Get-AppInstallerApp | Select-Object PackageFullName | Update-AppInstallerApp -WhatIf</dev:code>
+        <dev:remarks><maml:para>Pipes exact package full names into Update-AppInstallerApp to preview update-check requests.</maml:para></dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Get-AppInstallerApp.html</maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10"
+                   xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
+                   xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
       <command:name>Update-AppInstallerApp</command:name>
       <command:verb>Update</command:verb>
       <command:noun>AppInstallerApp</command:noun>
@@ -93,6 +145,10 @@
       </command:example>
     </command:examples>
     <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Update-AppInstallerApp.html</maml:uri>
+      </maml:navigationLink>
       <maml:navigationLink>
         <maml:linkText>PackageManager.AddPackageByAppInstallerFileAsync</maml:linkText>
         <maml:uri>https://learn.microsoft.com/uwp/api/windows.management.deployment.packagemanager.addpackagebyappinstallerfileasync</maml:uri>

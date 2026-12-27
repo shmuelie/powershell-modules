@@ -5,7 +5,7 @@ function Get-DevTunnelAccount {
     .EXAMPLE
         Get-DevTunnelAccount
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/Get-DevTunnelAccount.html')]
     param()
     Invoke-DevTunnelCommand -Arguments @('user', 'show', '--json') -Sensitive
 }

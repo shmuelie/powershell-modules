@@ -23,7 +23,7 @@ function Get-Worktrees {
     Returns worktrees whose working directory is gone and can be pruned.
     #>
     [OutputType('Worktree')]
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Get-Worktrees.html')]
     param(
         [Parameter(Position = 0, ValueFromPipeline, ValueFromPipelineByPropertyName)]
         [Alias('RepositoryPath', 'RepoPath')]

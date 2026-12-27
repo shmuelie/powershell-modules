@@ -19,7 +19,7 @@ function Set-VS2019 {
         Set-VS2019 -WhatIf
         Previews initialization without modifying the current environment.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.VisualStudio/Set-VS2019.html')]
     param(
         [Alias('Arch')]
         [ValidateSet('x86', 'amd64', 'arm', 'arm64')]

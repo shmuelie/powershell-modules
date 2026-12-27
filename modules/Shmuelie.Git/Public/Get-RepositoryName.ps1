@@ -10,7 +10,7 @@ function Get-RepositoryName {
     Get-RepositoryName
     Returns the repository name, e.g. 'MyRepo'.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Get-RepositoryName.html')]
     param(
         [Parameter(Position = 0, ValueFromPipeline, ValueFromPipelineByPropertyName)]
         [Alias('RepositoryPath', 'RepoPath')]

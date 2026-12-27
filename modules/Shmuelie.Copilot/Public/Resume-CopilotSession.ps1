@@ -34,7 +34,7 @@ function Resume-CopilotSession {
         Resume-CopilotSession -Id "abc-123" -Prompt "Continue refactoring"
         # Resumes the session in autopilot mode with the given prompt.
     #>
-    [CmdletBinding(DefaultParameterSetName = 'ById')]
+    [CmdletBinding(DefaultParameterSetName = 'ById', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Resume-CopilotSession.html')]
     param(
         [Parameter(ParameterSetName = 'ById', Mandatory, Position = 0)]
         [ValidateNotNullOrEmpty()]

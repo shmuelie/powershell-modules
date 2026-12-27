@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'modules/**'
+      - 'build/Build-CmdletDocs.ps1'
       - 'assets/**'
       - '.config/dotnet-tools.json'
       - '.github/workflows/pages.yml'
@@ -12,6 +14,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'docs/**'
+      - 'modules/**'
+      - 'build/Build-CmdletDocs.ps1'
       - 'assets/**'
       - '.config/dotnet-tools.json'
       - '.github/workflows/pages.yml'
@@ -43,6 +47,9 @@ jobs:
             ${{ runner.os }}-docfx-
       - name: Restore DocFX tool
         run: dotnet tool restore
+      - name: Generate cmdlet reference documentation
+        shell: pwsh
+        run: ./build/Build-CmdletDocs.ps1
       - name: Build DocFX site
         run: dotnet docfx docs/docfx.json --warningsAsErrors
       - name: Verify generated site assets and metadata
@@ -108,6 +115,29 @@ jobs:
           $modulesDescCount = ([regex]::Matches($modulesHtml, '<meta name="description"')).Count
           if ($modulesDescCount -ne 1) {
               throw "Expected exactly 1 <meta name=`"description`"> tag in docs/_site/modules/index.html, found $modulesDescCount."
+          }
+          $sitemap = Get-Content -LiteralPath 'docs/_site/sitemap.xml' -Raw
+          foreach ($moduleDir in Get-ChildItem -LiteralPath 'modules' -Directory) {
+              $manifest = Import-PowerShellDataFile -LiteralPath (Join-Path $moduleDir.FullName "$($moduleDir.Name).psd1")
+              $commands = @($manifest.FunctionsToExport | Where-Object { $_ }) + @($manifest.CmdletsToExport | Where-Object { $_ })
+              foreach ($command in $commands) {
+                  $cmdHtmlPath = "docs/_site/modules/$($moduleDir.Name)/$command.html"
+                  if (-not (Test-Path -LiteralPath $cmdHtmlPath)) {
+                      throw "Missing generated cmdlet page: $cmdHtmlPath"
+                  }
+                  $cmdHtml = Get-Content -LiteralPath $cmdHtmlPath -Raw
+                  $expectedUrl = "$baseUrl/modules/$($moduleDir.Name)/$command.html"
+                  if (-not $cmdHtml.Contains("<link rel=`"canonical`" href=`"$expectedUrl`">")) {
+                      throw "Expected canonical URL '$expectedUrl' in $cmdHtmlPath."
+                  }
+                  $cmdDescCount = ([regex]::Matches($cmdHtml, '<meta name="description"')).Count
+                  if ($cmdDescCount -ne 1) {
+                      throw "Expected exactly 1 <meta name=`"description`"> tag in $cmdHtmlPath, found $cmdDescCount."
+                  }
+                  if (-not $sitemap.Contains("<loc>$expectedUrl</loc>")) {
+                      throw "Missing sitemap.xml entry for '$expectedUrl'."
+                  }
+              }
           }
 
   build:
@@ -132,6 +162,9 @@ jobs:
             ${{ runner.os }}-docfx-
       - name: Restore DocFX tool
         run: dotnet tool restore
+      - name: Generate cmdlet reference documentation
+        shell: pwsh
+        run: ./build/Build-CmdletDocs.ps1
       - name: Build DocFX site
         run: dotnet docfx docs/docfx.json --warningsAsErrors
       - name: Verify generated site assets and metadata
@@ -197,6 +230,29 @@ jobs:
           $modulesDescCount = ([regex]::Matches($modulesHtml, '<meta name="description"')).Count
           if ($modulesDescCount -ne 1) {
               throw "Expected exactly 1 <meta name=`"description`"> tag in docs/_site/modules/index.html, found $modulesDescCount."
+          }
+          $sitemap = Get-Content -LiteralPath 'docs/_site/sitemap.xml' -Raw
+          foreach ($moduleDir in Get-ChildItem -LiteralPath 'modules' -Directory) {
+              $manifest = Import-PowerShellDataFile -LiteralPath (Join-Path $moduleDir.FullName "$($moduleDir.Name).psd1")
+              $commands = @($manifest.FunctionsToExport | Where-Object { $_ }) + @($manifest.CmdletsToExport | Where-Object { $_ })
+              foreach ($command in $commands) {
+                  $cmdHtmlPath = "docs/_site/modules/$($moduleDir.Name)/$command.html"
+                  if (-not (Test-Path -LiteralPath $cmdHtmlPath)) {
+                      throw "Missing generated cmdlet page: $cmdHtmlPath"
+                  }
+                  $cmdHtml = Get-Content -LiteralPath $cmdHtmlPath -Raw
+                  $expectedUrl = "$baseUrl/modules/$($moduleDir.Name)/$command.html"
+                  if (-not $cmdHtml.Contains("<link rel=`"canonical`" href=`"$expectedUrl`">")) {
+                      throw "Expected canonical URL '$expectedUrl' in $cmdHtmlPath."
+                  }
+                  $cmdDescCount = ([regex]::Matches($cmdHtml, '<meta name="description"')).Count
+                  if ($cmdDescCount -ne 1) {
+                      throw "Expected exactly 1 <meta name=`"description`"> tag in $cmdHtmlPath, found $cmdDescCount."
+                  }
+                  if (-not $sitemap.Contains("<loc>$expectedUrl</loc>")) {
+                      throw "Missing sitemap.xml entry for '$expectedUrl'."
+                  }
+              }
           }
       - name: Configure Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5

@@ -45,7 +45,7 @@ function Set-Repository {
     Set-Repository terminal -Org microsoft -Worktree 'main' -Confirm
     Requests native confirmation before entering that existing working tree.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Automatic')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Automatic', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Set-Repository.html')]
     param(
         [Parameter(Mandatory, Position = 0)]
         [ValidateNotNullOrEmpty()]

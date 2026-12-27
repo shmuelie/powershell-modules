@@ -45,7 +45,7 @@ function Install-CopilotPlugin {
         Get-CopilotMarketplacePlugin dotnet-agent-skills | Install-CopilotPlugin
         Installs all plugins from the dotnet-agent-skills marketplace.
     #>
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'BySource')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'BySource', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Install-CopilotPlugin.html')]
     param(
         [Parameter(ParameterSetName = 'BySource', Position = 0, Mandatory)]
         [ValidateNotNullOrEmpty()]

@@ -1,0 +1,425 @@
+<?xml version="1.0" encoding="utf-8"?>
+<helpItems xmlns="http://msh" schema="maml">
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10"
+                   xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
+                   xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Get-InstalledApplications</command:name>
+      <command:verb>Get</command:verb>
+      <command:noun>InstalledApplications</command:noun>
+      <maml:description>
+        <maml:para>Retrieves installed applications from the Windows registry uninstall keys.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Queries machine-wide (HKLM), current-user, and all-user Windows registry uninstall keys.</maml:para>
+      <maml:para>The all-user scopes mount each offline profile's NTUSER.DAT hive using Win32 RegLoadKey/RegUnLoadKey APIs (which require an elevated session), read its uninstall keys, and always unmount the hive again. Use -WhatIf to preview offline mount operations without changing the registry. Windows only.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <command:name>Get-InstalledApplications</command:name>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="0">
+          <maml:name>Scope</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>WhatIf</maml:name>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>Confirm</maml:name>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Scope</maml:name>
+        <maml:description>
+          <maml:para>The case-insensitive scope of applications to query: Global, GlobalAndCurrentUser, GlobalAndAllUsers, CurrentUser, or AllUsers. Defaults to GlobalAndAllUsers.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>GlobalAndAllUsers</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>WhatIf</maml:name>
+        <maml:description><maml:para>Previews offline user hive mount operations without modifying the registry.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Confirm</maml:name>
+        <maml:description><maml:para>Prompts for confirmation before mounting offline user hives.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type><maml:name>None</maml:name></dev:type>
+        <maml:description><maml:para>This cmdlet does not accept pipeline input.</maml:para></maml:description>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type><maml:name>System.Management.Automation.PSObject</maml:name></dev:type>
+        <maml:description><maml:para>Objects describing installed applications discovered in the selected registry scopes.</maml:para></maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <command:examples>
+      <command:example>
+        <maml:title>Example 1: Query machine-wide and current-user applications without elevation</maml:title>
+        <dev:code>Get-InstalledApplications -Scope GlobalAndCurrentUser</dev:code>
+        <dev:remarks><maml:para>Reads HKLM and HKCU uninstall keys without loading offline user hives.</maml:para></dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Example 2: Preview offline hive mounts for all users</maml:title>
+        <dev:code>Get-InstalledApplications -Scope AllUsers -WhatIf</dev:code>
+        <dev:remarks><maml:para>Shows which offline NTUSER.DAT hives would be temporarily mounted without requiring elevation.</maml:para></dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Get-InstalledApplications.html</maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10"
+                   xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
+                   xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Get-ServiceProcess</command:name>
+      <command:verb>Get</command:verb>
+      <command:noun>ServiceProcess</command:noun>
+      <maml:description>
+        <maml:para>Gets the hosting process for one or more Windows services.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Resolves each service name (wildcards supported) to its hosting process via the Win32 Service Control Manager APIs.</maml:para>
+      <maml:para>When a single service has a resolved hosting process, returns the underlying System.Diagnostics.Process object so it composes naturally with Stop-Process or Wait-Process. Otherwise emits one ServiceProcessInfo object per service. Stopped, StartPending, StopPending, and unknown native status snapshots return ProcessId 0, null Process, and an empty ProcessName. Windows only.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <command:name>Get-ServiceProcess</command:name>
+        <command:parameter required="true" globbing="true" pipelineInput="true (ByValue, ByPropertyName)" position="0">
+          <maml:name>Name</maml:name>
+          <command:parameterValue required="true" variableLength="true">String[]</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>PerService</maml:name>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>WhatIf</maml:name>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>Confirm</maml:name>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="true" pipelineInput="true (ByValue, ByPropertyName)" position="0">
+        <maml:name>Name</maml:name>
+        <maml:description>
+          <maml:para>One or more service names. Supports wildcards and accepts pipeline input by value or by property name (for example from Get-Service).</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="true">String[]</command:parameterValue>
+        <dev:type><maml:name>System.String[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>PerService</maml:name>
+        <maml:description>
+          <maml:para>Reconfigures each matched service to run in its own process via Win32 ChangeServiceConfig (SERVICE_WIN32_OWN_PROCESS). Requires elevation and takes effect on the next service restart.</maml:para>
+        </maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>WhatIf</maml:name>
+        <maml:description><maml:para>Shows what service process-isolation changes -PerService would perform without modifying service configuration.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Confirm</maml:name>
+        <maml:description><maml:para>Prompts for confirmation before reconfiguring a service with -PerService.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <maml:description><maml:para>Service name strings or objects with a Name property (such as ServiceController objects from Get-Service).</maml:para></maml:description>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type><maml:name>System.Diagnostics.Process, Shmuelie.Windows.Cmdlets.ServiceProcessInfo</maml:name></dev:type>
+        <maml:description><maml:para>A Process object when a single running service resolves to a PID; otherwise one ServiceProcessInfo object per matched service.</maml:para></maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <command:examples>
+      <command:example>
+        <maml:title>Example 1: Get the process hosting a single service</maml:title>
+        <dev:code>Get-ServiceProcess -Name wuauserv</dev:code>
+        <dev:remarks><maml:para>Returns the hosting Process object for the Windows Update service if running.</maml:para></dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Example 2: Inspect processes for multiple services from Get-Service</maml:title>
+        <dev:code>Get-Service -Name 'Win*' | Get-ServiceProcess</dev:code>
+        <dev:remarks><maml:para>Returns ServiceProcessInfo records for all services whose names start with Win.</maml:para></dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Get-ServiceProcess.html</maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10"
+                   xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
+                   xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Get-SubstDrive</command:name>
+      <command:verb>Get</command:verb>
+      <command:noun>SubstDrive</command:noun>
+      <maml:description>
+        <maml:para>Gets Windows subst virtual drive mappings.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Enumerates Windows subst virtual drive mappings using Win32 QueryDosDevice APIs, returning each drive letter and its resolved target path. Optionally filters to a single drive letter. Windows only.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <command:name>Get-SubstDrive</command:name>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="0">
+          <maml:name>DriveLetter</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="0">
+        <maml:name>DriveLetter</maml:name>
+        <maml:description>
+          <maml:para>Optional drive letter filter. Specify a single letter, with or without a trailing colon (for example 'X' or 'X:').</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type><maml:name>None</maml:name></dev:type>
+        <maml:description><maml:para>This cmdlet does not accept pipeline input.</maml:para></maml:description>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type><maml:name>Shmuelie.Windows.Cmdlets.SubstDrive</maml:name></dev:type>
+        <maml:description><maml:para>Objects describing each active subst drive mapping with DriveLetter and TargetPath properties.</maml:para></maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <command:examples>
+      <command:example>
+        <maml:title>Example 1: List all active subst drives</maml:title>
+        <dev:code>Get-SubstDrive</dev:code>
+        <dev:remarks><maml:para>Lists every active Windows subst virtual drive mapping in the current session.</maml:para></dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Example 2: Query a single subst drive letter</maml:title>
+        <dev:code>Get-SubstDrive -DriveLetter X</dev:code>
+        <dev:remarks><maml:para>Returns the subst mapping for X: if one exists.</maml:para></dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Get-SubstDrive.html</maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10"
+                   xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
+                   xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SubstDrive</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SubstDrive</command:noun>
+      <maml:description>
+        <maml:para>Creates a Windows subst virtual drive mapping to an existing local FileSystem directory.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Maps an unused drive letter to an existing local FileSystem directory using Win32 DefineDosDevice APIs and emits the created SubstDrive mapping. Supports -WhatIf and -Confirm. Windows only.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <command:name>New-SubstDrive</command:name>
+        <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+          <maml:name>DriveLetter</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="true" globbing="true" pipelineInput="false" position="1">
+          <maml:name>TargetPath</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>WhatIf</maml:name>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>Confirm</maml:name>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>DriveLetter</maml:name>
+        <maml:description>
+          <maml:para>The unused virtual drive letter to create. Specify a single letter, with or without a trailing colon.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" globbing="true" pipelineInput="false" position="1">
+        <maml:name>TargetPath</maml:name>
+        <maml:description>
+          <maml:para>The existing local directory that the virtual drive should point to. Wildcards are supported but must resolve to exactly one FileSystem directory.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>WhatIf</maml:name>
+        <maml:description><maml:para>Shows the virtual drive mapping that would be created without creating it.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Confirm</maml:name>
+        <maml:description><maml:para>Prompts for confirmation before creating the virtual drive mapping.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type><maml:name>None</maml:name></dev:type>
+        <maml:description><maml:para>This cmdlet does not accept pipeline input.</maml:para></maml:description>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type><maml:name>Shmuelie.Windows.Cmdlets.SubstDrive</maml:name></dev:type>
+        <maml:description><maml:para>The created SubstDrive object containing DriveLetter and TargetPath.</maml:para></maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <command:examples>
+      <command:example>
+        <maml:title>Example 1: Map X: to a local source folder</maml:title>
+        <dev:code>New-SubstDrive -DriveLetter X -TargetPath C:\src\my-repo</dev:code>
+        <dev:remarks><maml:para>Creates a virtual X: drive pointing to C:\src\my-repo.</maml:para></dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/New-SubstDrive.html</maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10"
+                   xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
+                   xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Remove-SubstDrive</command:name>
+      <command:verb>Remove</command:verb>
+      <command:noun>SubstDrive</command:noun>
+      <maml:description>
+        <maml:para>Removes a Windows subst virtual drive mapping by drive letter.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Deletes an existing Windows subst virtual drive mapping using Win32 DefineDosDevice APIs. Accepts DriveLetter from the pipeline by property name (for example from Get-SubstDrive). Supports -WhatIf and -Confirm. Windows only.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <command:name>Remove-SubstDrive</command:name>
+        <command:parameter required="true" globbing="false" pipelineInput="true (ByPropertyName)" position="0">
+          <maml:name>DriveLetter</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>WhatIf</maml:name>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>Confirm</maml:name>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByPropertyName)" position="0">
+        <maml:name>DriveLetter</maml:name>
+        <maml:description>
+          <maml:para>The virtual drive letter to remove. Specify a single letter, with or without a trailing colon. Accepts pipeline input by property name.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>WhatIf</maml:name>
+        <maml:description><maml:para>Shows which subst drive mapping would be removed without removing it.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Confirm</maml:name>
+        <maml:description><maml:para>Prompts for confirmation before removing the subst drive mapping.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type><maml:name>Shmuelie.Windows.Cmdlets.SubstDrive</maml:name></dev:type>
+        <maml:description><maml:para>Objects with a DriveLetter property, such as output from Get-SubstDrive.</maml:para></maml:description>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type><maml:name>None</maml:name></dev:type>
+        <maml:description><maml:para>This cmdlet emits no output.</maml:para></maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <command:examples>
+      <command:example>
+        <maml:title>Example 1: Remove a subst drive mapping</maml:title>
+        <dev:code>Remove-SubstDrive -DriveLetter X</dev:code>
+        <dev:remarks><maml:para>Removes the virtual drive mapping for X:.</maml:para></dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Example 2: Remove a mapping via pipeline from Get-SubstDrive</maml:title>
+        <dev:code>Get-SubstDrive -DriveLetter X | Remove-SubstDrive</dev:code>
+        <dev:remarks><maml:para>Pipes the DriveLetter property directly into Remove-SubstDrive.</maml:para></dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Remove-SubstDrive.html</maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+</helpItems>

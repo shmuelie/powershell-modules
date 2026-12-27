@@ -30,7 +30,7 @@
     Set-DscResourceState -Resource 'Shmuelie.Dsc/Directory' -Properties @{ Path = 'C:\repos' } -WhatIf
 #>
 function Set-DscResourceState {
-    [CmdletBinding(DefaultParameterSetName = 'ByProperties', SupportsShouldProcess)]
+    [CmdletBinding(DefaultParameterSetName = 'ByProperties', SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Dsc/Set-DscResourceState.html')]
     param(
         [Parameter(Mandatory, Position = 0)]
         [Alias('Type')]

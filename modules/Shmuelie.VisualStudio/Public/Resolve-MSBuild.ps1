@@ -59,12 +59,14 @@ function Resolve-MSBuild {
         Invokes MSBuild from the newest compatible Visual Studio 18.x instance.
 
     .LINK
+        https://shmuelie.github.io/powershell-modules/modules/Shmuelie.VisualStudio/Resolve-MSBuild.html
+    .LINK
         https://learn.microsoft.com/visualstudio/install/tools-for-managing-visual-studio-instances
 
     .LINK
         https://github.com/microsoft/setup-msbuild
     #>
-    [CmdletBinding()]
+    [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.VisualStudio/Resolve-MSBuild.html')]
     [OutputType('MSBuildInstallation', [string])]
     param(
         [Parameter(Position = 0)]

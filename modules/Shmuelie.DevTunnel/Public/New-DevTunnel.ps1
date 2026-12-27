@@ -5,7 +5,7 @@ function New-DevTunnel {
     .EXAMPLE
         New-DevTunnel -TunnelId my-tunnel -Description 'Local web service' -Label web
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.DevTunnel/New-DevTunnel.html')]
     param(
         [ValidatePattern('\A[a-zA-Z0-9][a-zA-Z0-9.-]*\z')][string]$TunnelId,
         [ValidateNotNullOrEmpty()][string]$Description,

@@ -80,7 +80,7 @@ function Update-AllPackages {
         Update-AllPackages -Provider Pip -ProviderOptions @{ Pip = @{ User = $true } } -WhatIf
         Preview outdated top-level user-installed pip packages.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.PackageManagement/Update-AllPackages.html')]
     [OutputType('Shmuelie.PackageManagement.UpdateResult')]
     param(
         [ValidateNotNullOrEmpty()]

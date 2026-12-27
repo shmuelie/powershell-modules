@@ -19,7 +19,7 @@ function Lock-Worktree {
     Get-Worktrees | Where-Object Branch -like 'user/*' | Lock-Worktree
     Locks each piped worktree by its Branch property.
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Lock-Worktree.html')]
     param(
         [Parameter(Mandatory, Position = 0, ValueFromPipelineByPropertyName)]
         [ValidateNotNullOrEmpty()]

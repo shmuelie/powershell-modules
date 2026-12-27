@@ -45,7 +45,7 @@ function Remove-Worktree {
     Get-Worktrees | Where-Object Detached | Remove-Worktree -Force
     Removes detached worktrees by their real paths from pipeline input.
     #>
-    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', DefaultParameterSetName = 'Path')]
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', DefaultParameterSetName = 'Path', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Git/Remove-Worktree.html')]
     param(
         [Parameter(Mandatory, Position = 0, ParameterSetName = 'BranchName', ValueFromPipelineByPropertyName)]
         [ValidateNotNullOrEmpty()]

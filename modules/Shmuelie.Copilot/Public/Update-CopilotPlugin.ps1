@@ -28,7 +28,7 @@ function Update-CopilotPlugin {
         Updates a specific plugin by name.
     #>
     [OutputType('CopilotPluginUpdateResult')]
-    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject')]
+    [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'ByObject', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Copilot/Update-CopilotPlugin.html')]
     param(
         [Parameter(ParameterSetName = 'ByObject', ValueFromPipeline, Mandatory)]
         [PSObject]$InputObject,

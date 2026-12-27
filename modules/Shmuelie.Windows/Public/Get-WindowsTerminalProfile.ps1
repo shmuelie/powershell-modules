@@ -29,7 +29,7 @@ function Get-WindowsTerminalProfile {
     .NOTES
         Windows only.
     #>
-    [CmdletBinding(DefaultParameterSetName = 'Current')]
+    [CmdletBinding(DefaultParameterSetName = 'Current', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Windows/Get-WindowsTerminalProfile.html')]
     param(
         [Parameter(ParameterSetName = 'ByName', Position = 0)]
         [string]$Name,
