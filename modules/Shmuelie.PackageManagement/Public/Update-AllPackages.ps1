@@ -16,6 +16,11 @@ function Update-AllPackages {
         updater with PassThru. Its update-check targets report completed
         requests, not application installation or version changes; resulting
         versions remain null. It accepts no provider options.
+        Rust is cross-platform and updates outdated rustup toolchains (plus
+        rustup itself) and cargo-installed binaries. It prefers
+        cargo-install-update when installed to preserve git, feature, and
+        registry metadata, and restricts fallback updates to plain crates.io
+        installs. It accepts no provider options.
 
         Each integration discovers targets without updating packages. ShouldProcess
         gates each target's update callback. WhatIf runs only discovery and
