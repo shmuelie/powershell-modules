@@ -32,7 +32,8 @@ Import-Module Shmuelie.DotNet
 - `Update-DotNetTool` accepts names or pipeline objects and supports local tools.
 - Bundled `DotNetToolPredictor.dll` provides fuzzy package-ID suggestions for
   `Update-DotNetTool` and `Uninstall-DotNetTool`, including local-manifest
-  awareness for `Update-DotNetTool -Local`.
+  awareness for `Update-DotNetTool -Local`. See the
+  [Command Predictor reference](Shmuelie.DotNet-predictors.md).
 - Import requires no SDK invocation and does not load Utilities.
 
 ## Compatibility with `Shmuelie.Utilities`

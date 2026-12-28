@@ -73,3 +73,8 @@ operations and changes neither resource. Detached worktrees never delete branche
 failed or declined worktree removal preserves the branch, and no remote branch
 is deleted. `-Force` keeps its existing single-`--force` worktree behavior without
 bypassing confirmation or escalating after a failure.
+
+## Interactive Capabilities Reference
+
+- [Command Predictor (`WorktreePredictor`)](Shmuelie.Git-predictors.md)
+- [Argument Completers (`git` CLI & cmdlet parameters)](Shmuelie.Git-completers.md)

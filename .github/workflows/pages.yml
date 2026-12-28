@@ -138,6 +138,42 @@ jobs:
                       throw "Missing sitemap.xml entry for '$expectedUrl'."
                   }
               }
+              $dscResources = @(if ($manifest.ContainsKey('DscResourcesToExport')) { $manifest.DscResourcesToExport | Where-Object { $_ } })
+              foreach ($res in $dscResources) {
+                  $resHtmlPath = "docs/_site/modules/$($moduleDir.Name)/DscResources/$res.html"
+                  if (-not (Test-Path -LiteralPath $resHtmlPath)) {
+                      throw "Missing generated DSC resource page: $resHtmlPath"
+                  }
+                  $resHtml = Get-Content -LiteralPath $resHtmlPath -Raw
+                  $expectedResUrl = "$baseUrl/modules/$($moduleDir.Name)/DscResources/$res.html"
+                  if (-not $resHtml.Contains("<link rel=`"canonical`" href=`"$expectedResUrl`">")) {
+                      throw "Expected canonical URL '$expectedResUrl' in $resHtmlPath."
+                  }
+                  $resDescCount = ([regex]::Matches($resHtml, '<meta name="description"')).Count
+                  if ($resDescCount -ne 1) {
+                      throw "Expected exactly 1 <meta name=`"description`"> tag in $resHtmlPath, found $resDescCount."
+                  }
+                  if (-not $sitemap.Contains("<loc>$expectedResUrl</loc>")) {
+                      throw "Missing sitemap.xml entry for '$expectedResUrl'."
+                  }
+              }
+              foreach ($capSuffix in @('-predictors', '-completers')) {
+                  $capMd = "docs/modules/$($moduleDir.Name)$capSuffix.md"
+                  if (Test-Path -LiteralPath $capMd) {
+                      $capHtmlPath = "docs/_site/modules/$($moduleDir.Name)$capSuffix.html"
+                      if (-not (Test-Path -LiteralPath $capHtmlPath)) {
+                          throw "Missing capability doc page: $capHtmlPath"
+                      }
+                      $capHtml = Get-Content -LiteralPath $capHtmlPath -Raw
+                      $expectedCapUrl = "$baseUrl/modules/$($moduleDir.Name)$capSuffix.html"
+                      if (-not $capHtml.Contains("<link rel=`"canonical`" href=`"$expectedCapUrl`">")) {
+                          throw "Expected canonical URL '$expectedCapUrl' in $capHtmlPath."
+                      }
+                      if (-not $sitemap.Contains("<loc>$expectedCapUrl</loc>")) {
+                          throw "Missing sitemap.xml entry for '$expectedCapUrl'."
+                      }
+                  }
+              }
           }
 
   build:
@@ -251,6 +287,42 @@ jobs:
                   }
                   if (-not $sitemap.Contains("<loc>$expectedUrl</loc>")) {
                       throw "Missing sitemap.xml entry for '$expectedUrl'."
+                  }
+              }
+              $dscResources = @(if ($manifest.ContainsKey('DscResourcesToExport')) { $manifest.DscResourcesToExport | Where-Object { $_ } })
+              foreach ($res in $dscResources) {
+                  $resHtmlPath = "docs/_site/modules/$($moduleDir.Name)/DscResources/$res.html"
+                  if (-not (Test-Path -LiteralPath $resHtmlPath)) {
+                      throw "Missing generated DSC resource page: $resHtmlPath"
+                  }
+                  $resHtml = Get-Content -LiteralPath $resHtmlPath -Raw
+                  $expectedResUrl = "$baseUrl/modules/$($moduleDir.Name)/DscResources/$res.html"
+                  if (-not $resHtml.Contains("<link rel=`"canonical`" href=`"$expectedResUrl`">")) {
+                      throw "Expected canonical URL '$expectedResUrl' in $resHtmlPath."
+                  }
+                  $resDescCount = ([regex]::Matches($resHtml, '<meta name="description"')).Count
+                  if ($resDescCount -ne 1) {
+                      throw "Expected exactly 1 <meta name=`"description`"> tag in $resHtmlPath, found $resDescCount."
+                  }
+                  if (-not $sitemap.Contains("<loc>$expectedResUrl</loc>")) {
+                      throw "Missing sitemap.xml entry for '$expectedResUrl'."
+                  }
+              }
+              foreach ($capSuffix in @('-predictors', '-completers')) {
+                  $capMd = "docs/modules/$($moduleDir.Name)$capSuffix.md"
+                  if (Test-Path -LiteralPath $capMd) {
+                      $capHtmlPath = "docs/_site/modules/$($moduleDir.Name)$capSuffix.html"
+                      if (-not (Test-Path -LiteralPath $capHtmlPath)) {
+                          throw "Missing capability doc page: $capHtmlPath"
+                      }
+                      $capHtml = Get-Content -LiteralPath $capHtmlPath -Raw
+                      $expectedCapUrl = "$baseUrl/modules/$($moduleDir.Name)$capSuffix.html"
+                      if (-not $capHtml.Contains("<link rel=`"canonical`" href=`"$expectedCapUrl`">")) {
+                          throw "Expected canonical URL '$expectedCapUrl' in $capHtmlPath."
+                      }
+                      if (-not $sitemap.Contains("<loc>$expectedCapUrl</loc>")) {
+                          throw "Missing sitemap.xml entry for '$expectedCapUrl'."
+                      }
                   }
               }
           }

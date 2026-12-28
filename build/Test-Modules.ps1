@@ -221,6 +221,129 @@ foreach ($module in $modules) {
     if ($modulesTocContent -notmatch "(?m)^\s*href:\s*$([regex]::Escape("$module/toc.yml"))\s*$") {
         throw "Cmdlet reference TOC docs/modules/$module/toc.yml is missing from docs/modules/toc.yml."
     }
+
+    $moduleDir = Join-Path $repoRoot 'modules' $module
+    $manifestData = Import-PowerShellDataFile -LiteralPath (Join-Path $moduleDir "$module.psd1")
+    $exportedDsc = @($manifestData.DscResourcesToExport | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    $moduleDocContent = Get-Content -LiteralPath $moduleDocPath -Raw
+
+    # 1. DSC resource docs: every exported DSC resource must have a generated page & TOC node.
+    if ($exportedDsc.Count -gt 0) {
+        if ($modulesTocContent -notmatch "(?m)^\s*href:\s*$([regex]::Escape("$module/DscResources/toc.yml"))\s*$") {
+            throw "DSC resource TOC docs/modules/$module/DscResources/toc.yml is missing from docs/modules/toc.yml."
+        }
+        foreach ($res in $exportedDsc) {
+            $resMd = Join-Path $modulesDocsRoot $module 'DscResources' "$res.md"
+            if (-not (Test-Path -LiteralPath $resMd -PathType Leaf)) {
+                throw "Missing generated DSC resource reference page: docs/modules/$module/DscResources/$res.md"
+            }
+        }
+    }
+
+    # 2. PSReadLine predictors: every module with Predictor/*.csproj must ship docs/modules/<Module>-predictors.md
+    #    documenting every ICommandPredictor subsystem GUID, wired in toc.yml and docs/modules/<Module>.md.
+    $predictorDir = Join-Path $moduleDir 'Predictor'
+    $predictorProjects = if (Test-Path -LiteralPath $predictorDir -PathType Container) {
+        @(Get-ChildItem -LiteralPath $predictorDir -Filter '*.csproj' -File)
+    } else { @() }
+    if ($predictorProjects.Count -gt 0) {
+        $predDocName = "$module-predictors.md"
+        $predDocPath = Join-Path $modulesDocsRoot $predDocName
+        if (-not (Test-Path -LiteralPath $predDocPath -PathType Leaf)) {
+            throw "Module $module ships predictor(s) ($($predictorProjects.BaseName -join ', ')) but is missing docs/modules/$predDocName."
+        }
+        if ($modulesTocContent -notmatch "(?m)^\s*href:\s*$([regex]::Escape($predDocName))\s*$") {
+            throw "Predictor doc docs/modules/$predDocName is missing from docs/modules/toc.yml."
+        }
+        if ($moduleDocContent -notmatch [regex]::Escape($predDocName)) {
+            throw "Module overview docs/modules/$module.md must link to $predDocName."
+        }
+        $predDocContent = Get-Content -LiteralPath $predDocPath -Raw
+        $predictorCsFiles = @(Get-ChildItem -LiteralPath $predictorDir -Filter '*.cs' -File -Recurse |
+            Where-Object { [System.IO.Path]::GetRelativePath($predictorDir, $_.FullName) -notmatch '(?:^|[/\\])(?:bin|obj)(?:[/\\]|$)' })
+        foreach ($cs in $predictorCsFiles) {
+            $csText = Get-Content -LiteralPath $cs.FullName -Raw
+            if ($csText -match 'ICommandPredictor') {
+                $guidMatch = [regex]::Match($csText, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')
+                if ($guidMatch.Success -and $predDocContent -notmatch [regex]::Escape($guidMatch.Value)) {
+                    throw "Predictor doc docs/modules/$predDocName is missing subsystem GUID $($guidMatch.Value) from $($cs.Name)."
+                }
+            }
+        }
+    }
+
+    # 3. Argument completers: every module registering native CLI or parameter completers must ship
+    #    docs/modules/<Module>-completers.md wired in toc.yml and docs/modules/<Module>.md, covering
+    #    every registered native CLI command name.
+    $moduleScriptFiles = @(Get-ChildItem -LiteralPath $moduleDir -Include '*.ps1', '*.psm1' -File -Recurse |
+        Where-Object { [System.IO.Path]::GetRelativePath($moduleDir, $_.FullName) -notmatch '(?:^|[/\\])(?:bin|obj)(?:[/\\]|$)' })
+    $hasCompleters = $false
+    $nativeCommands = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($sf in $moduleScriptFiles) {
+        $sfAst = [System.Management.Automation.Language.Parser]::ParseFile($sf.FullName, [ref]$null, [ref]$null)
+        $regCalls = @($sfAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -ieq 'Register-ArgumentCompleter' }, $true))
+        $attrNodes = @($sfAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.AttributeAst] -and $n.TypeName.Name -ieq 'ArgumentCompleter' }, $true))
+        if ($regCalls.Count -gt 0 -or $attrNodes.Count -gt 0) {
+            $hasCompleters = $true
+        }
+        foreach ($call in $regCalls) {
+            $isNative = @($call.CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -ieq 'Native' }).Count -gt 0
+            if ($isNative) {
+                for ($i = 1; $i -lt $call.CommandElements.Count - 1; $i++) {
+                    $el = $call.CommandElements[$i]
+                    if ($el -is [System.Management.Automation.Language.CommandParameterAst] -and $el.ParameterName -ieq 'CommandName') {
+                        $valEl = $call.CommandElements[$i + 1]
+                        if ($valEl -is [System.Management.Automation.Language.VariableExpressionAst]) {
+                            $vName = $valEl.VariablePath.UserPath
+                            $assigns = @($sfAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and $n.Left.VariablePath.UserPath -ieq $vName }, $true))
+                            foreach ($a in $assigns) {
+                                foreach ($s in @($a.Right.FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true))) {
+                                    $null = $nativeCommands.Add($s.Value)
+                                }
+                            }
+                        } else {
+                            foreach ($s in @($valEl.FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true))) {
+                                $null = $nativeCommands.Add($s.Value)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if ($hasCompleters) {
+        $compDocName = "$module-completers.md"
+        $compDocPath = Join-Path $modulesDocsRoot $compDocName
+        if (-not (Test-Path -LiteralPath $compDocPath -PathType Leaf)) {
+            throw "Module $module registers argument completers but is missing docs/modules/$compDocName."
+        }
+        if ($modulesTocContent -notmatch "(?m)^\s*href:\s*$([regex]::Escape($compDocName))\s*$") {
+            throw "Completer doc docs/modules/$compDocName is missing from docs/modules/toc.yml."
+        }
+        if ($moduleDocContent -notmatch [regex]::Escape($compDocName)) {
+            throw "Module overview docs/modules/$module.md must link to $compDocName."
+        }
+        $compDocContent = Get-Content -LiteralPath $compDocPath -Raw
+        foreach ($nativeCmd in $nativeCommands) {
+            if ($compDocContent -notmatch [regex]::Escape($nativeCmd)) {
+                throw "Completer doc docs/modules/$compDocName is missing registered native CLI command '$nativeCmd'."
+            }
+        }
+    }
+
+    # 4. Private helpers must remain excluded from generated docs.
+    $privateDir = Join-Path $moduleDir 'Private'
+    if (Test-Path -LiteralPath $privateDir -PathType Container) {
+        foreach ($privFile in @(Get-ChildItem -LiteralPath $privateDir -Filter '*.ps1' -File -Recurse)) {
+            $privAst = [System.Management.Automation.Language.Parser]::ParseFile($privFile.FullName, [ref]$null, [ref]$null)
+            foreach ($privFn in @($privAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] })) {
+                $leakedDoc = Join-Path $modulesDocsRoot $module "$($privFn.Name).md"
+                if (Test-Path -LiteralPath $leakedDoc -PathType Leaf) {
+                    throw "Private helper '$($privFn.Name)' from modules/$module/Private/ must not be documented in $leakedDoc."
+                }
+            }
+        }
+    }
 }
 
 $markdownFiles = @()

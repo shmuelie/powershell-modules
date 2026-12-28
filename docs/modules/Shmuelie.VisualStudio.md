@@ -44,3 +44,7 @@ Import-Module Shmuelie.VisualStudio
   requested environment. It retains amd64 defaults and the caller's filesystem
   directory without changing the parent environment. See the module README
   for profile migration examples.
+
+## Interactive Capabilities Reference
+
+- [Argument Completers](Shmuelie.VisualStudio-completers.md)

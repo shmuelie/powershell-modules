@@ -42,3 +42,8 @@ Import-Module Shmuelie.Dsc
   command predictor when present and suggests DSC resource `Owner/Resource`
   types with case-insensitive substring matching at the
   `-Type`/`-Resource`/`-Name` positional slot for resource wrapper commands.
+
+## Additional Reference
+
+- [Command Predictor (`DscResourcePredictor`)](Shmuelie.Dsc-predictors.md)
+- Browse every exported class-based resource under **DSC Resources** in the sidebar.

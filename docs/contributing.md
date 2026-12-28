@@ -281,11 +281,31 @@ The GitHub Pages site under `docs/` is built with
 [DocFX](https://dotnet.github.io/docfx/) (`docs/docfx.json`, `docs/toc.yml`,
 `modern` template), pinned in `.config/dotnet-tools.json`. Each catalog module
 has its own page at `docs/modules/<Module>.md` listed in `docs/modules/toc.yml`
-alongside `docs/modules/index.md`. Keep site pages authored in Markdown and
-preview or validate locally with:
+alongside `docs/modules/index.md`.
+
+Keep non-cmdlet user-facing capabilities documented alongside cmdlet reference
+pages (private helpers under `Private/` stay undocumented):
+
+- **Class-based DSC v3 resources (`DscResources/`):** Include `.SYNOPSIS`,
+  `.DESCRIPTION`, `.PROPERTY <Name>`, and `.EXAMPLE` comment help on every
+  exported `[DscResource()]` class; `build/Build-CmdletDocs.ps1` generates
+  `docs/modules/<Module>/DscResources/<Resource>.md` and `toc.yml` at build time
+  and `docs/modules/toc.yml` must include the module's **DSC Resources** node.
+- **PSReadLine command predictors (`Predictor/`):** Maintain
+  `docs/modules/<Module>-predictors.md` covering subsystem name, GUID, assembly,
+  targeted command/parameter/CLI slots, matching/quoting, data sources/caching,
+  and lifecycle; link it from `docs/modules/toc.yml` and `docs/modules/<Module>.md`.
+- **Argument completers (`Register-ArgumentCompleter` / `[ArgumentCompleter]`):**
+  Maintain `docs/modules/<Module>-completers.md` covering every registered native
+  CLI and parameter completer (values, data sources, side-effect guarantees, and
+  platform notes); link it from `docs/modules/toc.yml` and `docs/modules/<Module>.md`.
+
+`build/Test-Modules.ps1` enforces coverage for all three categories. Keep site
+pages authored in Markdown and preview or validate locally with:
 
 ```powershell
 dotnet tool restore
+.\build\Build-CmdletDocs.ps1
 dotnet docfx docs/docfx.json --warningsAsErrors
 dotnet docfx docs/docfx.json --serve
 ```
