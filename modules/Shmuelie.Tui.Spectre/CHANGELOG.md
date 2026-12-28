@@ -5,6 +5,8 @@ under [Unreleased]; versions change only when a release is cut.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-28
+
 ### Added
 - Initial `Shmuelie.Tui.Spectre` cross-platform PowerShell 7.4+ compiled module
   exposing `Spectre.Console` inside an isolated `AssemblyLoadContext` (`bin/lib/`):

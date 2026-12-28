@@ -1,6 +1,6 @@
 @{
     RootModule           = 'Shmuelie.WinRT.psm1'
-    ModuleVersion        = '0.1.0'
+    ModuleVersion        = '0.2.0'
     GUID                 = '8b4e2f7c-3a19-4d5e-9c61-7f2b8a3e104d'
     Author               = 'Shmueli Englard'
     CompanyName          = 'Shmuelie'

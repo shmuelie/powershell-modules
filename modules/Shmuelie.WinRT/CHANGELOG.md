@@ -5,6 +5,8 @@ under [Unreleased]; versions change only when a release is cut.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 ### Added
 - `Import-WinRTProjection` cmdlet to load the bundled Windows SDK WinRT
   projection (`Microsoft.Windows.SDK.NET.dll` / `WinRT.Runtime.dll`) into

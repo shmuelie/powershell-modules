@@ -3,7 +3,7 @@
 Windows-only PowerShell 7.4+ helpers for safely awaiting and converting Windows
 Runtime (WinRT) asynchronous APIs.
 
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ## Platform requirements
 
