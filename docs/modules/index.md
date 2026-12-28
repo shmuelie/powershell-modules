@@ -18,10 +18,10 @@ Each module is self-contained and independently versioned.
 | [Shmuelie.PackageManagement](Shmuelie.PackageManagement.md) | Package update orchestration; see the module README for provider availability | 0.4.0 |
 | [Shmuelie.Tui](Shmuelie.Tui.md) | Cross-platform zero-dependency VT/ANSI interactive filterable TUI selector | 0.1.0 |
 | [Shmuelie.Tui.Spectre](Shmuelie.Tui.Spectre.md) | Cross-platform `Spectre.Console` rich markup, composable widgets, progress/status/live displays, and prompts | 0.1.0 |
-| [Shmuelie.Utilities](Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points | 0.9.1 |
+| [Shmuelie.Utilities](Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points | 0.10.0 |
 | [Shmuelie.VisualStudio](Shmuelie.VisualStudio.md) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells | 0.4.1 |
 | [Shmuelie.Windows](Shmuelie.Windows.md) | Windows-only installed-apps, Terminal, WPR, and service helpers | 0.4.1 |
-| [Shmuelie.WinRT](Shmuelie.WinRT.md) | Windows-only helpers for safely awaiting and converting WinRT async APIs | 0.1.0 |
+| [Shmuelie.WinRT](Shmuelie.WinRT.md) | Windows-only helpers for safely awaiting and converting WinRT async APIs | 0.2.0 |
 
 ## Import startup cost
 

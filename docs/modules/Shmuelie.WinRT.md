@@ -8,7 +8,7 @@ description: Windows-only PowerShell 7.4+ cmdlets for safely awaiting and conver
 Windows-only PowerShell 7.4+ helpers for calling and awaiting Windows Runtime
 (WinRT) asynchronous APIs safely from scripts.
 
-**Version:** 0.1.0 ·
+**Version:** 0.2.0 ·
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.WinRT/README.md) ·
 [CHANGELOG](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.WinRT/CHANGELOG.md)
 
