@@ -79,6 +79,13 @@ docs/                             # DocFX Markdown docs site (docfx.json, toc.ym
    `docs/modules/<Module>/` directories).
 4. Update the module README command table and add an entry under `[Unreleased]`
    in that module's `CHANGELOG.md` (`### Added` / `### Fixed` / `### Changed`).
+   When adding or changing exported DSC v3 resources, bundled PSReadLine
+   predictors (`Predictor/`), or argument completers
+   (`Register-ArgumentCompleter` / `[ArgumentCompleter]`), keep their DocFX
+   reference docs up to date (`DscResources/*.ps1` comment help +
+   `docs/modules/<Module>-predictors.md` / `docs/modules/<Module>-completers.md`,
+   `docs/modules/toc.yml`, and `docs/modules/<Module>.md`; `Private/` helpers
+   remain excluded). `build/Test-Modules.ps1` enforces this coverage.
 5. Add or update tests in the same pull request (see Testing).
 6. If the change applies to the bash port, file an `upstream-parity` issue in
    `shmuelie/bash-scripts` (see [Bash port parity](#bash-port-parity)).

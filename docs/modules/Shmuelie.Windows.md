@@ -37,6 +37,11 @@ Import-Module Shmuelie.Windows
   subscribing to `PowerShell.OnIdle`.
 - `Start-WindowsPerformanceRecorder` and `Stop-WindowsPerformanceRecorder` wrap WPR tracing.
 
+## Interactive Capabilities Reference
+
+- [Command Predictors (`WindowsTerminalPredictor` & `WindowsCliPredictor`)](Shmuelie.Windows-predictors.md)
+- [Argument Completers (13 native Windows CLIs)](Shmuelie.Windows-completers.md)
+
 ## Experimental `AppInstallManager` boundary
 
 AppInstallManager is separate from these AppInstaller commands. Its five

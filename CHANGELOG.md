@@ -7,6 +7,15 @@ between releases this file tracks catalog-level changes under `[Unreleased]`.
 ## [Unreleased]
 
 ### Added
+- Detailed DocFX reference documentation and automated coverage enforcement for
+  non-cmdlet module capabilities: build-time generated class-based DSC v3
+  resource pages (`docs/modules/<Module>/DscResources/<Resource>.md`), authored
+  PSReadLine command predictor reference pages (`<Module>-predictors.md`) for
+  all 10 predictors across 8 modules, authored native CLI and parameter
+  argument completer reference pages (`<Module>-completers.md`) with cmdlet
+  parameter cross-links, and enforcement checks in `build/Test-Modules.ps1`,
+  `tests/Build.Tests.ps1`, and `.github/workflows/pages.yml` while keeping
+  `Private/` helpers excluded. (Closes #539.)
 - Build-time DocFX cmdlet reference generator (`build/Build-CmdletDocs.ps1`)
   producing module-scoped online documentation pages for all exported functions
   and compiled cmdlets across all catalog modules, wired `HelpUri` and

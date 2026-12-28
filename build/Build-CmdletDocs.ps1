@@ -613,8 +613,345 @@ function Get-CompiledCommandDoc {
     }
 }
 
-function ConvertTo-CmdletMarkdown {
+function Get-ModuleParameterCompleterIndex {
+    param(
+        [Parameter(Mandatory)][string]$ModuleDir,
+        [Parameter(Mandatory)][string]$ModuleName
+    )
+
+    $index = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+
+    $psm1Path = Join-Path $ModuleDir "$ModuleName.psm1"
+    if (Test-Path -LiteralPath $psm1Path -PathType Leaf) {
+        $tokens = $null
+        $parseErrors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($psm1Path, [ref]$tokens, [ref]$parseErrors)
+        if ($parseErrors.Count -eq 0) {
+            $calls = @($ast.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                $node.GetCommandName() -ieq 'Register-ArgumentCompleter'
+            }, $true))
+            foreach ($call in $calls) {
+                $isNative = $false
+                $cmdNames = [System.Collections.Generic.List[string]]::new()
+                $paramNames = [System.Collections.Generic.List[string]]::new()
+                $elems = $call.CommandElements
+                for ($i = 1; $i -lt $elems.Count; $i++) {
+                    if ($elems[$i] -is [System.Management.Automation.Language.CommandParameterAst]) {
+                        $p = $elems[$i].ParameterName
+                        if ($p -ieq 'Native') { $isNative = $true; continue }
+                        if (($p -ieq 'CommandName' -or $p -ieq 'ParameterName') -and ($i + 1) -lt $elems.Count) {
+                            $valAst = $elems[$i + 1]
+                            $extracted = @($valAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) |
+                                ForEach-Object { $_.Value })
+                            if ($p -ieq 'CommandName') {
+                                foreach ($v in $extracted) { $cmdNames.Add($v) }
+                            } else {
+                                if ($extracted.Count -gt 0) {
+                                    foreach ($v in $extracted) { $paramNames.Add($v) }
+                                } elseif ($valAst -is [System.Management.Automation.Language.VariableExpressionAst]) {
+                                    # Handle `foreach ($var in 'A', 'B') { Register-ArgumentCompleter ... -ParameterName $var }`
+                                    $varName = $valAst.VariablePath.UserPath
+                                    $ancestor = $call.Parent
+                                    while ($null -ne $ancestor) {
+                                        if ($ancestor -is [System.Management.Automation.Language.ForEachStatementAst] -and
+                                            $ancestor.Variable.VariablePath.UserPath -ieq $varName) {
+                                            foreach ($s in @($ancestor.Condition.FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true))) {
+                                                $paramNames.Add($s.Value)
+                                            }
+                                            break
+                                        }
+                                        $ancestor = $ancestor.Parent
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (-not $isNative) {
+                    foreach ($c in $cmdNames) {
+                        foreach ($pName in $paramNames) {
+                            $null = $index.Add("$c`:$pName")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    $publicDir = Join-Path $ModuleDir 'Public'
+    if (Test-Path -LiteralPath $publicDir -PathType Container) {
+        foreach ($file in @(Get-ChildItem -LiteralPath $publicDir -Filter '*.ps1' -File)) {
+            $cmdName = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
+            $tokens = $null
+            $parseErrors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count -gt 0) { continue }
+            $attrs = @($ast.FindAll({
+                param($n)
+                $n -is [System.Management.Automation.Language.AttributeAst] -and
+                $n.TypeName.Name -ieq 'ArgumentCompleter'
+            }, $true))
+            foreach ($attr in $attrs) {
+                if ($attr.Parent -is [System.Management.Automation.Language.ParameterAst]) {
+                    $pName = $attr.Parent.Name.VariablePath.UserPath
+                    $null = $index.Add("$cmdName`:$pName")
+                }
+            }
+        }
+    }
+
+    return $index
+}
+
+function Parse-DscResourceCommentHelp {
+    param([Parameter(Mandatory)][string]$RawContent)
+
+    $blockMatch = [regex]::Match($RawContent, '(?s)<#(.*?)#>')
+    $result = @{
+        Synopsis    = ''
+        Description = ''
+        Notes       = ''
+        Properties  = @{}
+        Examples    = [System.Collections.Generic.List[string]]::new()
+    }
+    if (-not $blockMatch.Success) { return $result }
+
+    $lines = @($blockMatch.Groups[1].Value -split '\r?\n')
+    $currentSection = $null
+    $currentKey = $null
+    $buffer = [System.Collections.Generic.List[string]]::new()
+
+    $flush = {
+        $text = Format-HelpTextBlock -Text ($buffer -join "`n")
+        if ($currentSection -and -not [string]::IsNullOrWhiteSpace($text)) {
+            switch ($currentSection) {
+                'SYNOPSIS'    { $result.Synopsis = $text }
+                'DESCRIPTION' { $result.Description = $text }
+                'NOTES'       { $result.Notes = $text }
+                'PROPERTY'    { if ($currentKey) { $result.Properties[$currentKey.ToUpperInvariant()] = $text } }
+                'EXAMPLE'     { $result.Examples.Add($text) }
+            }
+        }
+        $buffer.Clear()
+    }
+
+    foreach ($line in $lines) {
+        if ($line -match '^\s*\.(SYNOPSIS|DESCRIPTION|NOTES|EXAMPLE)\s*$') {
+            & $flush
+            $currentSection = $Matches[1].ToUpperInvariant()
+            $currentKey = $null
+        } elseif ($line -match '^\s*\.PROPERTY\s+([A-Za-z0-9_]+)\s*$') {
+            & $flush
+            $currentSection = 'PROPERTY'
+            $currentKey = $Matches[1]
+        } else {
+            $buffer.Add($line)
+        }
+    }
+    & $flush
+
+    return $result
+}
+
+function Get-DscResourceDoc {
+    param(
+        [Parameter(Mandatory)][string]$ModuleName,
+        [Parameter(Mandatory)][string]$ResourceName,
+        [Parameter(Mandatory)][string]$FilePath
+    )
+
+    $raw = Get-Content -LiteralPath $FilePath -Raw
+    $tokens = $null
+    $parseErrors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($FilePath, [ref]$tokens, [ref]$parseErrors)
+    if ($parseErrors.Count -gt 0) {
+        throw "Parse errors in DSC resource '$FilePath': $($parseErrors.Message -join '; ')"
+    }
+    $typeAst = $ast.EndBlock.Statements |
+        Where-Object {
+            $_ -is [System.Management.Automation.Language.TypeDefinitionAst] -and
+            $_.Name -ceq $ResourceName -and
+            @($_.Attributes | Where-Object { $_.TypeName.Name -eq 'DscResource' }).Count -gt 0
+        } | Select-Object -First 1
+    if (-not $typeAst) {
+        throw "DSC resource class '$ResourceName' not found in '$FilePath'."
+    }
+
+    $help = Parse-DscResourceCommentHelp -RawContent $raw
+    if ([string]::IsNullOrWhiteSpace($help.Synopsis)) {
+        throw "Missing .SYNOPSIS comment help on DSC resource $ModuleName/$ResourceName ($FilePath)."
+    }
+    if ($help.Examples.Count -eq 0) {
+        throw "Missing .EXAMPLE comment help on DSC resource $ModuleName/$ResourceName ($FilePath)."
+    }
+
+    $properties = [System.Collections.Generic.List[object]]::new()
+    foreach ($member in @($typeAst.Members | Where-Object { $_ -is [System.Management.Automation.Language.PropertyMemberAst] })) {
+        $pName = $member.Name
+        $pType = if ($member.PropertyType) { $member.PropertyType.TypeName.Name } else { 'Object' }
+        $role = 'Optional'
+        $constraints = [System.Collections.Generic.List[string]]::new()
+        foreach ($attr in @($member.Attributes)) {
+            $attrName = $attr.TypeName.Name
+            if ($attrName -ieq 'DscProperty') {
+                $roleArgs = @($attr.PositionalArguments | ForEach-Object { $_.Extent.Text.Trim() })
+                $namedArgs = @($attr.NamedArguments | ForEach-Object { $_.ArgumentName })
+                $allRoleTokens = @($roleArgs + $namedArgs)
+                if ($allRoleTokens -contains 'Key') { $role = 'Key' }
+                elseif ($allRoleTokens -contains 'Mandatory') { $role = 'Mandatory' }
+                elseif ($allRoleTokens -contains 'NotConfigurable') { $role = 'Read-only (`NotConfigurable`)' }
+                else { $role = 'Optional' }
+            } elseif ($attrName -ieq 'ValidateSet') {
+                $vals = @($attr.PositionalArguments | ForEach-Object {
+                    if ($_ -is [System.Management.Automation.Language.StringConstantExpressionAst]) { "``$($_.Value)``" }
+                    else { "``$($_.Extent.Text)``" }
+                })
+                if ($vals.Count -gt 0) { $constraints.Add("Allowed: $($vals -join ', ')") }
+            } elseif ($attrName -ieq 'ValidateRange') {
+                $vals = @($attr.PositionalArguments | ForEach-Object { $_.Extent.Text })
+                if ($vals.Count -eq 2) { $constraints.Add("Range: ``$($vals[0])..$($vals[1])``") }
+            } elseif ($attrName -ieq 'ValidateNotNullOrEmpty') {
+                $constraints.Add('Non-empty')
+            }
+        }
+        $defaultVal = if ($member.InitialValue) { $member.InitialValue.Extent.Text.Trim() } else { '' }
+        $pDesc = if ($help.Properties.ContainsKey($pName.ToUpperInvariant())) { $help.Properties[$pName.ToUpperInvariant()] } else { '' }
+        if ($constraints.Count -gt 0) {
+            $cText = $constraints -join '; '
+            $pDesc = if ($pDesc) { "$pDesc ($cText)" } else { $cText }
+        }
+        $properties.Add([pscustomobject]@{
+            Name         = $pName
+            Type         = $pType
+            Role         = $role
+            DefaultValue = $defaultVal
+            Description  = $pDesc
+        })
+    }
+
+    $methods = @($typeAst.Members | Where-Object { $_ -is [System.Management.Automation.Language.FunctionMemberAst] } | ForEach-Object { $_.Name })
+    $windowsOnly = ($raw -match 'Assert-DscWindowsPlatform')
+
+    [pscustomobject]@{
+        Module       = $ModuleName
+        Name         = $ResourceName
+        ResourceType = "$ModuleName/$ResourceName"
+        Synopsis     = $help.Synopsis
+        Description  = $help.Description
+        Notes        = $help.Notes
+        Properties   = @($properties)
+        Methods      = $methods
+        Examples     = @($help.Examples)
+        WindowsOnly  = $windowsOnly
+        SourcePath   = [System.IO.Path]::GetRelativePath($repoRoot, $FilePath).Replace('\', '/')
+    }
+}
+
+function ConvertTo-DscResourceMarkdown {
     param([Parameter(Mandatory)][psobject]$Doc)
+
+    $sb = [System.Text.StringBuilder]::new()
+    $null = $sb.AppendLine('---')
+    $null = $sb.AppendLine("title: $(ConvertTo-YamlDoubleQuoted $Doc.ResourceType)")
+    $null = $sb.AppendLine("description: $(ConvertTo-YamlDoubleQuoted $Doc.Synopsis)")
+    $null = $sb.AppendLine('_disableContribution: true')
+    $null = $sb.AppendLine('---')
+    $null = $sb.AppendLine()
+    $null = $sb.AppendLine("# $($Doc.ResourceType)")
+    $null = $sb.AppendLine()
+    $sourceUrl = "https://github.com/shmuelie/powershell-modules/blob/main/$($Doc.SourcePath)"
+    $null = $sb.AppendLine("**Module:** [$($Doc.Module)](../../$($Doc.Module).md) · **Kind:** PowerShell class-based DSC v3 resource · **Source:** [``$($Doc.SourcePath)``]($sourceUrl)")
+    $null = $sb.AppendLine()
+    $null = $sb.AppendLine('## Synopsis')
+    $null = $sb.AppendLine()
+    $null = $sb.AppendLine($Doc.Synopsis)
+    $null = $sb.AppendLine()
+
+    if (-not [string]::IsNullOrWhiteSpace($Doc.Description)) {
+        $null = $sb.AppendLine('## Description')
+        $null = $sb.AppendLine()
+        $null = $sb.AppendLine($Doc.Description)
+        $null = $sb.AppendLine()
+    }
+
+    $propList = @($Doc.Properties)
+    if ($propList.Count -gt 0) {
+        $null = $sb.AppendLine('## Properties')
+        $null = $sb.AppendLine()
+        $null = $sb.AppendLine('| Property | Type | Role | Default | Description |')
+        $null = $sb.AppendLine('|---|---|---|---|---|')
+        foreach ($p in $propList) {
+            $defCell = if (-not [string]::IsNullOrWhiteSpace($p.DefaultValue)) { "``$(ConvertTo-MarkdownTableCell $p.DefaultValue)``" } else { 'None' }
+            $descCell = ConvertTo-MarkdownTableCell $p.Description
+            $null = $sb.AppendLine("| ``$($p.Name)`` | ``$(ConvertTo-MarkdownTableCell $p.Type)`` | $($p.Role) | $defCell | $descCell |")
+        }
+        $null = $sb.AppendLine()
+    }
+
+    $null = $sb.AppendLine('## Operations (`Get` / `Test` / `Set`)')
+    $null = $sb.AppendLine()
+    $hasGet = $Doc.Methods -contains 'Get'
+    $hasTest = $Doc.Methods -contains 'Test'
+    $hasSet = $Doc.Methods -contains 'Set'
+    if ($hasGet) {
+        $null = $sb.AppendLine("- **`Get()`** — Inspects the current system state for the configured key/target properties and returns a populated ``$($Doc.Name)`` instance without mutating system state.")
+    }
+    if ($hasTest) {
+        $null = $sb.AppendLine('- **`Test()`** — Evaluates whether the target matches the desired properties and returns `$true` when compliant or `$false` when `Set()` is required.')
+    }
+    if ($hasSet) {
+        $null = $sb.AppendLine('- **`Set()`** — Applies the desired configuration idempotently, short-circuiting when `Test()` already reports compliance.')
+    }
+    $null = $sb.AppendLine()
+
+    $exampleList = @($Doc.Examples)
+    if ($exampleList.Count -gt 0) {
+        $null = $sb.AppendLine('## Examples')
+        $null = $sb.AppendLine()
+        $idx = 0
+        foreach ($ex in $exampleList) {
+            $idx++
+            $null = $sb.AppendLine("### Example $idx")
+            $null = $sb.AppendLine()
+            $null = $sb.AppendLine('```yaml')
+            $null = $sb.AppendLine($ex)
+            $null = $sb.AppendLine('```')
+            $null = $sb.AppendLine()
+        }
+    }
+
+    $null = $sb.AppendLine('## Requirements')
+    $null = $sb.AppendLine()
+    $null = $sb.AppendLine('- PowerShell 7.4+ with DSC v3 (`Microsoft.DSC/PowerShell` adapter) or `using module ' + $Doc.Module + '`.')
+    if ($Doc.WindowsOnly) {
+        $null = $sb.AppendLine('- **Windows only** — fails closed on non-Windows platforms.')
+    } else {
+        $null = $sb.AppendLine('- **Cross-platform** (Windows, Linux, and macOS where external CLI prerequisites are available).')
+    }
+    $null = $sb.AppendLine()
+
+    if (-not [string]::IsNullOrWhiteSpace($Doc.Notes)) {
+        $null = $sb.AppendLine('## Notes')
+        $null = $sb.AppendLine()
+        $null = $sb.AppendLine($Doc.Notes)
+        $null = $sb.AppendLine()
+    }
+
+    $null = $sb.AppendLine('## Related Links')
+    $null = $sb.AppendLine()
+    $null = $sb.AppendLine("- [$($Doc.Module) module overview](../../$($Doc.Module).md)")
+
+    return $sb.ToString()
+}
+
+function ConvertTo-CmdletMarkdown {
+    param(
+        [Parameter(Mandatory)][psobject]$Doc,
+        [System.Collections.Generic.HashSet[string]]$CompleterIndex,
+        [bool]$HasCompleterDoc = $false
+    )
 
     $sb = [System.Text.StringBuilder]::new()
     $null = $sb.AppendLine('---')
@@ -676,6 +1013,7 @@ function ConvertTo-CmdletMarkdown {
         }
     }
 
+    $hasAnyCompleter = $false
     $paramList = @($Doc.Parameters)
     if ($paramList.Count -gt 0) {
         $null = $sb.AppendLine('## Parameters')
@@ -690,6 +1028,8 @@ function ConvertTo-CmdletMarkdown {
             $pAliases = @($p.Aliases)
             $aliasCell = if ($pAliases.Count -gt 0) { ($pAliases | ForEach-Object { "``$_``" }) -join ', ' } else { 'None' }
             $defaultCell = if (-not [string]::IsNullOrWhiteSpace($p.DefaultValue)) { "``$(ConvertTo-MarkdownTableCell $p.DefaultValue)``" } else { 'None' }
+            $paramCompleted = ($null -ne $CompleterIndex) -and $CompleterIndex.Contains("$($Doc.Name)`:$($p.Name)")
+            if ($paramCompleted) { $hasAnyCompleter = $true }
             $null = $sb.AppendLine('| Property | Value |')
             $null = $sb.AppendLine('|---|---|')
             $null = $sb.AppendLine("| Type | ``$(ConvertTo-MarkdownTableCell $p.Type)`` |")
@@ -699,6 +1039,10 @@ function ConvertTo-CmdletMarkdown {
             $null = $sb.AppendLine("| Accept wildcard characters | $(ConvertTo-MarkdownTableCell $p.AcceptsWildcards) |")
             $null = $sb.AppendLine("| Default value | $defaultCell |")
             $null = $sb.AppendLine("| Aliases | $aliasCell |")
+            if ($paramCompleted) {
+                $compCell = if ($HasCompleterDoc) { "[Argument completer](../$($Doc.Module)-completers.md)" } else { 'Supported' }
+                $null = $sb.AppendLine("| Tab completion | $compCell |")
+            }
             $null = $sb.AppendLine()
         }
     }
@@ -733,6 +1077,9 @@ function ConvertTo-CmdletMarkdown {
     $null = $sb.AppendLine('## Related Links')
     $null = $sb.AppendLine()
     $null = $sb.AppendLine("- [$($Doc.Module) module overview](../$($Doc.Module).md)")
+    if ($hasAnyCompleter -and $HasCompleterDoc) {
+        $null = $sb.AppendLine("- [$($Doc.Module) argument completers](../$($Doc.Module)-completers.md)")
+    }
     foreach ($lnk in @($Doc.Links)) {
         if ($lnk.Uri -match '^https?://') {
             $null = $sb.AppendLine("- [$($lnk.Text)]($($lnk.Uri))")
@@ -745,6 +1092,7 @@ function ConvertTo-CmdletMarkdown {
 }
 
 $totalCommands = 0
+$totalDscResources = 0
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
 foreach ($moduleName in $targetModules) {
@@ -752,9 +1100,12 @@ foreach ($moduleName in $targetModules) {
     $manifestPath = Join-Path $moduleDir "$moduleName.psd1"
     $manifest = Import-PowerShellDataFile -LiteralPath $manifestPath
 
-    $exportedFunctions = @($manifest.FunctionsToExport | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    $exportedCmdlets = @($manifest.CmdletsToExport | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    $exportedFunctions = @(if ($manifest.ContainsKey('FunctionsToExport')) { $manifest.FunctionsToExport | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } })
+    $exportedCmdlets = @(if ($manifest.ContainsKey('CmdletsToExport')) { $manifest.CmdletsToExport | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } })
+    $exportedDscResources = @(if ($manifest.ContainsKey('DscResourcesToExport')) { $manifest.DscResourcesToExport | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } })
     $mamlIndex = if ($exportedCmdlets.Count -gt 0) { Get-CompiledModuleMamlIndex -ModuleDir $moduleDir } else { @{} }
+    $completerIndex = Get-ModuleParameterCompleterIndex -ModuleDir $moduleDir -ModuleName $moduleName
+    $hasCompleterDoc = Test-Path -LiteralPath (Join-Path $repoRoot 'docs' 'modules' "$moduleName-completers.md") -PathType Leaf
 
     $commandDocs = [System.Collections.Generic.List[object]]::new()
     foreach ($fnName in $exportedFunctions) {
@@ -776,7 +1127,7 @@ foreach ($moduleName in $targetModules) {
 
     $tocSb = [System.Text.StringBuilder]::new()
     foreach ($doc in $sortedDocs) {
-        $mdContent = ConvertTo-CmdletMarkdown -Doc $doc
+        $mdContent = ConvertTo-CmdletMarkdown -Doc $doc -CompleterIndex $completerIndex -HasCompleterDoc $hasCompleterDoc
         $mdPath = Join-Path $moduleOutDir "$($doc.Name).md"
         [System.IO.File]::WriteAllText($mdPath, $mdContent, $utf8NoBom)
         $null = $tocSb.AppendLine("- name: $($doc.Name)")
@@ -785,6 +1136,22 @@ foreach ($moduleName in $targetModules) {
     }
     $tocPath = Join-Path $moduleOutDir 'toc.yml'
     [System.IO.File]::WriteAllText($tocPath, $tocSb.ToString(), $utf8NoBom)
+
+    if ($exportedDscResources.Count -gt 0) {
+        $dscOutDir = Join-Path $moduleOutDir 'DscResources'
+        New-Item -Path $dscOutDir -ItemType Directory -Force | Out-Null
+        $dscTocSb = [System.Text.StringBuilder]::new()
+        foreach ($resName in @($exportedDscResources | Sort-Object)) {
+            $resPath = Join-Path $moduleDir 'DscResources' "$resName.ps1"
+            $dscDoc = Get-DscResourceDoc -ModuleName $moduleName -ResourceName $resName -FilePath $resPath
+            $dscMd = ConvertTo-DscResourceMarkdown -Doc $dscDoc
+            [System.IO.File]::WriteAllText((Join-Path $dscOutDir "$resName.md"), $dscMd, $utf8NoBom)
+            $null = $dscTocSb.AppendLine("- name: $resName")
+            $null = $dscTocSb.AppendLine("  href: $resName.md")
+            $totalDscResources++
+        }
+        [System.IO.File]::WriteAllText((Join-Path $dscOutDir 'toc.yml'), $dscTocSb.ToString(), $utf8NoBom)
+    }
 }
 
-Write-Information "Generated $totalCommands cmdlet reference pages across $($targetModules.Count) modules in '$docsModulesRoot'." -InformationAction Continue
+Write-Information "Generated $totalCommands cmdlet reference pages and $totalDscResources DSC resource reference pages across $($targetModules.Count) modules in '$docsModulesRoot'." -InformationAction Continue
