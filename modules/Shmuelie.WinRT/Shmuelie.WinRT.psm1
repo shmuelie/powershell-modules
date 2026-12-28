@@ -8,7 +8,7 @@ $exportedCmdlets = @()
 $binaryModule = Join-Path $PSScriptRoot 'bin' 'Shmuelie.WinRT.Cmdlets.dll'
 if (Test-Path -LiteralPath $binaryModule -PathType Leaf) {
     Import-Module -Name $binaryModule -Force -ErrorAction Stop
-    $exportedCmdlets = @('ConvertTo-WinRTTask', 'Wait-WinRTAsync')
+    $exportedCmdlets = @('ConvertTo-WinRTTask', 'Get-WinRTType', 'Import-WinRTProjection', 'Wait-WinRTAsync')
 }
 
 $exportParams = @{}
