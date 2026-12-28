@@ -31,3 +31,8 @@ Import-Module Shmuelie.Utilities
   PSReadLine fuzzy predictions and tab completion for OpenSSH (`ssh`, `scp`,
   `sftp`, `ssh-add`, `ssh-keygen`), `tar`, and `curl` using local read-only
   metadata with safe literal quoting and no `PowerShell.OnIdle` subscriptions.
+
+## Interactive Capabilities Reference
+
+- [Command Predictors (`VsCodePredictor` & `UtilitiesCliPredictor`)](Shmuelie.Utilities-predictors.md)
+- [Argument Completers (OpenSSH, `tar`, `curl`, and VS Code parameters)](Shmuelie.Utilities-completers.md)

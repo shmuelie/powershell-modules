@@ -794,3 +794,78 @@ foreach (`$c in `$expectedCmdlets) {
         ($out | Select-Object -Last 1) | Should -Be 'OK'
     }
 }
+
+Describe 'Non-cmdlet capability docs (DSC resources, predictors, completers)' {
+    It 'generates DSC resource reference pages and TOCs for every exported DSC resource while excluding Private helpers' {
+        $outRoot = Join-Path $TestDrive 'non-cmdlet-docs'
+        New-Item -Path $outRoot -ItemType Directory -Force | Out-Null
+
+        & (Join-Path $script:repoRoot 'build' 'Build-CmdletDocs.ps1') -OutputRoot $outRoot
+
+        $dscManifest = Import-PowerShellDataFile -LiteralPath (Join-Path $script:repoRoot 'modules' 'Shmuelie.Dsc' 'Shmuelie.Dsc.psd1')
+        $exportedDsc = @($dscManifest.DscResourcesToExport | Where-Object { $_ })
+        $exportedDsc.Count | Should -BeGreaterThan 0
+
+        $dscTocPath = Join-Path $outRoot 'Shmuelie.Dsc' 'DscResources' 'toc.yml'
+        Test-Path -LiteralPath $dscTocPath -PathType Leaf | Should -BeTrue
+        $dscToc = Get-Content -LiteralPath $dscTocPath -Raw
+
+        foreach ($res in $exportedDsc) {
+            $resMdPath = Join-Path $outRoot 'Shmuelie.Dsc' 'DscResources' "$res.md"
+            Test-Path -LiteralPath $resMdPath -PathType Leaf | Should -BeTrue -Because "Shmuelie.Dsc/$res must have a generated DSC resource page"
+            $md = Get-Content -LiteralPath $resMdPath -Raw
+            $md | Should -Match "(?m)^# Shmuelie\.Dsc/$([regex]::Escape($res))\r?$"
+            $md | Should -Match '(?m)^## Properties\r?$'
+            $md | Should -Match '(?m)^## Operations \(`Get` / `Test` / `Set`\)\r?$'
+            $md | Should -Match '(?m)^## Examples\r?$'
+            $dscToc | Should -Match "(?m)^\s*href:\s*$([regex]::Escape("$res.md"))\s*\r?$"
+        }
+
+        # Verify parameter completers are cross-linked on cmdlet reference pages
+        $setRepoMd = Get-Content -LiteralPath (Join-Path $outRoot 'Shmuelie.Git' 'Set-Repository.md') -Raw
+        $setRepoMd | Should -Match 'Tab completion.*Shmuelie\.Git-completers\.md'
+        $startVsCodeMd = Get-Content -LiteralPath (Join-Path $outRoot 'Shmuelie.Utilities' 'Start-VsCode.md') -Raw
+        $startVsCodeMd | Should -Match 'Tab completion.*Shmuelie\.Utilities-completers\.md'
+
+        # Verify Private/ helpers are excluded from generated docs
+        foreach ($moduleDir in Get-ChildItem -LiteralPath (Join-Path $script:repoRoot 'modules') -Directory) {
+            $privDir = Join-Path $moduleDir.FullName 'Private'
+            if (-not (Test-Path -LiteralPath $privDir -PathType Container)) { continue }
+            foreach ($pf in Get-ChildItem -LiteralPath $privDir -Filter '*.ps1' -File -Recurse) {
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($pf.FullName, [ref]$null, [ref]$null)
+                foreach ($fn in @($ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] })) {
+                    Test-Path -LiteralPath (Join-Path $outRoot $moduleDir.Name "$($fn.Name).md") | Should -BeFalse -Because "Private helper $($fn.Name) must stay excluded from docs"
+                }
+            }
+        }
+    }
+
+    It 'documents every bundled predictor GUID and every module registering argument completers in docs/modules/toc.yml' {
+        $docsModules = Join-Path $script:repoRoot 'docs' 'modules'
+        $tocRaw = Get-Content -LiteralPath (Join-Path $docsModules 'toc.yml') -Raw
+        $modulesRoot = Join-Path $script:repoRoot 'modules'
+
+        foreach ($moduleDir in Get-ChildItem -LiteralPath $modulesRoot -Directory) {
+            $mod = $moduleDir.Name
+            $predDir = Join-Path $moduleDir.FullName 'Predictor'
+            if ((Test-Path -LiteralPath $predDir -PathType Container) -and @(Get-ChildItem -LiteralPath $predDir -Filter '*.csproj' -File).Count -gt 0) {
+                $predDoc = Join-Path $docsModules "$mod-predictors.md"
+                Test-Path -LiteralPath $predDoc -PathType Leaf | Should -BeTrue
+                $tocRaw | Should -Match "(?m)^\s*href:\s*$([regex]::Escape("$mod-predictors.md"))\s*\r?$"
+                $predContent = Get-Content -LiteralPath $predDoc -Raw
+                foreach ($cs in Get-ChildItem -LiteralPath $predDir -Filter '*.cs' -File -Recurse | Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' }) {
+                    $csText = Get-Content -LiteralPath $cs.FullName -Raw
+                    if ($csText -match 'ICommandPredictor') {
+                        $g = [regex]::Match($csText, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}').Value
+                        $predContent | Should -Match ([regex]::Escape($g)) -Because "$mod-predictors.md must document GUID $g from $($cs.Name)"
+                    }
+                }
+            }
+        }
+
+        foreach ($expectedCompMod in @('Shmuelie.Copilot', 'Shmuelie.Git', 'Shmuelie.PackageManagement', 'Shmuelie.Utilities', 'Shmuelie.VisualStudio', 'Shmuelie.Windows')) {
+            Test-Path -LiteralPath (Join-Path $docsModules "$expectedCompMod-completers.md") -PathType Leaf | Should -BeTrue
+            $tocRaw | Should -Match "(?m)^\s*href:\s*$([regex]::Escape("$expectedCompMod-completers.md"))\s*\r?$"
+        }
+    }
+}

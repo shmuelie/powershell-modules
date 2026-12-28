@@ -27,3 +27,4 @@ Import-Module Shmuelie.Node
 - Bundled `NodePredictor.dll` adds fuzzy PSReadLine command prediction for
   `Set-NodeVersion`, `Uninstall-NodeVersion`, `Remove-NodeAlias`, and
   `Update-NpmPackage` value slots, with safe quoting for scoped package names.
+  See the [Command Predictor reference](Shmuelie.Node-predictors.md).

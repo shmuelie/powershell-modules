@@ -74,24 +74,101 @@ Describe 'Get-SessionTitle' {
 }
 
 Describe 'New-GlobalConstant' {
-    It 'creates a global constant with the supplied value' {
+    It 'creates a global constant without AllScope by default' {
         $name = 'ShmuelieTest_' + [guid]::NewGuid().ToString('N')
         New-GlobalConstant $name 42
-        (Get-Variable -Name $name -Scope Global -ValueOnly) | Should -Be 42
+        $var = Get-Variable -Name $name -Scope Global
+        $var.Value | Should -Be 42
+        ($var.Options -band [System.Management.Automation.ScopedItemOptions]::Constant) | Should -Be ([System.Management.Automation.ScopedItemOptions]::Constant)
+        ($var.Options -band [System.Management.Automation.ScopedItemOptions]::AllScope) | Should -Be ([System.Management.Automation.ScopedItemOptions]::None)
     }
 
-    It 'makes the variable read-only' {
+    It 'remains readable from child scopes' {
+        $name = 'ShmuelieTest_' + [guid]::NewGuid().ToString('N')
+        New-GlobalConstant $name 'shared-value'
+        $reader = [scriptblock]::Create("`$$name")
+        (& $reader) | Should -Be 'shared-value'
+    }
+
+    It 'prevents reassignment in the global scope' {
         $name = 'ShmuelieTest_' + [guid]::NewGuid().ToString('N')
         New-GlobalConstant $name 'locked'
-        { Set-Variable -Name $name -Value 'other' -Scope Global } | Should -Throw
+        { Set-Variable -Name $name -Value 'other' -Scope Global -ErrorAction Stop } | Should -Throw
+        $assignGlobal = [scriptblock]::Create("`$global:$name = 'other'")
+        $assignGlobal | Should -Throw
+    }
+
+    It 'allows local shadowing inside a function without modifying the global constant' {
+        $name = 'ShmuelieTest_' + [guid]::NewGuid().ToString('N')
+        $lowerName = $name.ToLowerInvariant()
+        $manifestPath = (Join-Path $PSScriptRoot '..' 'modules' 'Shmuelie.Utilities' 'Shmuelie.Utilities.psd1').Replace("'", "''")
+        $ps = [powershell]::Create()
+        try {
+            $null = $ps.AddScript(@"
+Import-Module '$manifestPath' -Force
+New-GlobalConstant '$name' 'global-value'
+function Test-Shadow {
+    `$$lowerName = 'local-value'
+    return `$$lowerName
+}
+[pscustomobject]@{
+    Local  = Test-Shadow
+    Global = (Get-Variable -Name '$name' -Scope Global -ValueOnly)
+}
+"@)
+            $result = $ps.Invoke()
+            $ps.HadErrors | Should -BeFalse
+            $result[0].Local | Should -Be 'local-value'
+            $result[0].Global | Should -Be 'global-value'
+        } finally {
+            $ps.Dispose()
+        }
+    }
+
+    It 'applies AllScope when -AllScope is specified' {
+        $name = 'ShmuelieTest_' + [guid]::NewGuid().ToString('N')
+        New-GlobalConstant $name 'propagated' -AllScope
+        $var = Get-Variable -Name $name -Scope Global
+        ($var.Options -band [System.Management.Automation.ScopedItemOptions]::Constant) | Should -Be ([System.Management.Automation.ScopedItemOptions]::Constant)
+        ($var.Options -band [System.Management.Automation.ScopedItemOptions]::AllScope) | Should -Be ([System.Management.Automation.ScopedItemOptions]::AllScope)
+
+        $manifestPath = (Join-Path $PSScriptRoot '..' 'modules' 'Shmuelie.Utilities' 'Shmuelie.Utilities.psd1').Replace("'", "''")
+        $ps = [powershell]::Create()
+        try {
+            $null = $ps.AddScript(@"
+`$ErrorActionPreference = 'Stop'
+Import-Module '$manifestPath' -Force
+New-GlobalConstant '$name' 'propagated' -AllScope
+function Test-Shadow {
+    `$$name = 'local-value'
+}
+Test-Shadow
+"@)
+            { $ps.Invoke() } | Should -Throw -ExpectedMessage '*read-only or constant*'
+        } finally {
+            $ps.Dispose()
+        }
     }
 }
 
 Describe 'New-PathVariable' {
-    It 'creates the variable when the path exists' {
+    It 'creates a global constant without AllScope when the path exists' {
         $name = 'ShmuelieTest_' + [guid]::NewGuid().ToString('N')
+        $lowerName = $name.ToLowerInvariant()
         New-PathVariable $name $TestDrive
+        $var = Get-Variable -Name $name -Scope Global
+        $var.Value | Should -Be "$TestDrive"
+        ($var.Options -band [System.Management.Automation.ScopedItemOptions]::AllScope) | Should -Be ([System.Management.Automation.ScopedItemOptions]::None)
+        $shadowFn = [scriptblock]::Create("`$$lowerName = 'local-path'; `$$lowerName")
+        (& $shadowFn) | Should -Be 'local-path'
         (Get-Variable -Name $name -Scope Global -ValueOnly) | Should -Be "$TestDrive"
+    }
+
+    It 'forwards -AllScope when specified' {
+        $name = 'ShmuelieTest_' + [guid]::NewGuid().ToString('N')
+        New-PathVariable $name $TestDrive -AllScope
+        $var = Get-Variable -Name $name -Scope Global
+        ($var.Options -band [System.Management.Automation.ScopedItemOptions]::AllScope) | Should -Be ([System.Management.Automation.ScopedItemOptions]::AllScope)
     }
 
     It 'does not create the variable when the path is missing' {

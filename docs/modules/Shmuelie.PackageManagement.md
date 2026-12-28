@@ -39,3 +39,7 @@ installed Copilot plugins (using `Shmuelie.Copilot` lazily when available).
 The Windows-only AppInstaller adapter lazily uses compiled Shmuelie.Windows
 commands with opt-in request results. Its operation-scoped outcomes report
 completed update-check requests, never inferred application version changes.
+
+## Interactive Capabilities Reference
+
+- [Argument Completers](Shmuelie.PackageManagement-completers.md)

@@ -5,36 +5,56 @@
   items:
     - name: Cmdlet Reference
       href: Shmuelie.Copilot/toc.yml
+    - name: Command Predictor
+      href: Shmuelie.Copilot-predictors.md
+    - name: Argument Completers
+      href: Shmuelie.Copilot-completers.md
 - name: Shmuelie.DevTunnel
   href: Shmuelie.DevTunnel.md
   items:
     - name: Cmdlet Reference
       href: Shmuelie.DevTunnel/toc.yml
+    - name: Command Predictor
+      href: Shmuelie.DevTunnel-predictors.md
 - name: Shmuelie.DotNet
   href: Shmuelie.DotNet.md
   items:
     - name: Cmdlet Reference
       href: Shmuelie.DotNet/toc.yml
+    - name: Command Predictor
+      href: Shmuelie.DotNet-predictors.md
 - name: Shmuelie.Dsc
   href: Shmuelie.Dsc.md
   items:
     - name: Cmdlet Reference
       href: Shmuelie.Dsc/toc.yml
+    - name: DSC Resources
+      href: Shmuelie.Dsc/DscResources/toc.yml
+    - name: Command Predictor
+      href: Shmuelie.Dsc-predictors.md
 - name: Shmuelie.Git
   href: Shmuelie.Git.md
   items:
     - name: Cmdlet Reference
       href: Shmuelie.Git/toc.yml
+    - name: Command Predictor
+      href: Shmuelie.Git-predictors.md
+    - name: Argument Completers
+      href: Shmuelie.Git-completers.md
 - name: Shmuelie.Node
   href: Shmuelie.Node.md
   items:
     - name: Cmdlet Reference
       href: Shmuelie.Node/toc.yml
+    - name: Command Predictor
+      href: Shmuelie.Node-predictors.md
 - name: Shmuelie.PackageManagement
   href: Shmuelie.PackageManagement.md
   items:
     - name: Cmdlet Reference
       href: Shmuelie.PackageManagement/toc.yml
+    - name: Argument Completers
+      href: Shmuelie.PackageManagement-completers.md
 - name: Shmuelie.Tui
   href: Shmuelie.Tui.md
   items:
@@ -50,16 +70,26 @@
   items:
     - name: Cmdlet Reference
       href: Shmuelie.Utilities/toc.yml
+    - name: Command Predictors
+      href: Shmuelie.Utilities-predictors.md
+    - name: Argument Completers
+      href: Shmuelie.Utilities-completers.md
 - name: Shmuelie.VisualStudio
   href: Shmuelie.VisualStudio.md
   items:
     - name: Cmdlet Reference
       href: Shmuelie.VisualStudio/toc.yml
+    - name: Argument Completers
+      href: Shmuelie.VisualStudio-completers.md
 - name: Shmuelie.Windows
   href: Shmuelie.Windows.md
   items:
     - name: Cmdlet Reference
       href: Shmuelie.Windows/toc.yml
+    - name: Command Predictors
+      href: Shmuelie.Windows-predictors.md
+    - name: Argument Completers
+      href: Shmuelie.Windows-completers.md
 - name: Shmuelie.WinRT
   href: Shmuelie.WinRT.md
   items:

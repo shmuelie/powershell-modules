@@ -426,23 +426,23 @@ AfterAll {
 }
 
 Describe 'Shmuelie.WinRT module surface' -Skip:(-not $IsWindows) {
-    It 'exports only Wait-WinRTAsync and ConvertTo-WinRTTask with zero aliases and valid HelpUri' {
+    It 'exports all four WinRT cmdlets with zero aliases and valid HelpUri' {
         $manifest = Test-ModuleManifest $script:ModuleManifest
-        @($manifest.ExportedCmdlets.Keys | Sort-Object) | Should -Be @('ConvertTo-WinRTTask', 'Wait-WinRTAsync')
+        @($manifest.ExportedCmdlets.Keys | Sort-Object) | Should -Be @('ConvertTo-WinRTTask', 'Get-WinRTType', 'Import-WinRTProjection', 'Wait-WinRTAsync')
         @($manifest.ExportedFunctions.Keys) | Should -HaveCount 0
         @($manifest.ExportedAliases.Keys) | Should -HaveCount 0
 
-        (Get-Command Wait-WinRTAsync -Module Shmuelie.WinRT).HelpUri |
-            Should -BeExactly 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.WinRT/Wait-WinRTAsync.html'
-        (Get-Command ConvertTo-WinRTTask -Module Shmuelie.WinRT).HelpUri |
-            Should -BeExactly 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.WinRT/ConvertTo-WinRTTask.html'
+        foreach ($cmdName in @('ConvertTo-WinRTTask', 'Get-WinRTType', 'Import-WinRTProjection', 'Wait-WinRTAsync')) {
+            (Get-Command $cmdName -Module Shmuelie.WinRT).HelpUri |
+                Should -BeExactly "https://shmuelie.github.io/powershell-modules/modules/Shmuelie.WinRT/$cmdName.html"
+        }
     }
 
-    It 'ships MAML XML help for both cmdlets' {
-        $waitHelp = Get-Help Shmuelie.WinRT\Wait-WinRTAsync
-        $waitHelp.Synopsis | Should -Match 'Windows Runtime'
-        $convHelp = Get-Help Shmuelie.WinRT\ConvertTo-WinRTTask
-        $convHelp.Synopsis | Should -Match 'Task'
+    It 'ships MAML XML help for all exported cmdlets' {
+        (Get-Help Shmuelie.WinRT\Wait-WinRTAsync).Synopsis | Should -Match 'Windows Runtime'
+        (Get-Help Shmuelie.WinRT\ConvertTo-WinRTTask).Synopsis | Should -Match 'Task'
+        (Get-Help Shmuelie.WinRT\Import-WinRTProjection).Synopsis | Should -Match 'projection'
+        (Get-Help Shmuelie.WinRT\Get-WinRTType).Synopsis | Should -Match 'projected'
     }
 }
 
@@ -620,8 +620,176 @@ Describe 'ConvertTo-WinRTTask' -Skip:(-not $IsWindows) {
     }
 }
 
+Describe 'Import-WinRTProjection' -Skip:(-not $IsWindows) {
+    It 'loads the bundled Windows SDK projection into Default ALC and is idempotent' {
+        $first = Import-WinRTProjection
+        $first.AssemblyName | Should -BeExactly 'Microsoft.Windows.SDK.NET'
+        $first.Source | Should -BeExactly 'WindowsSdk'
+        $first.LoadContextName | Should -BeExactly 'Default'
+        $first.ExportedTypeCount | Should -BeGreaterThan 0
+        $first.Assembly | Should -Not -BeNullOrEmpty
+
+        $second = Import-WinRTProjection
+        $second.AlreadyLoaded | Should -BeTrue
+        [object]::ReferenceEquals($first.Assembly, $second.Assembly) | Should -BeTrue
+
+        $json = [Windows.Data.Json.JsonObject]::Parse('{"status":"ok"}')
+        $json.GetNamedString('status') | Should -BeExactly 'ok'
+    }
+
+    It 'loads a custom projection assembly in an isolated ALC while sharing Windows SDK identity and resolving sibling deps' {
+        $projRoot = Join-Path $TestDrive ('custom-proj-' + [guid]::NewGuid().ToString('N'))
+        $depSrc = Join-Path $projRoot 'dep'
+        $projSrc = Join-Path $projRoot 'proj'
+        $outDir = Join-Path $projRoot 'out'
+        New-Item -ItemType Directory -Path $depSrc, $projSrc, $outDir -Force | Out-Null
+
+        $sdkDll = (Import-WinRTProjection).Location
+        $rtDll = Join-Path (Split-Path $sdkDll -Parent) 'WinRT.Runtime.dll'
+
+        Set-Content -LiteralPath (Join-Path $depSrc 'SampleDep.csproj') -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>
+'@
+        Set-Content -LiteralPath (Join-Path $depSrc 'Helper.cs') -Value @'
+namespace SampleDep;
+public static class Helper
+{
+    public static string Tag() => "from-sibling-dependency";
+}
+'@
+        Set-Content -LiteralPath (Join-Path $projSrc 'SampleProjection.csproj') -Value @"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\dep\SampleDep.csproj" />
+  </ItemGroup>
+</Project>
+"@
+        Set-Content -LiteralPath (Join-Path $projSrc 'SampleProjectedType.cs') -Value @'
+using Windows.Data.Json;
+namespace SampleProjection;
+public sealed class SampleProjectedType
+{
+    public static string GetTag() => SampleDep.Helper.Tag();
+    public static JsonObject ParseJson(string raw) => JsonObject.Parse(raw);
+}
+'@
+        $buildOut = & dotnet build (Join-Path $projSrc 'SampleProjection.csproj') --configuration Release --output $outDir --nologo 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($buildOut -join [Environment]::NewLine)
+
+        $projDll = (Join-Path $outDir 'SampleProjection.dll').Replace("'", "''")
+        $escapedManifest = $script:ModuleManifest.Replace("'", "''")
+        $probe = @"
+`$ErrorActionPreference = 'Stop'
+Import-Module '$escapedManifest' -Force
+`$loaded = Import-WinRTProjection -LiteralPath '$projDll'
+if (`$loaded.AssemblyName -ne 'SampleProjection') { throw "Unexpected name: `$(`$loaded.AssemblyName)" }
+if (`$loaded.Source -ne 'Custom') { throw "Unexpected source: `$(`$loaded.Source)" }
+if (`$loaded.AlreadyLoaded) { throw 'Expected AlreadyLoaded = false on first load' }
+if (`$loaded.LoadContextName -notlike 'Shmuelie.WinRT.Projection:*') { throw "Unexpected ALC: `$(`$loaded.LoadContextName)" }
+if (`$loaded.ExportedTypeCount -lt 1) { throw 'Expected ExportedTypeCount >= 1' }
+`$sampleType = @(Get-WinRTType -Projection 'SampleProjection' -Name 'SampleProjectedType')
+if (`$sampleType.Count -ne 1) { throw "Expected 1 type, got `$(`$sampleType.Count)" }
+if (`$sampleType[0]::GetTag() -ne 'from-sibling-dependency') { throw 'Sibling dependency call failed' }
+`$parsed = `$sampleType[0]::ParseJson('{"host":"contoso"}')
+if (`$parsed -isnot [Windows.Data.Json.JsonObject]) { throw 'Windows SDK type identity mismatch across ALC' }
+if (`$parsed.GetNamedString('host') -ne 'contoso') { throw 'Unexpected JSON value' }
+`$reloaded = Import-WinRTProjection -LiteralPath '$projDll'
+if (-not `$reloaded.AlreadyLoaded) { throw 'Expected AlreadyLoaded = true on repeat load' }
+if (-not [object]::ReferenceEquals(`$loaded.Assembly, `$reloaded.Assembly)) { throw 'Expected same Assembly instance on repeat load' }
+'OK'
+"@
+        $out = & pwsh -NoProfile -NonInteractive -Command $probe 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($out -join [Environment]::NewLine)
+        ($out | Select-Object -Last 1) | Should -BeExactly 'OK'
+    }
+
+    It 'supports literal paths containing wildcard characters' {
+        $literalDir = Join-Path $TestDrive 'proj-[1]'
+        $srcDir = Join-Path $TestDrive 'literal-src'
+        New-Item -ItemType Directory -Path $literalDir, $srcDir -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $srcDir 'LiteralProj.csproj') -Value @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+</Project>
+'@
+        Set-Content -LiteralPath (Join-Path $srcDir 'Marker.cs') -Value 'namespace LiteralProj; public sealed class Marker {}'
+        $stageOut = Join-Path $TestDrive 'literal-out'
+        $buildOut = & dotnet build (Join-Path $srcDir 'LiteralProj.csproj') --configuration Release --output $stageOut --nologo 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($buildOut -join [Environment]::NewLine)
+
+        $dllPath = (Join-Path $literalDir 'LiteralProj.dll').Replace("'", "''")
+        Copy-Item -LiteralPath (Join-Path $stageOut 'LiteralProj.dll') -Destination (Join-Path $literalDir 'LiteralProj.dll') -Force
+
+        $escapedManifest = $script:ModuleManifest.Replace("'", "''")
+        $probe = @"
+`$ErrorActionPreference = 'Stop'
+Import-Module '$escapedManifest' -Force
+`$info = Import-WinRTProjection -LiteralPath '$dllPath'
+if (`$info.AssemblyName -ne 'LiteralProj' -or `$info.Source -ne 'Custom') { throw 'Unexpected literal load result' }
+'OK'
+"@
+        $out = & pwsh -NoProfile -NonInteractive -Command $probe 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($out -join [Environment]::NewLine)
+        ($out | Select-Object -Last 1) | Should -BeExactly 'OK'
+    }
+
+    It 'reports ObjectNotFound for missing paths and InvalidArgument for invalid binaries' {
+        $missing = Join-Path $TestDrive 'does-not-exist.dll'
+        $err1 = $null
+        $null = Import-WinRTProjection -LiteralPath $missing -ErrorVariable err1 -ErrorAction SilentlyContinue
+        $err1 | Should -HaveCount 1
+        $err1[0].CategoryInfo.Category | Should -Be ([System.Management.Automation.ErrorCategory]::ObjectNotFound)
+
+        $badDll = Join-Path $TestDrive 'not-an-assembly.dll'
+        Set-Content -LiteralPath $badDll -Value 'not a PE image'
+        $err2 = $null
+        $null = Import-WinRTProjection -LiteralPath $badDll -ErrorVariable err2 -ErrorAction SilentlyContinue
+        $err2 | Should -HaveCount 1
+        $err2[0].CategoryInfo.Category | Should -Be ([System.Management.Automation.ErrorCategory]::InvalidArgument)
+    }
+}
+
+Describe 'Get-WinRTType' -Skip:(-not $IsWindows) {
+    It 'resolves exact full WinRT type names and allows instantiation' {
+        $jsonType = Get-WinRTType 'Windows.Data.Json.JsonObject'
+        $jsonType | Should -HaveCount 1
+        $jsonType[0].FullName | Should -BeExactly 'Windows.Data.Json.JsonObject'
+        ($jsonType[0]::Parse('{"k":"v"}')).GetNamedString('k') | Should -BeExactly 'v'
+    }
+
+    It 'filters projected types by Namespace and Name wildcards' {
+        $types = @(Get-WinRTType -Namespace 'Windows.Management.Deployment' -Name '*Package*')
+        $types.Count | Should -BeGreaterThan 0
+        @($types | Where-Object FullName -eq 'Windows.Management.Deployment.PackageManager') | Should -HaveCount 1
+    }
+
+    It 'auto-loads the bundled Windows SDK projection in a fresh session' {
+        $escapedManifest = $script:ModuleManifest.Replace("'", "''")
+        $probe = @"
+`$ErrorActionPreference = 'Stop'
+Import-Module '$escapedManifest' -Force
+`$t = Get-WinRTType 'Windows.Data.Json.JsonObject'
+`$t.FullName
+"@
+        $out = & pwsh -NoProfile -NonInteractive -Command $probe 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($out -join [Environment]::NewLine)
+        ($out | Select-Object -Last 1) | Should -BeExactly 'Windows.Data.Json.JsonObject'
+    }
+}
+
 Describe 'Platform gating and Shmuelie.Windows co-existence' -Skip:(-not $IsWindows) {
-    It 'fails closed with PlatformNotSupportedException on unsupported Windows builds' {
+    It 'fails closed with PlatformNotSupportedException on unsupported Windows builds for all cmdlets' {
         $baseType = [Shmuelie.WinRT.Cmdlets.WinRTCommandBase]
         $field = $baseType.GetField('PlatformCheckOverride', [System.Reflection.BindingFlags]::Static -bor [System.Reflection.BindingFlags]::NonPublic)
         $op = [Shmuelie.WinRT.Tests.FakeAsyncOperation]::new()
@@ -629,12 +797,14 @@ Describe 'Platform gating and Shmuelie.Windows co-existence' -Skip:(-not $IsWind
         try {
             $field.SetValue($null, [Func[bool]]{ $false })
             { Wait-WinRTAsync -InputObject $op } | Should -Throw '*Windows 10 (build 19041 or later)*'
+            { Import-WinRTProjection } | Should -Throw '*Windows 10 (build 19041 or later)*'
+            { Get-WinRTType 'Windows.Data.Json.JsonObject' } | Should -Throw '*Windows 10 (build 19041 or later)*'
         } finally {
             $field.SetValue($null, $null)
         }
     }
 
-    It 'co-loads cleanly with Shmuelie.Windows in either import order' {
+    It 'co-loads cleanly with Shmuelie.Windows in either import order without duplicate WinRT assemblies' {
         $stageRoot = Join-Path $TestDrive 'coload-stage'
         $winStage = & (Join-Path $script:RepoRoot 'build' 'Build-Module.ps1') -Module Shmuelie.Windows -OutputPath $stageRoot
         $winrtStage = & (Join-Path $script:RepoRoot 'build' 'Build-Module.ps1') -Module Shmuelie.WinRT -OutputPath $stageRoot
@@ -648,6 +818,13 @@ Import-Module '$($order[0])' -Force
 Import-Module '$($order[1])' -Force
 `$null = Get-Command Get-AppInstallerApp -Module Shmuelie.Windows -ErrorAction Stop
 `$null = Get-Command Wait-WinRTAsync -Module Shmuelie.WinRT -ErrorAction Stop
+`$proj = Import-WinRTProjection
+`$jsonType = Get-WinRTType 'Windows.Data.Json.JsonObject'
+if (`$jsonType.FullName -ne 'Windows.Data.Json.JsonObject') { throw 'Unexpected type resolution' }
+`$sdkCopies = @([System.Runtime.Loader.AssemblyLoadContext]::All | ForEach-Object { `$_.Assemblies } | Where-Object { `$_.GetName().Name -eq 'Microsoft.Windows.SDK.NET' })
+`$rtCopies = @([System.Runtime.Loader.AssemblyLoadContext]::All | ForEach-Object { `$_.Assemblies } | Where-Object { `$_.GetName().Name -eq 'WinRT.Runtime' })
+if (`$sdkCopies.Count -ne 1) { throw "Expected 1 Microsoft.Windows.SDK.NET assembly, found `$(`$sdkCopies.Count)" }
+if (`$rtCopies.Count -ne 1) { throw "Expected 1 WinRT.Runtime assembly, found `$(`$rtCopies.Count)" }
 'OK'
 "@
             $out = & pwsh -NoProfile -NonInteractive -Command $probe 2>&1
