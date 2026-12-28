@@ -242,4 +242,185 @@
       </maml:navigationLink>
     </command:relatedLinks>
   </command:command>
+
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10"
+                   xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
+                   xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Import-WinRTProjection</command:name>
+      <command:verb>Import</command:verb>
+      <command:noun>WinRTProjection</command:noun>
+      <maml:description>
+        <maml:para>Loads the bundled Windows SDK WinRT projection or caller-supplied CsWinRT projection assemblies into PowerShell 7.4+.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Loads Microsoft.Windows.SDK.NET.dll and WinRT.Runtime.dll cleanly without manual Add-Type or Assembly.LoadFrom boilerplate, reusing already-loaded compatible assemblies in AssemblyLoadContext.Default so Shmuelie.WinRT co-exists cleanly alongside Shmuelie.Windows and other CsWinRT-backed modules.</maml:para>
+      <maml:para>When -Path or -LiteralPath is supplied, loads caller-provided CsWinRT projection assemblies inside a dedicated AssemblyLoadContext that resolves projection-private dependencies from the projection directory while delegating WinRT.Runtime and Microsoft.Windows.SDK.NET to AssemblyLoadContext.Default so WinRT async interfaces retain identical runtime type identity with Wait-WinRTAsync. Windows 10 (build 19041 or later) only.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <command:name>Import-WinRTProjection</command:name>
+      </command:syntaxItem>
+      <command:syntaxItem>
+        <command:name>Import-WinRTProjection</command:name>
+        <command:parameter required="true" globbing="true" pipelineInput="true (ByValue, ByPropertyName)" position="0">
+          <maml:name>Path</maml:name>
+          <command:parameterValue required="true" variableLength="true">String[]</command:parameterValue>
+        </command:parameter>
+      </command:syntaxItem>
+      <command:syntaxItem>
+        <command:name>Import-WinRTProjection</command:name>
+        <command:parameter required="true" globbing="false" pipelineInput="true (ByPropertyName)" position="named">
+          <maml:name>LiteralPath</maml:name>
+          <command:parameterValue required="true" variableLength="true">String[]</command:parameterValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="true" pipelineInput="true (ByValue, ByPropertyName)" position="0">
+        <maml:name>Path</maml:name>
+        <maml:description>
+          <maml:para>One or more filesystem paths (supporting wildcards) to caller-supplied CsWinRT projection assemblies (.dll) to load.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="true">String[]</command:parameterValue>
+        <dev:type><maml:name>System.String[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByPropertyName)" position="named" aliases="PSPath, LP">
+        <maml:name>LiteralPath</maml:name>
+        <maml:description>
+          <maml:para>One or more literal filesystem paths to caller-supplied CsWinRT projection assemblies (.dll) to load without wildcard expansion.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="true">String[]</command:parameterValue>
+        <dev:type><maml:name>System.String[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <maml:description><maml:para>Optional filesystem paths to CsWinRT projection assemblies (.dll).</maml:para></maml:description>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type><maml:name>Shmuelie.WinRT.Cmdlets.WinRTProjectionInfo</maml:name></dev:type>
+        <maml:description><maml:para>Metadata describing each loaded projection assembly, including AssemblyName, Version, Location, Source, AlreadyLoaded, LoadContextName, ExportedTypeCount, and Assembly.</maml:para></maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <command:examples>
+      <command:example>
+        <maml:title>Example 1: Load the bundled Windows SDK WinRT projection</maml:title>
+        <dev:code>Import-WinRTProjection
+[Windows.Data.Json.JsonObject]::Parse('{"status":"ok"}')</dev:code>
+        <dev:remarks><maml:para>Ensures WinRT.Runtime and Microsoft.Windows.SDK.NET are loaded in AssemblyLoadContext.Default without duplicating assemblies already loaded by Shmuelie.Windows.</maml:para></dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Example 2: Load a custom CsWinRT projection assembly</maml:title>
+        <dev:code>Import-WinRTProjection -LiteralPath 'C:\SDK\Contoso.WinRT.Projection.dll'</dev:code>
+        <dev:remarks><maml:para>Loads the custom projection in an isolated AssemblyLoadContext that resolves sibling dependencies while sharing WinRT.Runtime and Microsoft.Windows.SDK.NET with the session.</maml:para></dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.WinRT/Import-WinRTProjection.html</maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10"
+                   xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10"
+                   xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Get-WinRTType</command:name>
+      <command:verb>Get</command:verb>
+      <command:noun>WinRTType</command:noun>
+      <maml:description>
+        <maml:para>Discovers and resolves projected Windows Runtime (WinRT) .NET types from loaded CsWinRT projections.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Searches publicly exported types across loaded WinRT projection assemblies using optional wildcard filters for type name, WinRT namespace, and projection assembly name.</maml:para>
+      <maml:para>Automatically loads the bundled Windows SDK projection when no projections have been loaded in the current session. Returns System.Type objects sorted by full name so callers can construct or invoke projected WinRT types directly. Windows 10 (build 19041 or later) only.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <command:name>Get-WinRTType</command:name>
+        <command:parameter required="false" globbing="true" pipelineInput="true (ByValue)" position="0">
+          <maml:name>Name</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="true" pipelineInput="false" position="1">
+          <maml:name>Namespace</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="true" pipelineInput="false" position="named">
+          <maml:name>Projection</maml:name>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="false" globbing="true" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Name</maml:name>
+        <maml:description>
+          <maml:para>Optional type name or full type name wildcard filter (for example, 'PackageManager', 'Windows.Data.Json.JsonObject', or '*Package*').</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="true" pipelineInput="false" position="1">
+        <maml:name>Namespace</maml:name>
+        <maml:description>
+          <maml:para>Optional WinRT namespace wildcard filter (for example, 'Windows.Management.Deployment' or 'Windows.Storage*').</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="true" pipelineInput="false" position="named">
+        <maml:name>Projection</maml:name>
+        <maml:description>
+          <maml:para>Optional projection assembly simple-name wildcard filter (for example, 'Microsoft.Windows.SDK.NET').</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <maml:description><maml:para>Optional type name or full type name wildcard filter.</maml:para></maml:description>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type><maml:name>System.Type</maml:name></dev:type>
+        <maml:description><maml:para>Matching projected .NET Type objects sorted by full name.</maml:para></maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <command:examples>
+      <command:example>
+        <maml:title>Example 1: Resolve and instantiate a Windows SDK WinRT type</maml:title>
+        <dev:code>$jsonType = Get-WinRTType 'Windows.Data.Json.JsonObject'
+$jsonType::Parse('{"status":"ok"}')</dev:code>
+        <dev:remarks><maml:para>Automatically loads the bundled Windows SDK projection if needed and returns the Windows.Data.Json.JsonObject Type object.</maml:para></dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Example 2: List projected types in a WinRT namespace</maml:title>
+        <dev:code>Get-WinRTType -Namespace 'Windows.Management.Deployment' -Name '*Package*'</dev:code>
+        <dev:remarks><maml:para>Finds all projected types in Windows.Management.Deployment whose name matches *Package*.</maml:para></dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.WinRT/Get-WinRTType.html</maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
 </helpItems>

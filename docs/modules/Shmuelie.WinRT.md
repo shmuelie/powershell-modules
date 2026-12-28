@@ -21,6 +21,14 @@ Import-Module Shmuelie.WinRT
 
 ## Highlights
 
+- `Import-WinRTProjection` loads the bundled Windows SDK projection
+  (`Microsoft.Windows.SDK.NET.dll` / `WinRT.Runtime.dll`) cleanly into
+  `AssemblyLoadContext.Default` (reusing assemblies already loaded by
+  `Shmuelie.Windows`) or loads caller-supplied CsWinRT projection assemblies in
+  an isolated `AssemblyLoadContext` while preserving shared WinRT runtime type
+  identity.
+- `Get-WinRTType` discovers and resolves projected WinRT `[type]` objects by
+  name, namespace, or projection assembly without manual reflection.
 - `Wait-WinRTAsync` awaits `IAsyncAction`, `IAsyncActionWithProgress<T>`,
   `IAsyncOperation<T>`, and `IAsyncOperationWithProgress<T, U>` without manual
   generic reflection, returning typed results for operations and nothing for

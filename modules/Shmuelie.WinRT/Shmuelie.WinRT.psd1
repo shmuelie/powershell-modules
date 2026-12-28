@@ -9,7 +9,7 @@
     PowerShellVersion    = '7.4'
     CompatiblePSEditions = @('Core')
     FunctionsToExport    = @()
-    CmdletsToExport      = @('ConvertTo-WinRTTask', 'Wait-WinRTAsync')
+    CmdletsToExport      = @('ConvertTo-WinRTTask', 'Get-WinRTType', 'Import-WinRTProjection', 'Wait-WinRTAsync')
     VariablesToExport    = @()
     AliasesToExport      = @()
     PrivateData          = @{
