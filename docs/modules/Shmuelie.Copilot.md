@@ -8,7 +8,7 @@ description: PowerShell cmdlets for GitHub Copilot CLI sessions, plugins, market
 GitHub Copilot CLI sessions, plugins, marketplaces, MCP servers, and the
 `Start-Copilot` launcher.
 
-**Version:** 0.10.0 ·
+**Version:** 0.11.0 ·
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Copilot/README.md) ·
 [CHANGELOG](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Copilot/CHANGELOG.md)
 

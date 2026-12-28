@@ -1,6 +1,6 @@
 @{
     RootModule        = 'Shmuelie.Node.psm1'
-    ModuleVersion = '0.2.0'
+    ModuleVersion = '0.2.1'
     GUID              = 'c2fc780d-9f68-49ec-997a-f15809c8b642'
     Author            = 'Shmueli Englard'
     CompanyName       = 'Shmuelie'

@@ -9,7 +9,7 @@ description: Cross-platform PowerShell cmdlets for user-local .NET SDK installat
 User-local .NET SDK installation and canonical tool management for Windows,
 Linux, and macOS.
 
-**Version:** 0.3.0 ·
+**Version:** 0.3.1 ·
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.DotNet/README.md) ·
 [CHANGELOG](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.DotNet/CHANGELOG.md)
 

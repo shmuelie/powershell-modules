@@ -5,6 +5,8 @@ under [Unreleased]; versions change only when a release is cut.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-27
+
 ### Added
 - Initial `Shmuelie.WinRT` Windows-only PowerShell 7.4+ compiled cmdlet module
   with `Wait-WinRTAsync` and `ConvertTo-WinRTTask` supporting all four WinRT

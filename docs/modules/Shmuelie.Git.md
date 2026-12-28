@@ -7,7 +7,7 @@ description: PowerShell helpers for Git repositories, worktrees, status summarie
 
 Git repository, worktree, status, completion, and PSReadLine prediction helpers.
 
-**Version:** 0.13.0 ·
+**Version:** 0.13.1 ·
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Git/README.md) ·
 [CHANGELOG](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Git/CHANGELOG.md)
 

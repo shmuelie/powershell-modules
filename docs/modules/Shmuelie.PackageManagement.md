@@ -7,7 +7,7 @@ description: Provider-neutral PowerShell package update orchestration across sup
 
 Provider-neutral package update orchestration.
 
-**Version:** 0.3.0 ·
+**Version:** 0.4.0 ·
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.PackageManagement/README.md) ·
 [CHANGELOG](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.PackageManagement/CHANGELOG.md)
 

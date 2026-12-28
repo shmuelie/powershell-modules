@@ -6,6 +6,11 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-27
+
+### Added
+- Added full MAML XML help for `Shmuelie.Windows.Cmdlets.dll` (5 cmdlets) and `Get-AppInstallerApp`, and wired canonical `HelpUri` / `Get-Help -Online` across all exported functions and compiled cmdlets. (#526)
+
 ## [0.4.0] - 2026-12-26
 
 ### Added
