@@ -108,7 +108,7 @@ jobs:
           $buildScript = (Resolve-Path ./build/Build-Module.ps1).Path
           # Build and import each portable module in parallel (Windows module is
           # excluded; it contains WinRT-only assemblies that cannot load on Linux).
-          $modules = @('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel', 'Shmuelie.Tui')
+          $modules = @('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel', 'Shmuelie.Tui', 'Shmuelie.Tui.Spectre')
           $built = @($modules | ForEach-Object -ThrottleLimit 4 -Parallel {
               $ErrorActionPreference = 'Stop'
               Write-Information "Building $_" -InformationAction Continue
@@ -123,7 +123,7 @@ jobs:
           }
       - name: Run portable unit tests
         shell: pwsh
-        run: ./build/Invoke-Tests.ps1 -Path ./tests/Build.Tests.ps1, ./tests/Shmuelie.PackageManagement.Tests.ps1, ./tests/Shmuelie.DotNet.Tests.ps1, ./tests/Shmuelie.DevTunnel.Tests.ps1, ./tests/Shmuelie.Tui.Tests.ps1
+        run: ./build/Invoke-Tests.ps1 -Path ./tests/Build.Tests.ps1, ./tests/Shmuelie.PackageManagement.Tests.ps1, ./tests/Shmuelie.DotNet.Tests.ps1, ./tests/Shmuelie.DevTunnel.Tests.ps1, ./tests/Shmuelie.Tui.Tests.ps1, ./tests/Shmuelie.Tui.Spectre.Tests.ps1
       - name: Verify symbolic links on a case-sensitive filesystem
         shell: pwsh
         run: |

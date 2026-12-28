@@ -19,6 +19,7 @@ see [`docs/contributing.md`](../docs/contributing.md).
 | `Shmuelie.DevTunnel` | Microsoft devtunnel CLI accounts, tunnel/port/access management, foreground hosting, and diagnostics |
 | `Shmuelie.WinRT` | Windows-only helpers for safely awaiting and converting Windows Runtime (WinRT) async APIs |
 | `Shmuelie.Tui` | Cross-platform zero-dependency VT/ANSI interactive filterable TUI selector |
+| `Shmuelie.Tui.Spectre` | Cross-platform compiled `Spectre.Console` rich markup, composable widgets, progress/status/live displays, and interactive prompts |
 
 ## Repository layout
 

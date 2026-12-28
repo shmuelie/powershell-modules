@@ -1,0 +1,1922 @@
+<?xml version="1.0" encoding="utf-8"?>
+<helpItems xmlns="http://msh" schema="maml">
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>ConvertTo-SpectreEscapedMarkup</command:name>
+      <command:verb>ConvertTo</command:verb>
+      <command:noun>SpectreEscapedMarkup</command:noun>
+      <maml:description><maml:para>Escapes untrusted text for safe inclusion inside Spectre markup strings.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Escapes Spectre markup brackets via Markup.Escape and strips raw ANSI/VT escape sequences and unsafe control characters by default so untrusted data cannot break markup parsing or inject terminal control codes.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>ConvertTo-SpectreEscapedMarkup</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Text</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>KeepAnsi</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Text</maml:name>
+        <maml:description><maml:para>Untrusted input string to escape.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>KeepAnsi</maml:name>
+        <maml:description><maml:para>Preserve raw ANSI/VT escape sequences instead of stripping them.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>System.String</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>System.String</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>ConvertTo-SpectreEscapedMarkup &apos;[red]untrusted[/]&apos;</dev:code>
+      <dev:remarks><maml:para>Returns &quot;[[red]]untrusted[[/]]&quot; safely escaped for Write-SpectreMarkup.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/ConvertTo-SpectreEscapedMarkup.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Get-SpectreCapabilities</command:name>
+      <command:verb>Get</command:verb>
+      <command:noun>SpectreCapabilities</command:noun>
+      <maml:description><maml:para>Returns terminal capability and NO_COLOR diagnostics for the active Spectre console.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Inspects ANSI support, hyperlink support, interactivity, Unicode support, color depth, console dimensions, NO_COLOR state, and output encoding.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>Get-SpectreCapabilities</command:name>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreCapabilitiesInfo</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>Get-SpectreCapabilities</dev:code>
+      <dev:remarks><maml:para>Displays the active Spectre terminal capabilities.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/Get-SpectreCapabilities.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Invoke-SpectreLive</command:name>
+      <command:verb>Invoke</command:verb>
+      <command:noun>SpectreLive</command:noun>
+      <maml:description><maml:para>Runs a PowerShell scriptblock inside a live-updating Spectre display region.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Executes -ScriptBlock synchronously on the active PowerShell pipeline thread with a SpectreLiveContext ($ctx.UpdateTarget(), $ctx.Refresh()), propagating StopProcessing() cancellation and restoring terminal cursor visibility in finally.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>Invoke-SpectreLive</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>ScriptBlock</maml:name>
+        <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>InitialTarget</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AutoClear</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Overflow</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>ScriptBlock</maml:name>
+        <maml:description><maml:para>Scriptblock invoked on the pipeline thread with a SpectreLiveContext argument.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+        <dev:type><maml:name>System.Management.Automation.ScriptBlock</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>InitialTarget</maml:name>
+        <maml:description><maml:para>Initial text or SpectreRenderable displayed before updates.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+        <dev:type><maml:name>System.Object</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AutoClear</maml:name>
+        <maml:description><maml:para>Clear the live display when the scriptblock finishes.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Overflow</maml:name>
+        <maml:description><maml:para>Vertical overflow behavior: Ellipsis, Crop, or Visible.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+        <maml:description><maml:para>Interpret plain string InitialTarget as Spectre markup.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>System.Object</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>Invoke-SpectreLive -InitialTarget (New-SpectrePanel &apos;Starting&apos;) -ScriptBlock { param($ctx) $ctx.UpdateTarget((New-SpectrePanel &apos;Ready&apos;)); &apos;OK&apos; }</dev:code>
+      <dev:remarks><maml:para>Updates a live panel dynamically and returns &quot;OK&quot;.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/Invoke-SpectreLive.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Invoke-SpectreProgress</command:name>
+      <command:verb>Invoke</command:verb>
+      <command:noun>SpectreProgress</command:noun>
+      <maml:description><maml:para>Runs a PowerShell scriptblock with multi-task Spectre progress bars.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Executes -ScriptBlock synchronously on the active PowerShell pipeline thread inside a Spectre Progress display, providing a SpectreProgressContext ($ctx.AddTask()) with cancellation propagation and guaranteed terminal restoration.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>Invoke-SpectreProgress</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>ScriptBlock</maml:name>
+        <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AutoClear</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HideCompleted</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Columns</maml:name>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>ScriptBlock</maml:name>
+        <maml:description><maml:para>Scriptblock invoked on the pipeline thread with a SpectreProgressContext argument.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+        <dev:type><maml:name>System.Management.Automation.ScriptBlock</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AutoClear</maml:name>
+        <maml:description><maml:para>Clear the progress display when complete.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HideCompleted</maml:name>
+        <maml:description><maml:para>Hide individual tasks once completed.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Columns</maml:name>
+        <maml:description><maml:para>Optional list of progress columns: TaskDescription, ProgressBar, Percentage, RemainingTime, ElapsedTime, Spinner, Downloaded, TransferSpeed.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type><maml:name>System.String[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>System.Object</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>Invoke-SpectreProgress { param($ctx) $t = $ctx.AddTask(&apos;Compile&apos;, 100); $t.Increment(100); &apos;Built&apos; }</dev:code>
+      <dev:remarks><maml:para>Tracks a single task to completion and returns &quot;Built&quot;.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/Invoke-SpectreProgress.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Invoke-SpectreStatus</command:name>
+      <command:verb>Invoke</command:verb>
+      <command:noun>SpectreStatus</command:noun>
+      <maml:description><maml:para>Runs a PowerShell scriptblock on the pipeline thread with an animated Spectre status spinner.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Displays a Spectre Status spinner while executing -ScriptBlock synchronously on the active PowerShell runspace thread, passing a SpectreStatusContext ($ctx.SetStatus(), $ctx.SetSpinner(), $ctx.CancellationToken), propagating StopProcessing() cancellation, returning scriptblock output, and restoring terminal cursor state in finally.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>Invoke-SpectreStatus</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Status</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="1">
+        <maml:name>ScriptBlock</maml:name>
+        <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Spinner</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>SpinnerStyle</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>NoAutoRefresh</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Status</maml:name>
+        <maml:description><maml:para>Initial status text displayed beside the spinner.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="1">
+        <maml:name>ScriptBlock</maml:name>
+        <maml:description><maml:para>Scriptblock invoked on the pipeline thread with a SpectreStatusContext argument.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+        <dev:type><maml:name>System.Management.Automation.ScriptBlock</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Spinner</maml:name>
+        <maml:description><maml:para>Spinner preset: Default, Dots, Dots2, Line, Arc, Star, BouncingBar, Clock, or Ascii.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>SpinnerStyle</maml:name>
+        <maml:description><maml:para>Optional Spectre style for the spinner glyph.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>NoAutoRefresh</maml:name>
+        <maml:description><maml:para>Disable background timer refreshes.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>System.Object</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>Invoke-SpectreStatus &apos;Working...&apos; { param($ctx) $ctx.SetStatus(&apos;Finalizing...&apos;); &apos;Done&apos; }</dev:code>
+      <dev:remarks><maml:para>Updates the status spinner message and returns &quot;Done&quot;.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/Invoke-SpectreStatus.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SpectreBarChart</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SpectreBarChart</command:noun>
+      <maml:description><maml:para>Creates a composable horizontal Spectre BarChart renderable.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Builds a SpectreRenderable BarChart from items providing Label, Value, and optional Color.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>New-SpectreBarChart</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Items</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Label</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Width</maml:name>
+        <command:parameterValue required="true" variableLength="false">Nullable`1</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>CenterLabel</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HideValues</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Items</maml:name>
+        <maml:description><maml:para>Array of hashtables or objects with Label, Value, and optional Color.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+        <dev:type><maml:name>System.Object[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Label</maml:name>
+        <maml:description><maml:para>Optional chart header label.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Width</maml:name>
+        <maml:description><maml:para>Optional chart width in character columns.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Nullable`1</command:parameterValue>
+        <dev:type><maml:name>System.Nullable`1[[System.Int32, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>CenterLabel</maml:name>
+        <maml:description><maml:para>Center the chart header label.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HideValues</maml:name>
+        <maml:description><maml:para>Hide numeric values beside each bar.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>New-SpectreBarChart -Label &apos;Latency (ms)&apos; -Items @(@{ Label = &apos;API&apos;; Value = 42; Color = &apos;green&apos; }, @{ Label = &apos;DB&apos;; Value = 18; Color = &apos;blue&apos; }) | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Renders a labeled horizontal bar chart.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/New-SpectreBarChart.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SpectreBreakdownChart</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SpectreBreakdownChart</command:noun>
+      <maml:description><maml:para>Creates a composable proportional Spectre BreakdownChart renderable.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Builds a SpectreRenderable BreakdownChart visualizing proportional segments from items providing Label, Value, and optional Color.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>New-SpectreBreakdownChart</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Items</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Width</maml:name>
+        <command:parameterValue required="true" variableLength="false">Nullable`1</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>FullSize</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>ShowPercentage</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Compact</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Items</maml:name>
+        <maml:description><maml:para>Array of hashtables or objects with Label, Value, and optional Color.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+        <dev:type><maml:name>System.Object[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Width</maml:name>
+        <maml:description><maml:para>Optional chart width in character columns.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Nullable`1</command:parameterValue>
+        <dev:type><maml:name>System.Nullable`1[[System.Int32, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>FullSize</maml:name>
+        <maml:description><maml:para>Use full-size bar height.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>ShowPercentage</maml:name>
+        <maml:description><maml:para>Format tag values as percentages.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Compact</maml:name>
+        <maml:description><maml:para>Render in compact mode.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>New-SpectreBreakdownChart -Items @(@{ Label = &apos;C#&apos;; Value = 70; Color = &apos;green&apos; }, @{ Label = &apos;PS1&apos;; Value = 30; Color = &apos;blue&apos; }) -ShowPercentage | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Renders a proportional breakdown chart with percentage tags.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/New-SpectreBreakdownChart.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SpectreCalendar</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SpectreCalendar</command:noun>
+      <maml:description><maml:para>Creates a composable monthly Spectre Calendar renderable.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Builds a monthly Spectre Calendar widget with optional highlighted event dates, header/highlight styles, and culture formatting.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>New-SpectreCalendar</command:name>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Year</maml:name>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="1">
+        <maml:name>Month</maml:name>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HighlightDate</maml:name>
+        <command:parameterValue required="true" variableLength="false">DateTime[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HighlightStyle</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HeaderStyle</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Culture</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Year</maml:name>
+        <maml:description><maml:para>Calendar year (defaults to current year).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+        <dev:type><maml:name>System.Int32</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="1">
+        <maml:name>Month</maml:name>
+        <maml:description><maml:para>Calendar month 1-12 (defaults to current month).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+        <dev:type><maml:name>System.Int32</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HighlightDate</maml:name>
+        <maml:description><maml:para>One or more dates to highlight as calendar events.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">DateTime[]</command:parameterValue>
+        <dev:type><maml:name>System.DateTime[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HighlightStyle</maml:name>
+        <maml:description><maml:para>Spectre style for highlighted dates.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HeaderStyle</maml:name>
+        <maml:description><maml:para>Spectre style for the month/year header.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Culture</maml:name>
+        <maml:description><maml:para>Optional culture name (for example, &quot;en-US&quot;).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>New-SpectreCalendar -Year 2026 -Month 12 -HighlightDate ([datetime]&apos;2026-12-28&apos;) -HighlightStyle &apos;bold yellow&apos; | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Renders December 2026 with December 28 highlighted.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/New-SpectreCalendar.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SpectreColumns</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SpectreColumns</command:noun>
+      <maml:description><maml:para>Creates a composable side-by-side Spectre Columns layout renderable.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Arranges text or nested SpectreRenderable items side-by-side in responsive columns.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>New-SpectreColumns</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Items</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Expand</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Padding</maml:name>
+        <command:parameterValue required="true" variableLength="false">Int32[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Items</maml:name>
+        <maml:description><maml:para>Items (strings or SpectreRenderables) to lay out in columns.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+        <dev:type><maml:name>System.Object[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Expand</maml:name>
+        <maml:description><maml:para>Expand columns to fill console width.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Padding</maml:name>
+        <maml:description><maml:para>1, 2, or 4 padding integers applied to column items.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32[]</command:parameterValue>
+        <dev:type><maml:name>System.Int32[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+        <maml:description><maml:para>Interpret string items as Spectre markup.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>System.Object</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>@((New-SpectrePanel &apos;Left&apos;), (New-SpectrePanel &apos;Right&apos;)) | New-SpectreColumns | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Renders two panels side by side.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/New-SpectreColumns.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SpectreFigletText</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SpectreFigletText</command:noun>
+      <maml:description><maml:para>Creates a composable ASCII banner Spectre FigletText renderable.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Builds a large ASCII-art FigletText banner with optional foreground color and horizontal alignment.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>New-SpectreFigletText</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Text</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Color</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Alignment</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Text</maml:name>
+        <maml:description><maml:para>Banner text to render.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Color</maml:name>
+        <maml:description><maml:para>Optional Spectre foreground color.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Alignment</maml:name>
+        <maml:description><maml:para>Horizontal alignment: Left, Center, or Right.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>New-SpectreFigletText &apos;Ready&apos; -Color cyan -Alignment Center | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Renders a centered cyan FIGlet banner.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/New-SpectreFigletText.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SpectreGrid</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SpectreGrid</command:noun>
+      <maml:description><maml:para>Creates a composable multi-column Spectre Grid renderable.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Builds a borderless SpectreRenderable Grid layout from a column count and row arrays containing text or nested SpectreRenderable cells.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>New-SpectreGrid</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Columns</maml:name>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="1">
+        <maml:name>Rows</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Expand</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Columns</maml:name>
+        <maml:description><maml:para>Number of grid columns.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+        <dev:type><maml:name>System.Int32</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="1">
+        <maml:name>Rows</maml:name>
+        <maml:description><maml:para>Array of row arrays containing strings or SpectreRenderable cells.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+        <dev:type><maml:name>System.Object[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Expand</maml:name>
+        <maml:description><maml:para>Expand the grid to full console width.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+        <maml:description><maml:para>Interpret string cells as Spectre markup.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>New-SpectreGrid -Columns 2 -Rows @(@(&apos;Key&apos;, &apos;Value&apos;), @(&apos;Env&apos;, &apos;Prod&apos;)) | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Renders a two-column key-value grid.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/New-SpectreGrid.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SpectrePanel</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SpectrePanel</command:noun>
+      <maml:description><maml:para>Creates a composable Spectre Panel renderable wrapping text or nested widgets.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Wraps plain text, markup, or any nested SpectreRenderable inside a bordered Spectre Panel with configurable header, border style/color, and padding.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>New-SpectrePanel</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Content</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Header</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HeaderAlignment</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Border</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>BorderColor</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Padding</maml:name>
+        <command:parameterValue required="true" variableLength="false">Int32[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Expand</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Content</maml:name>
+        <maml:description><maml:para>Plain text, markup, or nested SpectreRenderable content.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+        <dev:type><maml:name>System.Object</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Header</maml:name>
+        <maml:description><maml:para>Optional panel header text.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HeaderAlignment</maml:name>
+        <maml:description><maml:para>Header alignment: Left, Center, or Right.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Border</maml:name>
+        <maml:description><maml:para>Box border style: Rounded, Square, Heavy, Double, Ascii, or None.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>BorderColor</maml:name>
+        <maml:description><maml:para>Optional Spectre color name or hex color for the border.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Padding</maml:name>
+        <maml:description><maml:para>1 (all), 2 (horizontal, vertical), or 4 (left, top, right, bottom) padding integers.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32[]</command:parameterValue>
+        <dev:type><maml:name>System.Int32[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Expand</maml:name>
+        <maml:description><maml:para>Expand panel to full console width.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+        <maml:description><maml:para>Interpret string Content and Header values as Spectre markup.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>System.Object</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>New-SpectrePanel &apos;Deployment complete&apos; -Header &apos;Status&apos; -BorderColor green | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Renders a green-bordered panel with a header.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/New-SpectrePanel.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SpectreRows</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SpectreRows</command:noun>
+      <maml:description><maml:para>Creates a composable vertical Spectre Rows layout renderable.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Stacks text or nested SpectreRenderable items vertically into a single composable renderable.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>New-SpectreRows</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Items</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Expand</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Items</maml:name>
+        <maml:description><maml:para>Items (strings or SpectreRenderables) to stack vertically.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+        <dev:type><maml:name>System.Object[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Expand</maml:name>
+        <maml:description><maml:para>Expand stacked rows to full console width.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+        <maml:description><maml:para>Interpret string items as Spectre markup.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>System.Object</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>@((New-SpectreRule &apos;Top&apos;), (New-SpectrePanel &apos;Body&apos;)) | New-SpectreRows | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Stacks a rule above a panel.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/New-SpectreRows.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SpectreRule</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SpectreRule</command:noun>
+      <maml:description><maml:para>Creates a composable horizontal Spectre Rule divider renderable.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Builds a SpectreRenderable horizontal divider with an optional aligned title and Spectre style.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>New-SpectreRule</command:name>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Title</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Alignment</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Style</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Title</maml:name>
+        <maml:description><maml:para>Optional rule title text.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Alignment</maml:name>
+        <maml:description><maml:para>Title alignment: Left, Center, or Right.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Style</maml:name>
+        <maml:description><maml:para>Optional Spectre style string applied to the rule line.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+        <maml:description><maml:para>Interpret Title as Spectre markup.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>New-SpectreRule &apos;Section 1&apos; -Alignment Left -Style &apos;cyan&apos; | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Renders a left-aligned cyan horizontal divider.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/New-SpectreRule.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SpectreTable</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SpectreTable</command:noun>
+      <maml:description><maml:para>Creates a composable Spectre Table renderable from objects or explicit rows.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Builds a SpectreRenderable Table from piped PowerShell objects/hashtables or explicit -Column and -Row values. Untrusted text is escaped by default unless -AllowMarkup is passed.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>New-SpectreTable</command:name>
+      <command:parameter required="false" globbing="false" pipelineInput="true (ByValue)" position="named">
+        <maml:name>InputObject</maml:name>
+        <command:parameterValue required="true" variableLength="false">PSObject</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Column</maml:name>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Row</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Title</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Caption</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Border</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Expand</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HideHeaders</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>ShowRowSeparators</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="false" globbing="false" pipelineInput="true (ByValue)" position="named">
+        <maml:name>InputObject</maml:name>
+        <maml:description><maml:para>Objects or hashtables whose properties populate table rows.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">PSObject</command:parameterValue>
+        <dev:type><maml:name>System.Management.Automation.PSObject</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Column</maml:name>
+        <maml:description><maml:para>Explicit column header names (auto-discovered from piped objects when omitted).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type><maml:name>System.String[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Row</maml:name>
+        <maml:description><maml:para>Explicit row arrays of strings or nested SpectreRenderable cells.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+        <dev:type><maml:name>System.Object[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Title</maml:name>
+        <maml:description><maml:para>Optional table title.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Caption</maml:name>
+        <maml:description><maml:para>Optional table footer caption.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Border</maml:name>
+        <maml:description><maml:para>Table border style (Rounded, Square, Heavy, Double, Minimal, Simple, Ascii, Markdown, None).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Expand</maml:name>
+        <maml:description><maml:para>Expand the table to full console width.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>HideHeaders</maml:name>
+        <maml:description><maml:para>Hide the column header row.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>ShowRowSeparators</maml:name>
+        <maml:description><maml:para>Draw horizontal separator lines between rows.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+        <maml:description><maml:para>Interpret string cell, title, caption, and header values as Spectre markup.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>System.Management.Automation.PSObject</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>[pscustomobject]@{ Name = &apos;Alpha&apos;; Status = &apos;OK&apos; } | New-SpectreTable -Title &apos;Services&apos; | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Builds a rounded table from piped objects and renders it via Write-SpectreHost.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/New-SpectreTable.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SpectreTextPath</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SpectreTextPath</command:noun>
+      <maml:description><maml:para>Creates a composable colorized Spectre TextPath renderable.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Builds a SpectreRenderable TextPath that highlights root, separator, stem, and leaf segments of a filesystem path.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>New-SpectreTextPath</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Path</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>RootColor</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>SeparatorColor</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>StemColor</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>LeafColor</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Alignment</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Path</maml:name>
+        <maml:description><maml:para>Filesystem path string to format.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>RootColor</maml:name>
+        <maml:description><maml:para>Color for the root segment.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>SeparatorColor</maml:name>
+        <maml:description><maml:para>Color for path separators.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>StemColor</maml:name>
+        <maml:description><maml:para>Color for intermediate directory segments.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>LeafColor</maml:name>
+        <maml:description><maml:para>Color for the final file/directory segment.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Alignment</maml:name>
+        <maml:description><maml:para>Horizontal alignment: Left, Center, or Right.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>System.String</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>New-SpectreTextPath &apos;C:\Projects\App\Program.cs&apos; -LeafColor green | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Renders a colorized filesystem path.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/New-SpectreTextPath.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>New-SpectreTree</command:name>
+      <command:verb>New</command:verb>
+      <command:noun>SpectreTree</command:noun>
+      <maml:description><maml:para>Creates a composable hierarchical Spectre Tree renderable.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Builds a SpectreRenderable Tree from a root label and nested arrays, hashtables (Label/Nodes or map-style key/children), or nested SpectreRenderable nodes.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>New-SpectreTree</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Label</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="1">
+        <maml:name>Nodes</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Guide</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Style</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Label</maml:name>
+        <maml:description><maml:para>Root node label string or SpectreRenderable.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+        <dev:type><maml:name>System.Object</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="1">
+        <maml:name>Nodes</maml:name>
+        <maml:description><maml:para>Child nodes as strings, SpectreRenderables, or nested hashtables.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+        <dev:type><maml:name>System.Object[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Guide</maml:name>
+        <maml:description><maml:para>Tree guide style: Ascii, Line, DoubleLine, or BoldLine.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Style</maml:name>
+        <maml:description><maml:para>Optional Spectre style for tree guide lines.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+        <maml:description><maml:para>Interpret string labels as Spectre markup.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>New-SpectreTree &apos;Root&apos; -Nodes @(@{ Label = &apos;Branch&apos;; Nodes = @(&apos;Leaf 1&apos;, &apos;Leaf 2&apos;) }) | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Renders a two-level tree hierarchy.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/New-SpectreTree.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Read-SpectreConfirm</command:name>
+      <command:verb>Read</command:verb>
+      <command:noun>SpectreConfirm</command:noun>
+      <maml:description><maml:para>Prompts interactively for a yes/no boolean answer using Spectre.Console.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Displays a Spectre ConfirmationPrompt returning a boolean. Fails closed in non-interactive hosts; use standard PowerShell SupportsShouldProcess for operation confirmation.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>Read-SpectreConfirm</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Prompt</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>DefaultValue</maml:name>
+        <command:parameterValue required="true" variableLength="false">Boolean</command:parameterValue>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Prompt</maml:name>
+        <maml:description><maml:para>Prompt question text.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>DefaultValue</maml:name>
+        <maml:description><maml:para>Default boolean choice (defaults to $true).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Boolean</command:parameterValue>
+        <dev:type><maml:name>System.Boolean</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>System.Boolean</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>Read-SpectreConfirm &apos;Include prerelease packages?&apos; -DefaultValue $false</dev:code>
+      <dev:remarks><maml:para>Prompts for a yes/no preference defaulting to false.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/Read-SpectreConfirm.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Read-SpectreMultiSelection</command:name>
+      <command:verb>Read</command:verb>
+      <command:noun>SpectreMultiSelection</command:noun>
+      <maml:description><maml:para>Prompts interactively to select multiple items while preserving exact PowerShell object references.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Displays a Spectre MultiSelectionPrompt checkbox list with paging and optional empty selection (-Optional). Emits each selected original PowerShell object to the pipeline and fails closed in non-interactive hosts.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>Read-SpectreMultiSelection</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Title</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="1">
+        <maml:name>Choices</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>DisplayProperty</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>PageSize</maml:name>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Optional</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>InstructionsText</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>MoreChoicesText</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>WrapAround</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Title</maml:name>
+        <maml:description><maml:para>Prompt title text.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="1">
+        <maml:name>Choices</maml:name>
+        <maml:description><maml:para>Array of objects or strings to choose from.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+        <dev:type><maml:name>System.Object[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>DisplayProperty</maml:name>
+        <maml:description><maml:para>Optional property name used to render complex objects.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>PageSize</maml:name>
+        <maml:description><maml:para>Maximum choices visible per page (3-200, default 10).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+        <dev:type><maml:name>System.Int32</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Optional</maml:name>
+        <maml:description><maml:para>Allow submitting zero selected items.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>InstructionsText</maml:name>
+        <maml:description><maml:para>Optional custom instructions line.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>MoreChoicesText</maml:name>
+        <maml:description><maml:para>Optional paging hint text.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>WrapAround</maml:name>
+        <maml:description><maml:para>Wrap cursor selection from bottom back to top.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>System.Object</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>Read-SpectreMultiSelection &apos;Select features:&apos; @(&apos;Logging&apos;, &apos;Metrics&apos;, &apos;Tracing&apos;)</dev:code>
+      <dev:remarks><maml:para>Prompts for one or more features and emits each selected value.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/Read-SpectreMultiSelection.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Read-SpectreSelection</command:name>
+      <command:verb>Read</command:verb>
+      <command:noun>SpectreSelection</command:noun>
+      <maml:description><maml:para>Prompts interactively to choose one item from a list while preserving exact PowerShell object references.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Displays a Spectre SelectionPrompt with optional paging, wrap-around, and live search (-EnableSearch). Returns the exact original PowerShell object selected and fails closed in non-interactive hosts.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>Read-SpectreSelection</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Title</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="1">
+        <maml:name>Choices</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>DisplayProperty</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>PageSize</maml:name>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>EnableSearch</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>SearchPlaceholderText</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>MoreChoicesText</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>WrapAround</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Title</maml:name>
+        <maml:description><maml:para>Prompt title text.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="1">
+        <maml:name>Choices</maml:name>
+        <maml:description><maml:para>Array of objects or strings to choose from.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object[]</command:parameterValue>
+        <dev:type><maml:name>System.Object[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>DisplayProperty</maml:name>
+        <maml:description><maml:para>Optional property name used to render complex objects.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>PageSize</maml:name>
+        <maml:description><maml:para>Maximum choices visible per page (3-200, default 10).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+        <dev:type><maml:name>System.Int32</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>EnableSearch</maml:name>
+        <maml:description><maml:para>Enable interactive search filtering.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>SearchPlaceholderText</maml:name>
+        <maml:description><maml:para>Optional placeholder shown in the search box.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>MoreChoicesText</maml:name>
+        <maml:description><maml:para>Optional paging hint text.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>WrapAround</maml:name>
+        <maml:description><maml:para>Wrap cursor selection from bottom back to top.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>System.Object</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>Read-SpectreSelection &apos;Pick target:&apos; @(&apos;dev&apos;, &apos;staging&apos;, &apos;prod&apos;) -EnableSearch</dev:code>
+      <dev:remarks><maml:para>Prompts the user to pick one target with interactive search.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/Read-SpectreSelection.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Read-SpectreText</command:name>
+      <command:verb>Read</command:verb>
+      <command:noun>SpectreText</command:noun>
+      <maml:description><maml:para>Prompts interactively for text or masked secret input using Spectre.Console.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Displays a Spectre TextPrompt supporting default values, masked secret input (-Secret/-Mask), choice validation (-Choices), and PowerShell scriptblock validation (-ValidateScript). Fails closed in non-interactive hosts and is strictly an input prompt (not ShouldProcess confirmation).</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>Read-SpectreText</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Prompt</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>DefaultValue</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Secret</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Mask</maml:name>
+        <command:parameterValue required="true" variableLength="false">Nullable`1</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowEmpty</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Choices</maml:name>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>ValidateScript</maml:name>
+        <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>ValidationErrorMessage</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="false" position="0">
+        <maml:name>Prompt</maml:name>
+        <maml:description><maml:para>Prompt text shown to the user.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>DefaultValue</maml:name>
+        <maml:description><maml:para>Optional default value accepted when pressing Enter.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Secret</maml:name>
+        <maml:description><maml:para>Mask typed characters for sensitive input.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Mask</maml:name>
+        <maml:description><maml:para>Optional single masking character (when -Secret is specified).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Nullable`1</command:parameterValue>
+        <dev:type><maml:name>System.Nullable`1[[System.Char, System.Private.CoreLib, Version=11.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowEmpty</maml:name>
+        <maml:description><maml:para>Allow submitting an empty string.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Choices</maml:name>
+        <maml:description><maml:para>Optional allowlist of valid text choices.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type><maml:name>System.String[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>ValidateScript</maml:name>
+        <maml:description><maml:para>Optional PowerShell scriptblock receiving the entered value and returning $true when valid.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">ScriptBlock</command:parameterValue>
+        <dev:type><maml:name>System.Management.Automation.ScriptBlock</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>ValidationErrorMessage</maml:name>
+        <maml:description><maml:para>Error message displayed when ValidateScript returns $false.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>System.String</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>Read-SpectreText &apos;Enter environment name:&apos; -DefaultValue &apos;dev&apos;</dev:code>
+      <dev:remarks><maml:para>Prompts for an environment name with default &quot;dev&quot;.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/Read-SpectreText.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Write-SpectreException</command:name>
+      <command:verb>Write</command:verb>
+      <command:noun>SpectreException</command:noun>
+      <maml:description><maml:para>Renders a .NET Exception or PowerShell ErrorRecord with rich Spectre formatting.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Formats stack traces, inner exceptions, and type/method names using Spectre.Console WriteException with configurable shortening formats.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>Write-SpectreException</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>InputObject</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Format</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>InputObject</maml:name>
+        <maml:description><maml:para>An Exception or PowerShell ErrorRecord to render.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+        <dev:type><maml:name>System.Object</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Format</maml:name>
+        <maml:description><maml:para>Spectre ExceptionFormats preset: Default, ShortenPaths, ShortenTypes, ShortenMethods, ShortenEverything, or ShowLinks.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>System.Exception / System.Management.Automation.ErrorRecord</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>try { throw [System.InvalidOperationException]::new(&quot;Boom&quot;) } catch { Write-SpectreException $_ -Format ShortenEverything }</dev:code>
+      <dev:remarks><maml:para>Renders the caught ErrorRecord with shortened paths, types, and method names.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/Write-SpectreException.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Write-SpectreHost</command:name>
+      <command:verb>Write</command:verb>
+      <command:noun>SpectreHost</command:noun>
+      <maml:description><maml:para>Renders SpectreRenderable widgets or text to the active Spectre console.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Writes one or more composable SpectreRenderable objects (created by New-Spectre* cmdlets) or plain/markup strings directly to the active Spectre terminal console.</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>Write-SpectreHost</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>InputObject</maml:name>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>InputObject</maml:name>
+        <maml:description><maml:para>A SpectreRenderable widget or text value to render.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">Object</command:parameterValue>
+        <dev:type><maml:name>System.Object</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>AllowMarkup</maml:name>
+        <maml:description><maml:para>Interpret string inputs as Spectre markup instead of plain escaped text.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>Shmuelie.Tui.Spectre.SpectreRenderable / System.Object</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>New-SpectreRule &apos;Build Summary&apos; | Write-SpectreHost</dev:code>
+      <dev:remarks><maml:para>Renders a centered horizontal rule to the active Spectre console.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/Write-SpectreHost.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10">
+    <command:details>
+      <command:name>Write-SpectreMarkup</command:name>
+      <command:verb>Write</command:verb>
+      <command:noun>SpectreMarkup</command:noun>
+      <maml:description><maml:para>Writes formatted Spectre.Console markup text to the active terminal console.</maml:para></maml:description>
+    </command:details>
+    <maml:description><maml:para>Renders Spectre markup strings with optional style wrapping, untrusted text escaping (-Escape), and newline suppression (-NoNewline).</maml:para></maml:description>
+    <command:syntax><command:syntaxItem>
+      <command:name>Write-SpectreMarkup</command:name>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Text</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Style</maml:name>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Escape</maml:name>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>NoNewline</maml:name>
+      </command:parameter>
+    </command:syntaxItem></command:syntax>
+    <command:parameters>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue)" position="0">
+        <maml:name>Text</maml:name>
+        <maml:description><maml:para>Spectre markup text (or raw text when -Escape is specified).</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Style</maml:name>
+        <maml:description><maml:para>Optional Spectre style string (for example, &quot;bold yellow&quot;) applied around the text.</maml:para></maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type><maml:name>System.String</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>Escape</maml:name>
+        <maml:description><maml:para>Escape markup brackets and strip unsafe VT control sequences from Text before rendering.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+        <maml:name>NoNewline</maml:name>
+        <maml:description><maml:para>Omit the trailing newline.</maml:para></maml:description>
+        <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes><command:inputType>
+      <dev:type><maml:name>System.String</maml:name></dev:type>
+      <maml:description><maml:para>Pipeline input accepted by this cmdlet.</maml:para></maml:description>
+    </command:inputType></command:inputTypes>
+    <command:returnValues><command:returnValue>
+      <dev:type><maml:name>None</maml:name></dev:type>
+      <maml:description><maml:para>Output emitted by this cmdlet.</maml:para></maml:description>
+    </command:returnValue></command:returnValues>
+    <command:examples><command:example>
+      <maml:title>Example 1</maml:title>
+      <dev:code>Write-SpectreMarkup &apos;[bold green]Build succeeded[/]&apos;</dev:code>
+      <dev:remarks><maml:para>Writes bold green text to the console.</maml:para></dev:remarks>
+    </command:example></command:examples>
+    <command:relatedLinks><maml:navigationLink>
+      <maml:linkText>Online Version:</maml:linkText>
+      <maml:uri>https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Tui.Spectre/Write-SpectreMarkup.html</maml:uri>
+    </maml:navigationLink></command:relatedLinks>
+  </command:command>
+</helpItems>

@@ -12,7 +12,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.VisualStudio', 'Shmuelie.Windows', 'Shmuelie.WinRT', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel', 'Shmuelie.Tui', 'Shmuelie.AppInstall.Experimental')]
+    [ValidateSet('Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet', 'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.VisualStudio', 'Shmuelie.Windows', 'Shmuelie.WinRT', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel', 'Shmuelie.Tui', 'Shmuelie.Tui.Spectre', 'Shmuelie.AppInstall.Experimental')]
     [string]$Module,
 
     [string]$OutputPath
@@ -416,6 +416,52 @@ if ($Module -eq 'Shmuelie.Tui') {
         }
     }
     Remove-Item -LiteralPath $tuiBuild -Recurse -Force
+}
+
+if ($Module -eq 'Shmuelie.Tui.Spectre') {
+    $bin = Join-Path $stage 'bin'
+    $lib = Join-Path $bin 'lib'
+    New-Item -Path $lib -ItemType Directory -Force | Out-Null
+
+    $spectreCmdletsBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.spectre-cmdlets-build'
+    if (Test-Path -LiteralPath $spectreCmdletsBuild) {
+        Remove-Item -LiteralPath $spectreCmdletsBuild -Recurse -Force
+    }
+    dotnet build (Join-Path $source 'Cmdlets' 'Shmuelie.Tui.Spectre.Cmdlets.csproj') `
+        --configuration Release `
+        --output $spectreCmdletsBuild `
+        "-bl:$(Join-Path $OutputPath "spectre-cmdlets-$([guid]::NewGuid()).binlog")" `
+        --nologo
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Shmuelie.Tui.Spectre.Cmdlets build failed.'
+    }
+    Copy-Item -LiteralPath (Join-Path $spectreCmdletsBuild 'Shmuelie.Tui.Spectre.Cmdlets.dll') -Destination (Join-Path $bin 'Shmuelie.Tui.Spectre.Cmdlets.dll')
+    $spectreHelpDir = Join-Path $spectreCmdletsBuild 'en-US'
+    if (Test-Path -LiteralPath $spectreHelpDir -PathType Container) {
+        $destHelpDir = Join-Path $bin 'en-US'
+        New-Item -Path $destHelpDir -ItemType Directory -Force | Out-Null
+        foreach ($helpItem in Get-ChildItem -LiteralPath $spectreHelpDir) {
+            Copy-Item -LiteralPath $helpItem.FullName -Destination $destHelpDir -Recurse -Force
+        }
+    }
+    Remove-Item -LiteralPath $spectreCmdletsBuild -Recurse -Force
+
+    $spectreEngineBuild = Get-OwnedBuildDirectory -Root $OutputPath -RelativePath '.spectre-engine-build'
+    if (Test-Path -LiteralPath $spectreEngineBuild) {
+        Remove-Item -LiteralPath $spectreEngineBuild -Recurse -Force
+    }
+    dotnet publish (Join-Path $source 'Engine' 'Shmuelie.Tui.Spectre.Engine.csproj') `
+        --configuration Release `
+        --output $spectreEngineBuild `
+        "-bl:$(Join-Path $OutputPath "spectre-engine-$([guid]::NewGuid()).binlog")" `
+        --nologo
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Shmuelie.Tui.Spectre.Engine publish failed.'
+    }
+    foreach ($libFile in 'Shmuelie.Tui.Spectre.Engine.dll', 'Shmuelie.Tui.Spectre.Engine.deps.json', 'Spectre.Console.dll', 'Spectre.Console.Ansi.dll') {
+        Copy-Item -LiteralPath (Join-Path $spectreEngineBuild $libFile) -Destination (Join-Path $lib $libFile)
+    }
+    Remove-Item -LiteralPath $spectreEngineBuild -Recurse -Force
 }
 
 if ($Module -eq 'Shmuelie.AppInstall.Experimental') {

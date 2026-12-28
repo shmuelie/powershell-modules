@@ -60,6 +60,11 @@
   items:
     - name: Cmdlet Reference
       href: Shmuelie.Tui/toc.yml
+- name: Shmuelie.Tui.Spectre
+  href: Shmuelie.Tui.Spectre.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.Tui.Spectre/toc.yml
 - name: Shmuelie.Utilities
   href: Shmuelie.Utilities.md
   items:
