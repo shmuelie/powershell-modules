@@ -6,6 +6,12 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Fixed
+- `New-GlobalConstant` (and transitively `New-PathVariable`) no longer applies `AllScope` by default, preventing case-insensitive local variable collisions inside functions while keeping the variable immutable in the global scope and readable from child scopes. (#538)
+
+### Added
+- Optional `-AllScope` switch on `New-GlobalConstant` and `New-PathVariable` for callers that explicitly want `AllScope` propagation. (#538)
+
 ## [0.9.1] - 2026-12-27
 
 ### Added
