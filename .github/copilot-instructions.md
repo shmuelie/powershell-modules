@@ -107,6 +107,11 @@ docs/                             # DocFX Markdown docs site (docfx.json, toc.ym
   `ConfirmImpact`, `$ConfirmPreference`, `-Confirm`, `-WhatIf`, existing
   `ShouldContinue`, and mandatory-parameter prompts framework managed.
   Preview and explicit noninteractive paths must not acquire input prompts.
+- Consuming modules may lazily auto-detect `Shmuelie.Tui\Select-TuiItem` when
+  installed on an interactive VT terminal (without an eager manifest
+  dependency), preserving explicit selector callbacks, `-NoTui` /
+  `SHMUELIE_COPILOT_DISABLE_TUI=1` opt-out, `-WhatIf` silence, and automatic
+  fallback to `$Host.UI.PromptForChoice`.
 - Use controlled host UI tests with synthetic input and fail-closed native
   boundaries, plus bounded profile-free ConsoleHost tests for real key acceptance
   and pagination; see [Interactive input and confirmation](../docs/contributing.md#interactive-input-and-confirmation).

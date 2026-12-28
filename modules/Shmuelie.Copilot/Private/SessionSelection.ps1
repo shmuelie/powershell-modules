@@ -290,6 +290,118 @@ function ConvertTo-CopilotSessionDisplayText {
     $Text -replace '[\p{Cc}\p{Zl}\p{Zp}]', ' '
 }
 
+function Test-CopilotInteractiveTerminal {
+    [CmdletBinding()]
+    param()
+
+    if ($null -eq $Host -or $Host.Name -ne 'ConsoleHost') {
+        return $false
+    }
+    try {
+        return (-not [System.Console]::IsInputRedirected) -and
+            (-not [System.Console]::IsOutputRedirected) -and
+            ([System.Console]::WindowWidth -gt 0) -and
+            ([System.Console]::WindowHeight -gt 0)
+    } catch {
+        return $false
+    }
+}
+
+function Test-CopilotTuiEnabled {
+    [CmdletBinding()]
+    param(
+        [switch]$NoTui
+    )
+
+    if ($NoTui) { return $false }
+
+    $disableEnv = [System.Environment]::GetEnvironmentVariable('SHMUELIE_COPILOT_DISABLE_TUI')
+    if (-not [string]::IsNullOrWhiteSpace($disableEnv) -and
+        $disableEnv.Trim() -in @('1', 'true', 'yes', 'on')) {
+        return $false
+    }
+
+    if (-not (Test-CopilotInteractiveTerminal)) {
+        return $false
+    }
+
+    if (-not (Get-Command -Name 'Shmuelie.Tui\Select-TuiItem' -ListImported -ErrorAction Ignore)) {
+        $loaded = Get-Module -Name 'Shmuelie.Tui'
+        if (-not $loaded) {
+            $available = Get-Module -ListAvailable -Name 'Shmuelie.Tui' -ErrorAction Ignore | Select-Object -First 1
+            if (-not $available) { return $false }
+            try {
+                Import-Module -Name 'Shmuelie.Tui' -ErrorAction Stop
+            } catch {
+                Write-Verbose "Shmuelie.Tui could not be loaded; falling back to PromptForChoice: $($_.Exception.Message)"
+                return $false
+            }
+        }
+        if (-not (Get-Command -Name 'Shmuelie.Tui\Select-TuiItem' -ListImported -ErrorAction Ignore)) {
+            return $false
+        }
+    }
+
+    return $true
+}
+
+function Invoke-CopilotTuiSessionChoice {
+    [CmdletBinding()]
+    [OutputType('CopilotSession')]
+    param(
+        [Parameter(Mandatory)]
+        [object[]]$Sessions,
+
+        [Parameter(Mandatory)]
+        [string]$Caption,
+
+        [Parameter(Mandatory)]
+        [string]$ExitLabel,
+
+        [Parameter(Mandatory)]
+        [string]$ExitHelp
+    )
+
+    $cleanExitLabel = ($ExitLabel -replace '&', '').Trim()
+    $exitKey = if ($cleanExitLabel -match 'New') { 'New' } else { 'Cancel' }
+    $exitShortcut = if ($exitKey -eq 'New') { 'N' } else { 'C' }
+    $actions = @(
+        @{
+            Key         = $exitKey
+            Label       = $cleanExitLabel
+            Description = $ExitHelp
+            Shortcut    = $exitShortcut
+        }
+    )
+
+    $previewScript = {
+        param($s)
+        $updatedAt = if ($s.UpdatedAt) { $s.UpdatedAt.ToString('o') } else { '(unknown)' }
+        "Id: $($s.Id)`nName: $($s.Summary)`nRepository: $($s.Repository)`nBranch: $($s.Branch)`nCwd: $($s.Cwd)`nUpdated: $updatedAt`nEvents: $($s.EventCount)"
+    }
+
+    $result = Shmuelie.Tui\Select-TuiItem -InputObject $Sessions `
+        -Title $Caption `
+        -LabelProperty 'Summary' `
+        -DisambiguateProperty 'Branch' `
+        -SearchProperty @('Id', 'Repository', 'Branch', 'Cwd') `
+        -PreviewScript $previewScript `
+        -Action $actions `
+        -ErrorAction Stop
+
+    if ($null -eq $result -or [string]$result.Kind -ne 'Item' -or $null -eq $result.SelectedItem) {
+        return $null
+    }
+
+    $selectedId = $result.SelectedItem.Id
+    foreach ($candidate in $Sessions) {
+        if ($candidate.Id -ceq $selectedId) {
+            return $candidate
+        }
+    }
+    throw "Shmuelie.Tui returned a session outside the candidate set ('$selectedId')."
+}
+
 function Invoke-CopilotSessionChoice {
     [CmdletBinding()]
     [OutputType('CopilotSession')]
@@ -307,8 +419,14 @@ function Invoke-CopilotSessionChoice {
         [string]$ExitLabel,
 
         [Parameter(Mandatory)]
-        [string]$ExitHelp
+        [string]$ExitHelp,
+
+        [switch]$NoTui
     )
+
+    if (Test-CopilotTuiEnabled -NoTui:$NoTui) {
+        return Invoke-CopilotTuiSessionChoice -Sessions $Sessions -Caption $Caption -ExitLabel $ExitLabel -ExitHelp $ExitHelp
+    }
 
     $nameCounts = [System.Collections.Generic.Dictionary[string, int]]::new([StringComparer]::Ordinal)
     $displaySessions = @(
@@ -401,7 +519,9 @@ function Invoke-CopilotLaunchSessionPicker {
         [Parameter(Mandatory)]
         [object[]]$Sessions,
 
-        [scriptblock]$SessionSelector
+        [scriptblock]$SessionSelector,
+
+        [switch]$NoTui
     )
 
     if ($SessionSelector) {
@@ -409,7 +529,8 @@ function Invoke-CopilotLaunchSessionPicker {
     }
     $picked = Invoke-CopilotSessionChoice -Sessions $Sessions -Caption 'Choose Copilot session' `
         -Message 'Choose a session for the current folder, or New session to start without resuming.' `
-        -ExitLabel '&New session' -ExitHelp 'Start a new session instead of resuming an existing one.'
+        -ExitLabel '&New session' -ExitHelp 'Start a new session instead of resuming an existing one.' `
+        -NoTui:$NoTui
     if ($picked) {
         Write-Host "Resuming session: $(ConvertTo-CopilotSessionDisplayText $picked.Summary)" -ForegroundColor Cyan
     }

@@ -6,6 +6,15 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- Optional lazy `Shmuelie.Tui` auto-detection for interactive session pickers in
+  `Select-CopilotSession`, `Get-CopilotLaunchPlan`, and `Start-Copilot` when
+  `Shmuelie.Tui` is installed and the host supports interactive VT rendering,
+  falling back cleanly to PowerShell's native `$Host.UI.PromptForChoice`
+  otherwise. Preserves `-SessionSelector` precedence and `-WhatIf`/preview
+  silence, and adds both `-NoTui` and `SHMUELIE_COPILOT_DISABLE_TUI=1` opt-out
+  controls. (Closes #494.)
+
 ## [0.10.0] - 2026-12-18
 
 ### Added
