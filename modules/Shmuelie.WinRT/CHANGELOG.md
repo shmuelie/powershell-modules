@@ -5,6 +5,17 @@ under [Unreleased]; versions change only when a release is cut.
 
 ## [Unreleased]
 
+### Added
+- `Import-WinRTProjection` cmdlet to load the bundled Windows SDK WinRT
+  projection (`Microsoft.Windows.SDK.NET.dll` / `WinRT.Runtime.dll`) into
+  `AssemblyLoadContext.Default` (reusing already-loaded compatible assemblies
+  for clean co-existence with `Shmuelie.Windows`) or load caller-supplied
+  CsWinRT projection assemblies via an isolated `AssemblyLoadContext` that
+  resolves sibling dependencies while preserving shared WinRT runtime type
+  identity. (#532)
+- `Get-WinRTType` cmdlet to discover and resolve projected WinRT `[type]`
+  objects by wildcard name, namespace, or projection assembly name. (#532)
+
 ## [0.1.0] - 2026-12-27
 
 ### Added
