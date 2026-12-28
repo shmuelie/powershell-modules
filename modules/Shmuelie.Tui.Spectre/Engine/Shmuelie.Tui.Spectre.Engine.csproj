@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <RootNamespace>Shmuelie.Tui.Spectre.Engine</RootNamespace>
+    <AssemblyName>Shmuelie.Tui.Spectre.Engine</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.PowerShell.SDK" Version="7.4.0" PrivateAssets="all" />
+    <PackageReference Include="Spectre.Console" Version="0.55.0" />
+    <ProjectReference Include="..\Cmdlets\Shmuelie.Tui.Spectre.Cmdlets.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
+  </ItemGroup>
+
+</Project>

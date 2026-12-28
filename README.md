@@ -37,6 +37,7 @@ setup instructions.
 | [Shmuelie.PackageManagement](docs/modules/Shmuelie.PackageManagement.md) | Package update orchestration; see the module README for provider availability |
 | [Shmuelie.DevTunnel](docs/modules/Shmuelie.DevTunnel.md) | Microsoft devtunnel CLI accounts, tunnels, ports, access, hosting, and diagnostics |
 | [Shmuelie.Tui](docs/modules/Shmuelie.Tui.md) | Cross-platform zero-dependency VT/ANSI interactive filterable TUI selector |
+| [Shmuelie.Tui.Spectre](docs/modules/Shmuelie.Tui.Spectre.md) | Cross-platform `Spectre.Console` rich markup, composable widgets, progress/status/live displays, and interactive prompts |
 
 ## Documentation
 
