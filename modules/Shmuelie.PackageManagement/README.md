@@ -2,7 +2,7 @@
 
 Provider-neutral package update orchestration for PowerShell 7.4+.
 
-**Version:** 0.3.0
+**Version:** 0.4.0
 
 ## Provider availability
 

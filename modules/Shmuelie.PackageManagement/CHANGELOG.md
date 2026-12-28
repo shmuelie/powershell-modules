@@ -5,6 +5,8 @@ under [Unreleased]; versions change only when a release is cut.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
 ### Added
 - Cross-platform `Rust` provider covering `rustup` toolchains (plus `rustup`
   self-update when available) and `cargo`-installed binaries. Prefers
@@ -15,6 +17,7 @@ under [Unreleased]; versions change only when a release is cut.
   explicit `Channel` option defaulting to `stable`, supporting `stable` and
   `prerelease`) and managed installed Copilot plugins (lazily using
   `Shmuelie.Copilot` when available, with native CLI fallback otherwise).
+- Wired canonical `HelpUri` and `Get-Help -Online` to published DocFX cmdlet reference pages. (#526)
 
 ## [0.3.0] - 2026-09-11
 

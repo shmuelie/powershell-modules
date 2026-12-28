@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-27
+
 ### Added
 - Optional lazy `Shmuelie.Tui` auto-detection for interactive session pickers in
   `Select-CopilotSession`, `Get-CopilotLaunchPlan`, and `Start-Copilot` when
@@ -14,6 +16,7 @@ Versions change only when a release is cut; unreleased work stays under
   otherwise. Preserves `-SessionSelector` precedence and `-WhatIf`/preview
   silence, and adds both `-NoTui` and `SHMUELIE_COPILOT_DISABLE_TUI=1` opt-out
   controls. (Closes #494.)
+- Wired canonical `HelpUri` and `Get-Help -Online` to published DocFX cmdlet reference pages across all exported commands. (#526)
 
 ## [0.10.0] - 2026-12-18
 

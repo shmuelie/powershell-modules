@@ -8,7 +8,7 @@ description: PowerShell cmdlets for Node.js, nvm-windows version management, npm
 
 Node.js, nvm-windows, npm package, and Azure DevOps npm credential helpers.
 
-**Version:** 0.2.0 ·
+**Version:** 0.2.1 ·
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Node/README.md) ·
 [CHANGELOG](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Node/CHANGELOG.md)
 

@@ -7,7 +7,7 @@ description: PowerShell cmdlets for Visual Studio discovery, MSBuild resolution,
 
 Visual Studio discovery, MSBuild resolution, and developer shell helpers for PowerShell.
 
-**Version:** 0.4.0 ·
+**Version:** 0.4.1 ·
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.VisualStudio/README.md) ·
 [CHANGELOG](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.VisualStudio/CHANGELOG.md)
 

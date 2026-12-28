@@ -8,7 +8,7 @@ description: Cross-platform PowerShell wrappers for Microsoft devtunnel CLI acco
 
 Microsoft `devtunnel` CLI wrappers for Windows, Linux, and macOS.
 
-**Version:** 0.2.0 ·
+**Version:** 0.2.1 ·
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.DevTunnel/README.md) ·
 [CHANGELOG](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.DevTunnel/CHANGELOG.md)
 

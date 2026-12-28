@@ -5,6 +5,8 @@ under [Unreleased]; versions change only when a release is cut.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-27
+
 ### Added
 - Initial `Shmuelie.Tui` cross-platform PowerShell 7.4+ compiled C# VT/ANSI
   selector module exporting `Select-TuiItem` with always-typed

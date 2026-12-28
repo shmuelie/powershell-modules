@@ -4,6 +4,11 @@ All notable changes to this module are documented here.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-27
+
+### Added
+- Wired canonical `HelpUri` and `Get-Help -Online` to published DocFX cmdlet reference pages across all exported commands. (#526)
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

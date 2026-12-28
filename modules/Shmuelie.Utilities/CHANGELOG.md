@@ -6,6 +6,11 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-27
+
+### Added
+- Wired canonical `HelpUri` and `Get-Help -Online` to published DocFX cmdlet reference pages across all exported commands. (#526)
+
 ## [0.9.0] - 2026-12-26
 
 ### Added
