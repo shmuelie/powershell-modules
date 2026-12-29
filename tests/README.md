@@ -35,6 +35,9 @@ packages cannot expose experimental commands, including with stale source assets
 - `Shmuelie.DevTunnel.Tests.ps1` - deterministic CLI argument/output/error,
   preview/confirmation, access-default, validation, and owned-process lifecycle
   coverage using mocks and fake executables; no live authentication or tunnels.
+- `Shmuelie.GitHub.Tests.ps1` - deterministic mocked `gh` CLI coverage for
+  argument validation, JSON parsing, multi-account scoped `GH_TOKEN` handling,
+  `-WhatIf`/`-Confirm`, and error redaction without live GitHub calls.
 - `Invoke-Tests.Tests.ps1` - stable supported Pester version selection, bounded
   installation fallback, runner configuration, and failure propagation.
   Module discovery, installation, imports, and test execution are mocked.

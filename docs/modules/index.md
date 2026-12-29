@@ -14,6 +14,7 @@ Each module is self-contained and independently versioned.
 | [Shmuelie.DotNet](Shmuelie.DotNet.md) | User-local .NET SDK installation and tool management | 0.3.1 |
 | [Shmuelie.Dsc](Shmuelie.Dsc.md) | DSC v3 resources for developer setup and `dsc` CLI wrapper cmdlets with native `Write-Progress` | 0.5.3 |
 | [Shmuelie.Git](Shmuelie.Git.md) | Git worktrees, layout, status, completion, and prediction | 0.13.1 |
+| [Shmuelie.GitHub](Shmuelie.GitHub.md) | GitHub CLI (`gh`) accounts, repositories, issues, pull requests, releases, and Actions | 0.1.0 |
 | [Shmuelie.Node](Shmuelie.Node.md) | Node.js, nvm-windows, npm, and ADO npm credentials | 0.2.1 |
 | [Shmuelie.PackageManagement](Shmuelie.PackageManagement.md) | Package update orchestration; see the module README for provider availability | 0.4.0 |
 | [Shmuelie.Tui](Shmuelie.Tui.md) | Cross-platform zero-dependency VT/ANSI interactive filterable TUI selector | 0.1.0 |
