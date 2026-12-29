@@ -32,6 +32,7 @@ setup instructions.
 | [Shmuelie.Utilities](docs/modules/Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points |
 | [Shmuelie.Windows](docs/modules/Shmuelie.Windows.md) | Windows-only installed-apps, Terminal, WPR, and service helpers |
 | [Shmuelie.WinRT](docs/modules/Shmuelie.WinRT.md) | Windows-only helpers for safely awaiting and converting WinRT async APIs |
+| [Shmuelie.MicrosoftStore](docs/modules/Shmuelie.MicrosoftStore.md) | Windows-only wrappers for the public Microsoft Store CLI (`store.exe`) |
 | [Shmuelie.Dsc](docs/modules/Shmuelie.Dsc.md) | DSC v3 resources for developer setup and `dsc` CLI wrapper cmdlets with native `Write-Progress` |
 | [Shmuelie.VisualStudio](docs/modules/Shmuelie.VisualStudio.md) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells |
 | [Shmuelie.PackageManagement](docs/modules/Shmuelie.PackageManagement.md) | Package update orchestration; see the module README for provider availability |

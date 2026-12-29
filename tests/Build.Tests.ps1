@@ -726,7 +726,7 @@ Describe 'Cmdlet reference docs and HelpUri wiring' {
         $moduleDirs = @(Get-ChildItem -LiteralPath $modulesRoot -Directory | Sort-Object Name)
         foreach ($moduleDir in $moduleDirs) {
             $modName = $moduleDir.Name
-            if (-not $IsWindows -and $modName -in @('Shmuelie.Windows', 'Shmuelie.WinRT', 'Shmuelie.VisualStudio')) { continue }
+            if (-not $IsWindows -and $modName -in @('Shmuelie.Windows', 'Shmuelie.WinRT', 'Shmuelie.VisualStudio', 'Shmuelie.MicrosoftStore')) { continue }
             $manifestPath = Join-Path $moduleDir.FullName "$modName.psd1"
             $escaped = $manifestPath.Replace("'", "''")
             $probe = @"

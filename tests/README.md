@@ -35,6 +35,9 @@ packages cannot expose experimental commands, including with stale source assets
 - `Shmuelie.DevTunnel.Tests.ps1` - deterministic CLI argument/output/error,
   preview/confirmation, access-default, validation, and owned-process lifecycle
   coverage using mocks and fake executables; no live authentication or tunnels.
+- `Shmuelie.MicrosoftStore.Tests.ps1` - deterministic mocked `store.exe`
+  `--format jsonl` coverage for discovery and category commands, argument
+  validation, error envelopes, and non-Windows / missing-CLI fail-closed paths.
 - `Invoke-Tests.Tests.ps1` - stable supported Pester version selection, bounded
   installation fallback, runner configuration, and failure propagation.
   Module discovery, installation, imports, and test execution are mocked.

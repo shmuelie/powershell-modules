@@ -30,6 +30,7 @@ install and upgrade each module on its own.
 | [Shmuelie.Tui](modules/Shmuelie.Tui.md) | Cross-platform zero-dependency VT/ANSI interactive filterable TUI selector | 0.1.0 |
 | [Shmuelie.Tui.Spectre](modules/Shmuelie.Tui.Spectre.md) | Cross-platform `Spectre.Console` rich markup, composable widgets, progress/status/live displays, and prompts | 0.1.0 |
 | [Shmuelie.WinRT](modules/Shmuelie.WinRT.md) | Windows-only helpers for safely awaiting and converting WinRT async APIs | 0.2.0 |
+| [Shmuelie.MicrosoftStore](modules/Shmuelie.MicrosoftStore.md) | Windows-only wrappers for the public Microsoft Store CLI (`store.exe`) | 0.1.0 |
 
 ## Quick start
 
