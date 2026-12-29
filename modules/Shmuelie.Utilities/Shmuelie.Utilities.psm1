@@ -50,6 +50,7 @@ Export-ModuleMember -Function @(
     'Invoke-InLocation',
     'Repair-GlobalJson',
     'Format-Duration',
+    'Compare-PackageVersion',
     'Get-UvPackages',
     'Update-UvPackage',
     'Update-InstalledPSResource',
