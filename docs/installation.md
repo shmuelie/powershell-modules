@@ -11,6 +11,7 @@ Install each released module independently from the PowerShell Gallery:
 
 ```powershell
 Install-PSResource Shmuelie.Git
+Install-PSResource Shmuelie.GitHub
 Install-PSResource Shmuelie.Copilot
 Install-PSResource Shmuelie.Node
 Install-PSResource Shmuelie.DotNet
