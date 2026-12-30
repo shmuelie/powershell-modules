@@ -18,6 +18,7 @@ Import-Module Shmuelie.MicrosoftStore
 |---|---|
 | Discovery | `Search-MicrosoftStore`, `Get-MicrosoftStoreProduct`, `Find-MicrosoftStoreSimilarProduct`, `Get-MicrosoftStoreApp`, `Get-MicrosoftStoreGame`, `Get-MicrosoftStoreAddOn`, `Find-MicrosoftStoreExtensionApp`, `Find-MicrosoftStoreProtocolApp`, `Get-MicrosoftStorePublisherProduct` |
 | Categories | `Get-MicrosoftStoreAppCategory`, `Get-MicrosoftStoreGameCategory` |
+| Operations | `Get-MicrosoftStoreInstalledApp`, `Install-MicrosoftStoreApp`, `Update-MicrosoftStoreApp`, `Get-MicrosoftStoreUpdate` |
 
 ## Highlights
 
@@ -29,6 +30,9 @@ Import-Module Shmuelie.MicrosoftStore
   never launches `store.exe` or performs network calls. On non-Windows hosts or
   Windows systems without `store.exe`, commands fail closed with actionable
   diagnostics.
+- **Explicit changes:** Installation and updates honor `-WhatIf` and `-Confirm`.
+  `Get-MicrosoftStoreUpdate` only reports updates; pipe results to
+  `Update-MicrosoftStoreApp` to apply them with per-app confirmation.
 - **Input safety & zero aliases:** Arguments are validated and passed via
   `ProcessStartInfo.ArgumentList` (native `.exe` only, no shell interpolation),
   and `AliasesToExport` is empty.
@@ -43,7 +47,34 @@ Get-MicrosoftStoreGame -ListingType top-free -OnlyGamePass
 Find-MicrosoftStoreExtensionApp pdf
 Find-MicrosoftStoreProtocolApp mailto
 Get-MicrosoftStoreAppCategory
+Get-MicrosoftStoreInstalledApp -Filter Microsoft -Sort date
+Install-MicrosoftStoreApp -Product 9NCBCSZSJRSB -WhatIf
+Update-MicrosoftStoreApp -Product Spotify -CheckOnly
+Get-MicrosoftStoreUpdate | Update-MicrosoftStoreApp -Confirm
 ```
+
+## Operations and output
+
+`Get-MicrosoftStoreInstalledApp` wraps `installed`; `Get-MicrosoftStoreUpdate`
+wraps `updates` without `--apply`. Both accept `-Filter` (name or publisher),
+`-Sort name|publisher|date`, and `-Reverse`, as well as pipeline strings or
+objects with `Name` properties for filtering.
+
+`Install-MicrosoftStoreApp` accepts product IDs or names and discovery results
+by `ProductId`, `Id`, or `Name`. `Update-MicrosoftStoreApp` applies updates by
+default (`update --apply true`), preferring pipeline `UpdateId` over `ProductId`,
+`Id`, or `Name`. Use `-CheckOnly` to check a single app without applying updates.
+`-WhatIf` suppresses CLI execution for installation and update commands,
+including `-CheckOnly`; declined mutation confirmation also never launches
+`store.exe`. A preceding discovery or update-list command in a pipeline still
+performs its read-only query.
+
+Operation results have the `Shmuelie.MicrosoftStore.InstalledApp`,
+`Shmuelie.MicrosoftStore.InstallResult`, or `Shmuelie.MicrosoftStore.Update`
+type name. CLI data fields are preserved with initial-uppercase property names,
+including operation-specific fields; metadata, progress, and completion
+envelopes are not emitted as app objects. Use `Format-List *` to inspect all
+returned fields.
 
 ## Requirements
 
