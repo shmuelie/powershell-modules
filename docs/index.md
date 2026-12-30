@@ -22,9 +22,9 @@ install and upgrade each module on its own.
 | [Shmuelie.Copilot](modules/Shmuelie.Copilot.md) | Copilot CLI sessions, plugins, marketplaces, MCP, and launcher | 0.11.0 |
 | [Shmuelie.Node](modules/Shmuelie.Node.md) | Node.js, nvm-windows, npm, and ADO npm credentials | 0.2.1 |
 | [Shmuelie.DotNet](modules/Shmuelie.DotNet.md) | User-local .NET SDK installation and tool management | 0.3.1 |
-| [Shmuelie.Utilities](modules/Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points | 0.10.0 |
+| [Shmuelie.Utilities](modules/Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points | 0.11.0 |
 | [Shmuelie.Windows](modules/Shmuelie.Windows.md) | Windows-only installed-apps, Terminal, WPR, and service helpers | 0.4.1 |
-| [Shmuelie.Dsc](modules/Shmuelie.Dsc.md) | DSC v3 resources for developer setup and `dsc` CLI wrapper cmdlets with native `Write-Progress` | 0.5.3 |
+| [Shmuelie.Dsc](modules/Shmuelie.Dsc.md) | DSC v3 resources for developer setup and `dsc` CLI wrapper cmdlets with native `Write-Progress` | 0.6.0 |
 | [Shmuelie.VisualStudio](modules/Shmuelie.VisualStudio.md) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells | 0.4.1 |
 | [Shmuelie.PackageManagement](modules/Shmuelie.PackageManagement.md) | Package update orchestration; see the module README for provider availability | 0.4.0 |
 | [Shmuelie.DevTunnel](modules/Shmuelie.DevTunnel.md) | Microsoft devtunnel CLI accounts, tunnels, hosting, ports, access, and diagnostics | 0.2.1 |

@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
 ### Removed
 - **Breaking:** Removed 19 PowerShell class-based DSC v3 resources (and their
   orphaned private helper files) that have migrated to native C# DSC v3 command
