@@ -25,6 +25,12 @@ between releases this file tracks catalog-level changes under `[Unreleased]`.
   `.github/workflows/pages.yml`. (Closes #526.)
 
 ### Changed
+- Prevented hitting the 10 GB GitHub Actions cache limit by switching pull
+  request and release-tag cache steps in `.github/workflows/ci.yml`,
+  `.github/workflows/pages.yml`, and `.github/workflows/publish-module.yml` to
+  read-only `actions/cache/restore` (saving caches only on `main`), and adding
+  `.github/workflows/cleanup-pr-caches.yml` to delete caches scoped to closed
+  PR refs. (Closes #556.)
 - Aligned the DocFX documentation site with the shared `docfx-sites` style
   guide: added brand/favicon/social-preview assets under `assets/` staged to
   `images/`, added the `docs/template/` overlay (`conceptual.extension.js`,
