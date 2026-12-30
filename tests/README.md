@@ -35,6 +35,9 @@ packages cannot expose experimental commands, including with stale source assets
 - `Shmuelie.DevTunnel.Tests.ps1` - deterministic CLI argument/output/error,
   preview/confirmation, access-default, validation, and owned-process lifecycle
   coverage using mocks and fake executables; no live authentication or tunnels.
+- `Shmuelie.GitHub.Tests.ps1` - deterministic mocked `gh` CLI coverage for
+  argument validation, JSON parsing, multi-account scoped `GH_TOKEN` handling,
+  `-WhatIf`/`-Confirm`, and error redaction without live GitHub calls.
 - `Shmuelie.MicrosoftStore.Tests.ps1` - deterministic mocked `store.exe`
   `--format jsonl` coverage for discovery and category commands, argument
   validation, error envelopes, and non-Windows / missing-CLI fail-closed paths.

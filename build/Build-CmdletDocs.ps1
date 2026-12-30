@@ -29,7 +29,7 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = [System.IO.Path]::GetDirectoryName($PSScriptRoot)
 $catalogModules = @(
-    'Shmuelie.Git', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet',
+    'Shmuelie.Git', 'Shmuelie.GitHub', 'Shmuelie.Copilot', 'Shmuelie.Node', 'Shmuelie.DotNet',
     'Shmuelie.Utilities', 'Shmuelie.Dsc', 'Shmuelie.VisualStudio',
     'Shmuelie.Windows', 'Shmuelie.WinRT', 'Shmuelie.MicrosoftStore', 'Shmuelie.PackageManagement', 'Shmuelie.DevTunnel', 'Shmuelie.Tui', 'Shmuelie.Tui.Spectre'
 )

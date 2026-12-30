@@ -41,6 +41,11 @@
       href: Shmuelie.Git-predictors.md
     - name: Argument Completers
       href: Shmuelie.Git-completers.md
+- name: Shmuelie.GitHub
+  href: Shmuelie.GitHub.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.GitHub/toc.yml
 - name: Shmuelie.MicrosoftStore
   href: Shmuelie.MicrosoftStore.md
   items:

@@ -26,6 +26,7 @@ setup instructions.
 | Module | Focus |
 |---|---|
 | [Shmuelie.Git](docs/modules/Shmuelie.Git.md) | Git worktrees, layout, status, completion, and prediction |
+| [Shmuelie.GitHub](docs/modules/Shmuelie.GitHub.md) | GitHub CLI (`gh`) accounts, repositories, issues, pull requests, releases, and Actions |
 | [Shmuelie.Copilot](docs/modules/Shmuelie.Copilot.md) | Copilot CLI sessions, plugins, marketplaces, MCP, and launcher |
 | [Shmuelie.Node](docs/modules/Shmuelie.Node.md) | Node.js, nvm-windows, npm, and ADO npm credentials |
 | [Shmuelie.DotNet](docs/modules/Shmuelie.DotNet.md) | User-local .NET SDK installation and tool management |

@@ -11,6 +11,7 @@ see [`docs/contributing.md`](../docs/contributing.md).
 | Module | Purpose |
 |---|---|
 | `Shmuelie.Git` | Git repository, worktree, status, completion, and PSReadLine prediction helpers (includes the compiled `WorktreePredictor`) |
+| `Shmuelie.GitHub` | Cross-platform GitHub CLI (`gh`) wrappers for accounts, repositories, issues, pull requests, releases, and Actions workflows |
 | `Shmuelie.Copilot` | GitHub Copilot CLI session, plugin, marketplace, and MCP helpers, plus the `Start-Copilot` launcher |
 | `Shmuelie.Node` | Node.js, nvm-windows, npm, and Azure DevOps npm credential helpers |
 | `Shmuelie.DotNet` | Canonical .NET tool discovery, installation, updates, and removal |

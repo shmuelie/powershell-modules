@@ -18,6 +18,7 @@ install and upgrade each module on its own.
 | Module | Description | Version |
 |---|---|---|
 | [Shmuelie.Git](modules/Shmuelie.Git.md) | Git worktrees, layout, status, completion, and prediction | 0.13.1 |
+| [Shmuelie.GitHub](modules/Shmuelie.GitHub.md) | GitHub CLI (`gh`) accounts, repositories, issues, pull requests, releases, and Actions | 0.1.0 |
 | [Shmuelie.Copilot](modules/Shmuelie.Copilot.md) | Copilot CLI sessions, plugins, marketplaces, MCP, and launcher | 0.11.0 |
 | [Shmuelie.Node](modules/Shmuelie.Node.md) | Node.js, nvm-windows, npm, and ADO npm credentials | 0.2.1 |
 | [Shmuelie.DotNet](modules/Shmuelie.DotNet.md) | User-local .NET SDK installation and tool management | 0.3.1 |
