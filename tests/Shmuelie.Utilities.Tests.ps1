@@ -2387,3 +2387,50 @@ namespace UtilitiesCliPredictor {
         $result.Mode | Should -BeExactly $Mode
     }
 }
+
+Describe 'Compare-PackageVersion' {
+    It 'compares <ReferenceVersion> and <DifferenceVersion> as <Expected> (<Case>)' -ForEach @(
+        @{ Case = 'single-segment equality with zero padding'; ReferenceVersion = '2'; DifferenceVersion = '2.0.0'; Expected = 0 }
+        @{ Case = '2-segment equality'; ReferenceVersion = '1.2'; DifferenceVersion = '1.2'; Expected = 0 }
+        @{ Case = '3-segment equality'; ReferenceVersion = '2.56.1'; DifferenceVersion = '2.56.1'; Expected = 0 }
+        @{ Case = '4-segment equality'; ReferenceVersion = '10.0.26100.1'; DifferenceVersion = '10.0.26100.1'; Expected = 0 }
+        @{ Case = '5-segment equality'; ReferenceVersion = '2.56.1.0.1'; DifferenceVersion = '2.56.1.0.1'; Expected = 0 }
+        @{ Case = '5-segment less than'; ReferenceVersion = '2.56.1.0.1'; DifferenceVersion = '2.56.1.0.2'; Expected = -1 }
+        @{ Case = '5-segment greater than'; ReferenceVersion = '2.56.1.0.2'; DifferenceVersion = '2.56.1.0.1'; Expected = 1 }
+        @{ Case = 'multi-digit segment ordering (10 > 2)'; ReferenceVersion = '2.56.1.0.10'; DifferenceVersion = '2.56.1.0.2'; Expected = 1 }
+        @{ Case = 'multi-digit segment ordering (2 < 10)'; ReferenceVersion = '2.56.1.0.2'; DifferenceVersion = '2.56.1.0.10'; Expected = -1 }
+        @{ Case = 'zero right-padding shorter left'; ReferenceVersion = '2.56.1'; DifferenceVersion = '2.56.1.0.0'; Expected = 0 }
+        @{ Case = 'zero right-padding shorter right'; ReferenceVersion = '2.56.1.0.0'; DifferenceVersion = '2.56.1'; Expected = 0 }
+        @{ Case = 'shorter version less than non-zero trailing segment'; ReferenceVersion = '2.56.1'; DifferenceVersion = '2.56.1.0.1'; Expected = -1 }
+        @{ Case = '6-segment version ordering'; ReferenceVersion = '1.2.3.4.5.6'; DifferenceVersion = '1.2.3.4.5.5'; Expected = 1 }
+        @{ Case = 'leading zeros in numeric segment'; ReferenceVersion = '2.56.01.0.02'; DifferenceVersion = '2.56.1.0.2'; Expected = 0 }
+        @{ Case = 'segments exceeding Int32.MaxValue'; ReferenceVersion = '1.2026122812345678901'; DifferenceVersion = '1.2026122812345678902'; Expected = -1 }
+    ) {
+        $result = Compare-PackageVersion -ReferenceVersion $ReferenceVersion -DifferenceVersion $DifferenceVersion
+        $result | Should -BeOfType [int]
+        $result | Should -Be $Expected
+    }
+
+    It 'accepts positional arguments' {
+        Compare-PackageVersion '2.56.1.0.1' '2.56.1.0.2' | Should -Be -1
+    }
+
+    It 'throws a descriptive error for invalid <ParameterName> (<Case>)' -ForEach @(
+        @{ Case = 'empty string'; ParameterName = 'ReferenceVersion'; Left = ''; Right = '1.0' }
+        @{ Case = 'whitespace only'; ParameterName = 'ReferenceVersion'; Left = '   '; Right = '1.0' }
+        @{ Case = 'leading whitespace'; ParameterName = 'ReferenceVersion'; Left = ' 1.0'; Right = '1.0' }
+        @{ Case = 'trailing newline'; ParameterName = 'ReferenceVersion'; Left = "1.0`n"; Right = '1.0' }
+        @{ Case = 'leading dot'; ParameterName = 'ReferenceVersion'; Left = '.1.0'; Right = '1.0' }
+        @{ Case = 'trailing dot'; ParameterName = 'ReferenceVersion'; Left = '1.0.'; Right = '1.0' }
+        @{ Case = 'empty middle segment'; ParameterName = 'ReferenceVersion'; Left = '1..0'; Right = '1.0' }
+        @{ Case = 'alphabetic segment'; ParameterName = 'ReferenceVersion'; Left = '1.2.a'; Right = '1.2.0' }
+        @{ Case = 'prerelease suffix'; ParameterName = 'ReferenceVersion'; Left = '1.2.3-beta.1'; Right = '1.2.3' }
+        @{ Case = 'v-prefixed string'; ParameterName = 'ReferenceVersion'; Left = 'v1.2.3'; Right = '1.2.3' }
+        @{ Case = 'negative segment'; ParameterName = 'ReferenceVersion'; Left = '1.-2.0'; Right = '1.2.0' }
+        @{ Case = 'non-ASCII Unicode digits'; ParameterName = 'ReferenceVersion'; Left = ([string][char]0x0661) + '.0'; Right = '1.0' }
+        @{ Case = 'invalid DifferenceVersion'; ParameterName = 'DifferenceVersion'; Left = '1.0'; Right = '1.0.bad' }
+    ) {
+        { Compare-PackageVersion -ReferenceVersion $Left -DifferenceVersion $Right } |
+            Should -Throw -ExpectedMessage "*$ParameterName*"
+    }
+}
