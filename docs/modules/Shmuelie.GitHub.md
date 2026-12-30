@@ -31,3 +31,8 @@ Per-command `-Account` selection resolves an ephemeral token via `gh auth token`
 and applies it via process-scoped `GH_TOKEN` inside `try`/`finally` without
 mutating global `gh` account state or logging credentials. All state-changing
 commands support `-WhatIf` and `-Confirm`.
+
+## Additional Reference
+
+- [Command Predictor (`GitHubPredictor`)](Shmuelie.GitHub-predictors.md)
+- [Argument Completers (`gh` CLI and parameters)](Shmuelie.GitHub-completers.md)

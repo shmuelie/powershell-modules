@@ -826,6 +826,8 @@ Describe 'Non-cmdlet capability docs (DSC resources, predictors, completers)' {
         $setRepoMd | Should -Match 'Tab completion.*Shmuelie\.Git-completers\.md'
         $startVsCodeMd = Get-Content -LiteralPath (Join-Path $outRoot 'Shmuelie.Utilities' 'Start-VsCode.md') -Raw
         $startVsCodeMd | Should -Match 'Tab completion.*Shmuelie\.Utilities-completers\.md'
+        $syncForkMd = Get-Content -LiteralPath (Join-Path $outRoot 'Shmuelie.GitHub' 'Sync-GitHubFork.md') -Raw
+        $syncForkMd | Should -Match 'Tab completion.*Shmuelie\.GitHub-completers\.md'
 
         # Verify Private/ helpers are excluded from generated docs
         foreach ($moduleDir in Get-ChildItem -LiteralPath (Join-Path $script:repoRoot 'modules') -Directory) {

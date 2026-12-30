@@ -7,6 +7,13 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- Parameter argument completers (`-Account`, `-Hostname`, `-Label`, `-AddLabel`,
+  `-RemoveLabel`, `-Workflow`, `-Branch`, `-Base`, `-Head`, `-Ref`), native
+  `gh` / `gh.exe` CLI tab completion, and bundled compiled PSReadLine command
+  predictor (`GitHubPredictor.dll`, subsystem GUID
+  `4b8c7d2e-91a3-4f6c-b5e0-2d9f8a1c6e43`) with lazy background caching, safe
+  PowerShell literal quoting, clean registration/unregistration, and DocFX
+  reference docs. (#553)
 - `Get-GitHubFork` and `Sync-GitHubFork` cmdlets for cursor-paginated GraphQL
   fork discovery and atomic strict fast-forward upstream synchronization
   (`PATCH /repos/{owner}/{repo}/git/refs/heads/{branch}` with `force: false`),
