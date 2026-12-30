@@ -36,6 +36,11 @@ Import-Module Shmuelie.GitHub
   on destructive operations (`Merge-GitHubPullRequest`, `Remove-GitHubRelease`).
   Arguments are validated before invocation and passed via `ProcessStartInfo.ArgumentList`
   with Windows `.cmd`/`.bat` shim rejection.
+- **Interactive completion & PSReadLine prediction:** Registers parameter
+  completers (`-Account`, `-Hostname`, `-Label`/`-AddLabel`/`-RemoveLabel`,
+  `-Workflow`, `-Branch`/`-Base`/`-Head`/`-Ref`), native `gh` / `gh.exe` CLI
+  completion, and a bundled compiled PSReadLine predictor (`bin/GitHubPredictor.dll`)
+  with lazy background caching, safe literal quoting, and clean lifecycle ownership.
 - **No exported aliases:** `AliasesToExport` is empty.
 
 ## Examples
