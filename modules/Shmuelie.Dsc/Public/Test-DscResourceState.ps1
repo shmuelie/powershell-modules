@@ -23,7 +23,7 @@
     Optional DSC trace level (error, warn, info, debug, trace).
 
 .EXAMPLE
-    Test-DscResourceState -Resource 'Shmuelie.Dsc/Directory' -Properties @{ Path = 'C:\repos' }
+    Test-DscResourceState -Resource 'Shmuelie.Dsc/SavePSResource' -Properties @{ Name = 'Pester'; Path = 'C:\Modules' }
 #>
 function Test-DscResourceState {
     [CmdletBinding(DefaultParameterSetName = 'ByProperties', HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Dsc/Test-DscResourceState.html')]
