@@ -6,6 +6,33 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Removed
+- **Breaking:** Removed 19 PowerShell class-based DSC v3 resources (and their
+  orphaned private helper files) that have migrated to native C# DSC v3 command
+  tools in [`shmuelie/Shmuelie.Dsc`](https://github.com/shmuelie/Shmuelie.Dsc):
+  - `Shmuelie.Dsc.Tools.FileSystem` (`shmuelie-dsc-fs`): `Directory` →
+    `Shmuelie.Dsc.FileSystem/Directory`, `FileCopy` →
+    `Shmuelie.Dsc.FileSystem/FileCopy`, `SymbolicLink` / `SymbolicLinkList` →
+    `Shmuelie.Dsc.FileSystem/SymbolicLink`.
+  - `Shmuelie.Dsc.Tools.DevTools` (`shmuelie-dsc-devtools`): `CopilotPlugin` →
+    `Shmuelie.Dsc.DevTools/CopilotPlugin`, `CopilotMarketplace` →
+    `Shmuelie.Dsc.DevTools/CopilotMarketplace`, `UvTool` / `UvToolList` →
+    `Shmuelie.Dsc.DevTools/UvTool`, `NuGetSource` / `NuGetSourceList` →
+    `Shmuelie.Dsc.DevTools/NuGetSource`, `PythonRuntime` →
+    `Shmuelie.Dsc.DevTools/PythonRuntime`, `ClaudeMcpServers` →
+    `Shmuelie.Dsc.DevTools/ClaudeMcpServers`, `VsCodeUserProfile` →
+    `Shmuelie.Dsc.DevTools/VsCodeUserProfile`, `EdgeLocalStateFlags` →
+    `Shmuelie.Dsc.DevTools/EdgeLocalStateFlags`, `NpmUserConfig` →
+    `Shmuelie.Dsc.DevTools/NpmUserConfig`.
+  - `Shmuelie.Dsc.Tools.Windows` (`shmuelie-dsc-windows`): `RegistryJsonString`
+    → `Shmuelie.Dsc.Windows/RegistryJsonString`, `ScheduledTask` →
+    `Shmuelie.Dsc.Windows/ScheduledTask`, `LocalGroupMember` →
+    `Shmuelie.Dsc.Windows/LocalGroupMember`, `VsSettings` →
+    `Shmuelie.Dsc.Windows/VsSettings`.
+  - Retained `SavePSResource`, `SavePSResourceList`, `PSResourceRepository`,
+    `PSResourceRepositoryList`, `ChocoInstaller`, all 9 `dsc` CLI wrapper
+    cmdlets, and `DscResourcePredictor`. (Closes #537.)
+
 ## [0.5.3] - 2026-12-27
 
 ### Added

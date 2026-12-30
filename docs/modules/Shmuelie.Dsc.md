@@ -21,18 +21,11 @@ Import-Module Shmuelie.Dsc
 
 ## Highlights
 
-- `Directory`, `FileCopy`, `SymbolicLink`, `SavePSResource`, and
-  `PSResourceRepository` manage folders, SHA-256-verified file copies with
-  optional backup, symbolic links, saved PowerShell modules, and PSResourceGet
-  repositories.
-- `CopilotPlugin`, `CopilotMarketplace`, `ClaudeMcpServers`, `UvTool`,
-  `NuGetSource`, `NpmUserConfig`, `PythonRuntime`, `VsCodeUserProfile`, and
-  `EdgeLocalStateFlags` manage Copilot/Claude/uv/NuGet/npm/Python tooling, VS
-  Code profiles, and Microsoft Edge experiment flags.
-- `ScheduledTask`, `LocalGroupMember`, `ChocoInstaller`, `RegistryJsonString`,
-  and `VsSettings` handle Windows scheduled tasks, additive local group
-  membership, Chocolatey installation, compressed JSON registry values, and
-  idempotent Visual Studio `.vssettings` import.
+- `SavePSResource`, `SavePSResourceList`, `PSResourceRepository`, and
+  `PSResourceRepositoryList` manage saved PowerShell modules and PSResourceGet
+  repositories (single-item and batched).
+- `ChocoInstaller` handles idempotent Chocolatey installation on Windows without
+  legacy `cChoco`.
 - `Get-DscConfig`, `Test-DscConfig`, `Set-DscConfig`, `Export-DscConfig`,
   `Resolve-DscConfig`, `Find-DscResource`, `Get-DscResourceState`,
   `Test-DscResourceState`, and `Set-DscResourceState` wrap `dsc` with real-time
@@ -42,6 +35,21 @@ Import-Module Shmuelie.Dsc
   command predictor when present and suggests DSC resource `Owner/Resource`
   types with case-insensitive substring matching at the
   `-Type`/`-Resource`/`-Name` positional slot for resource wrapper commands.
+
+## Migrated Resources
+
+File-system, developer-tool, and Windows machine-setup resources previously
+shipped in `Shmuelie.Dsc` (`Directory`, `FileCopy`, `SymbolicLink`,
+`SymbolicLinkList`, `CopilotPlugin`, `CopilotMarketplace`, `UvTool`,
+`UvToolList`, `NuGetSource`, `NuGetSourceList`, `PythonRuntime`,
+`ClaudeMcpServers`, `VsCodeUserProfile`, `EdgeLocalStateFlags`, `NpmUserConfig`,
+`RegistryJsonString`, `ScheduledTask`, `LocalGroupMember`, and `VsSettings`)
+have moved to native C# DSC v3 command tools in
+[`shmuelie/Shmuelie.Dsc`](https://github.com/shmuelie/Shmuelie.Dsc)
+(`Shmuelie.Dsc.Tools.FileSystem`, `Shmuelie.Dsc.Tools.DevTools`, and
+`Shmuelie.Dsc.Tools.Windows`). See the
+[README migration table](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Dsc/README.md#migrated-resources)
+for the exact replacement mapping.
 
 ## Additional Reference
 

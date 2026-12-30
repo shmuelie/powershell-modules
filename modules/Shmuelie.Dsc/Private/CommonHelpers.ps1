@@ -51,8 +51,7 @@ function Resolve-DscFileSystemPath {
 }
 
 function Remove-DscAnsiEscape {
-    # Strip ANSI/VT escape sequences so colorized CLI output does not defeat the
-    # presence checks (e.g. uv colorizes `uv tool list` by default).
+    # Strip ANSI/VT escape sequences from colorized CLI output.
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -63,45 +62,15 @@ function Remove-DscAnsiEscape {
     return ($Text -replace "$([char]27)\[[0-9;]*[A-Za-z]", '')
 }
 
-function Test-DscListContainsToken {
-    # Whole-token (whitespace-delimited) membership test against CLI list output.
-    # Using exact token equality avoids the substring false positives a bare
-    # `-match` would produce (e.g. 'mcp' matching 'fast-agent-mcp').
+function Resolve-DscCliCommand {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
-        [AllowEmptyCollection()]
-        [string[]]$Lines,
-
-        [Parameter(Mandatory)]
-        [string]$Token
+        [string]$Command
     )
 
-    foreach ($line in $Lines) {
-        $tokens = $line -split '\s+' | Where-Object { $_ -ne '' }
-        if ($tokens -contains $Token) {
-            return $true
-        }
-    }
-    return $false
-}
-
-function Assert-DscSafeArgument {
-    # Reject values containing characters that cmd.exe would re-parse when a CLI
-    # resolves to a .cmd/.bat shim on Windows (BatBadBut / CVE-2024-1874 class).
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)]
-        [AllowEmptyString()]
-        [string]$Value,
-
-        [Parameter(Mandatory)]
-        [string]$Name
-    )
-
-    if ($Value -match '[&|<>^"%!()\x60\r\n]') {
-        throw "$Name contains characters that are not allowed for a shell-safe argument: '$Value'"
-    }
+    Update-DscProcessPath
+    return (Get-Command -Name $Command -ErrorAction SilentlyContinue | Select-Object -First 1)
 }
 
 function Assert-DscWindowsPlatform {
@@ -117,83 +86,17 @@ function Assert-DscWindowsPlatform {
 }
 
 function Set-DscEnvironmentVariable {
-        [CmdletBinding()]
-        param(
-            [Parameter(Mandatory)]
-            [string]$Name,
-
-            [Parameter(Mandatory)]
-            [string]$Value,
-
-            [Parameter(Mandatory)]
-            [System.EnvironmentVariableTarget]$Target
-        )
-
-        [System.Environment]::SetEnvironmentVariable($Name, $Value, $Target)
-}
-
-function ConvertTo-DscCompressedJson {
-        [CmdletBinding()]
-        [OutputType([string])]
-        param(
-            [Parameter(Mandatory)]
-            [string]$Path
-        )
-
-        $resolved = Resolve-DscFileSystemPath -Path $Path -Name 'JsonFile'
-        if (-not (Test-Path -LiteralPath $resolved -PathType Leaf -ErrorAction Stop)) {
-            throw [System.IO.FileNotFoundException]::new("JSON source file '$Path' does not exist.", $resolved)
-        }
-
-        $raw = Get-Content -LiteralPath $resolved -Raw -ErrorAction Stop
-        if ([string]::IsNullOrWhiteSpace($raw)) {
-            throw [System.FormatException]::new("JSON source file '$Path' is empty.")
-        }
-
-        $node = [System.Text.Json.Nodes.JsonNode]::Parse($raw)
-        if ($null -eq $node) {
-            return 'null'
-        }
-        $options = [System.Text.Json.JsonSerializerOptions]@{
-            WriteIndented = $false
-            Encoder       = [System.Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
-        }
-        return $node.ToJsonString($options)
-}
-
-function Write-DscUtf8NoBomFile {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
-        [string]$Path,
+        [string]$Name,
 
         [Parameter(Mandatory)]
-        [AllowEmptyString()]
-        [string]$Content
-    )
+        [string]$Value,
 
-    $parent = [System.IO.Path]::GetDirectoryName($Path)
-    if ($parent -and -not (Test-Path -LiteralPath $parent -PathType Container -ErrorAction Stop)) {
-        $null = [System.IO.Directory]::CreateDirectory($parent)
-    }
-    [System.IO.File]::WriteAllText($Path, $Content, [System.Text.UTF8Encoding]::new($false))
-}
-
-function Read-DscTextLines {
-    [CmdletBinding()]
-    param(
         [Parameter(Mandatory)]
-        [string]$Path
+        [System.EnvironmentVariableTarget]$Target
     )
 
-    $raw = [System.IO.File]::ReadAllText($Path)
-    $newline = if ($raw.Contains("`r`n")) { "`r`n" } else { "`n" }
-    if ($raw.Length -eq 0) {
-        return [pscustomobject]@{ Lines = [string[]]@(); NewLine = $newline }
-    }
-    $split = $raw -split "\r?\n"
-    if ($split.Count -gt 0 -and $split[$split.Count - 1] -eq '' -and ($raw.EndsWith("`n") -or $raw.EndsWith("`r"))) {
-        $split = if ($split.Count -eq 1) { [string[]]@() } else { [string[]]$split[0..($split.Count - 2)] }
-    }
-    return [pscustomobject]@{ Lines = [string[]]$split; NewLine = $newline }
+    [System.Environment]::SetEnvironmentVariable($Name, $Value, $Target)
 }
