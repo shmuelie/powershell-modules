@@ -705,3 +705,194 @@ Describe 'Discovery and category cmdlets' {
         $gameCats[0].Subcategories | Should -HaveCount 0
     }
 }
+
+Describe 'Argument completers and Windows-only native store.exe completion' {
+    BeforeEach {
+        InModuleScope Shmuelie.MicrosoftStore { Clear-MicrosoftStoreCompleterCache }
+    }
+
+    It 'completes listing types, app/game categories, and locally installed apps with safe literal quoting' {
+        Mock -ModuleName Shmuelie.MicrosoftStore Test-MicrosoftStoreWindowsPlatform { $true }
+        Mock -ModuleName Shmuelie.MicrosoftStore Invoke-MicrosoftStoreCli {
+            if ($Arguments[0] -eq 'app-categories') {
+                return [PSCustomObject]@{
+                    ExitCode = 0; StdErr = ''
+                    StdOut   = '{"schemaVersion":1,"command":"app-categories","type":"item","data":{"id":"Developer tools","subcategories":[]}}' + "`n" +
+                               '{"schemaVersion":1,"command":"app-categories","type":"item","data":{"id":"Productivity","subcategories":[]}}'
+                }
+            }
+            if ($Arguments[0] -eq 'game-categories') {
+                return [PSCustomObject]@{
+                    ExitCode = 0; StdErr = ''
+                    StdOut   = '{"schemaVersion":1,"command":"game-categories","type":"item","data":{"id":"Action & adventure","subcategories":[]}}'
+                }
+            }
+            if ($Arguments[0] -eq 'installed') {
+                return [PSCustomObject]@{
+                    ExitCode = 0; StdErr = ''
+                    StdOut   = '{"schemaVersion":1,"command":"installed","type":"item","data":{"name":"Spotify","productId":"9NCBCSZSJRSB"}}' + "`n" +
+                               '{"schemaVersion":1,"command":"installed","type":"item","data":{"name":"Windows Terminal","productId":"9N0DX20HK701"}}'
+                }
+            }
+            throw "Unexpected store.exe args: $($Arguments -join ' ')"
+        }
+
+        $listings = @(InModuleScope Shmuelie.MicrosoftStore { Get-MicrosoftStoreListingTypeCompletion -Kind 'App' -WordToComplete 'top' })
+        $listings.CompletionText | Should -Contain 'top-free'
+        $listings.CompletionText | Should -Contain 'top-paid'
+        $listings.CompletionText | Should -Contain 'top-grossing'
+
+        $appCats = @(InModuleScope Shmuelie.MicrosoftStore { Get-MicrosoftStoreCategoryCompletion -Kind 'App' -WordToComplete '' })
+        ($appCats | Where-Object ListItemText -EQ 'Developer tools').CompletionText | Should -BeExactly "'Developer tools'"
+        ($appCats | Where-Object ListItemText -EQ 'Productivity').CompletionText | Should -BeExactly 'Productivity'
+
+        $gameCats = @(InModuleScope Shmuelie.MicrosoftStore { Get-MicrosoftStoreCategoryCompletion -Kind 'Game' -WordToComplete 'Act' })
+        $gameCats | Should -HaveCount 1
+        $gameCats[0].CompletionText | Should -BeExactly "'Action & adventure'"
+
+        $installed = @(InModuleScope Shmuelie.MicrosoftStore { Get-MicrosoftStoreInstalledAppCompletion -WordToComplete '' })
+        ($installed | Where-Object ListItemText -EQ 'Spotify').CompletionText | Should -BeExactly 'Spotify'
+        ($installed | Where-Object ListItemText -EQ 'Windows Terminal').CompletionText | Should -BeExactly "'Windows Terminal'"
+        ($installed | Where-Object ListItemText -EQ '9NCBCSZSJRSB').CompletionText | Should -BeExactly '9NCBCSZSJRSB'
+    }
+
+    It 'completes native store subcommands, options, listing types, categories, and installed apps, and fails closed off Windows or on error' {
+        Mock -ModuleName Shmuelie.MicrosoftStore Test-MicrosoftStoreWindowsPlatform { $true }
+        Mock -ModuleName Shmuelie.MicrosoftStore Invoke-MicrosoftStoreCli {
+            if ($Arguments[0] -eq 'installed') {
+                return [PSCustomObject]@{
+                    ExitCode = 0; StdErr = ''
+                    StdOut   = '{"schemaVersion":1,"command":"installed","type":"item","data":{"name":"Spotify","productId":"9NCBCSZSJRSB"}}'
+                }
+            }
+            throw 'simulated error'
+        }
+
+        $ast1 = [System.Management.Automation.Language.Parser]::ParseInput('store br', [ref]$null, [ref]$null).EndBlock.Statements[0].PipelineElements[0]
+        $subs = @(InModuleScope Shmuelie.MicrosoftStore -Parameters @{ Ast = $ast1 } {
+            param($Ast)
+            Get-MicrosoftStoreNativeCompletion -WordToComplete 'br' -CommandAst $Ast -CursorPosition 8
+        })
+        $subs.CompletionText | Should -Contain 'browse-apps'
+        $subs.CompletionText | Should -Contain 'browse-games'
+
+        $ast2 = [System.Management.Automation.Language.Parser]::ParseInput('store browse-apps --c', [ref]$null, [ref]$null).EndBlock.Statements[0].PipelineElements[0]
+        $opts = @(InModuleScope Shmuelie.MicrosoftStore -Parameters @{ Ast = $ast2 } {
+            param($Ast)
+            Get-MicrosoftStoreNativeCompletion -WordToComplete '--c' -CommandAst $Ast -CursorPosition 21
+        })
+        $opts.CompletionText | Should -Contain '--category'
+
+        $ast3 = [System.Management.Automation.Language.Parser]::ParseInput('store update Sp', [ref]$null, [ref]$null).EndBlock.Statements[0].PipelineElements[0]
+        $apps = @(InModuleScope Shmuelie.MicrosoftStore -Parameters @{ Ast = $ast3 } {
+            param($Ast)
+            Get-MicrosoftStoreNativeCompletion -WordToComplete 'Sp' -CommandAst $Ast -CursorPosition 15
+        })
+        $apps.CompletionText | Should -Contain 'Spotify'
+
+        # Non-Windows fails closed without throwing
+        Mock -ModuleName Shmuelie.MicrosoftStore Test-MicrosoftStoreWindowsPlatform { $false }
+        $offWin = @(InModuleScope Shmuelie.MicrosoftStore -Parameters @{ Ast = $ast1 } {
+            param($Ast)
+            Get-MicrosoftStoreNativeCompletion -WordToComplete 'br' -CommandAst $Ast -CursorPosition 8
+        })
+        $offWin | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'MicrosoftStorePredictor literal arguments and lifecycle ownership' {
+    BeforeAll {
+        $script:repoRoot = Split-Path (Split-Path $PSCommandPath -Parent) -Parent
+        $script:predictorStage = Join-Path $TestDrive 'store-predictor-stage'
+        $script:stagedStore = & (Join-Path $script:repoRoot 'build' 'Build-Module.ps1') -Module Shmuelie.MicrosoftStore -OutputPath $script:predictorStage
+        $script:stagedManifest = Join-Path $script:stagedStore.FullName 'Shmuelie.MicrosoftStore.psd1'
+        $script:stagedDll = Join-Path $script:stagedStore.FullName 'bin' 'MicrosoftStorePredictor.dll'
+        $script:pwshExe = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    }
+
+    It 'predicts native store subcommands/options/categories/apps, cmdlet slots, quotes unsafe literals, and fails closed on redirections' {
+        $escapedDll = $script:stagedDll.Replace("'", "''")
+        $probe = @"
+`$ErrorActionPreference = 'Stop'
+Import-Module '$escapedDll' -Force
+`$predictor = [MicrosoftStorePredictor.MicrosoftStoreCommandPredictor]::new()
+`$predictor.SetCachedMetadataForTesting(@('Spotify', "Joe's App", 'bad;calc'), @('Developer tools', 'Productivity'), @('Action & adventure'))
+`$client = [System.Management.Automation.Subsystem.Prediction.PredictionClient]::new('Test', [System.Management.Automation.Subsystem.Prediction.PredictionClientKind]::Terminal)
+
+function Invoke-Predict([string]`$line) {
+    `$ctx = [System.Management.Automation.Subsystem.Prediction.PredictionContext]::Create(`$line)
+    `$pkg = `$predictor.GetSuggestion(`$client, `$ctx, [System.Threading.CancellationToken]::None)
+    if (`$null -eq `$pkg.SuggestionEntries) { return @() }
+    return @(`$pkg.SuggestionEntries | ForEach-Object { `$_.SuggestionText })
+}
+
+`$s1 = Invoke-Predict 'store br'
+if (`$s1 -notcontains 'store browse-apps' -or `$s1 -notcontains 'store browse-games') { throw "Unexpected native subcommands: `$(`$s1 -join ', ')" }
+
+`$s2 = Invoke-Predict 'store browse-apps --c'
+if (`$s2 -notcontains 'store browse-apps --category') { throw "Missing native option: `$(`$s2 -join ', ')" }
+
+`$s3 = Invoke-Predict 'Get-MicrosoftStoreApp -Category Dev'
+if (`$s3 -notcontains "Get-MicrosoftStoreApp -Category 'Developer tools'") { throw "Missing quoted category: `$(`$s3 -join ', ')" }
+
+`$s4 = Invoke-Predict 'Update-MicrosoftStoreApp '
+if (`$s4 -notcontains 'Update-MicrosoftStoreApp Spotify') { throw "Missing bare app: `$(`$s4 -join ', ')" }
+if (`$s4 -notcontains "Update-MicrosoftStoreApp 'Joe''s App'") { throw "Missing single-quote escaped app: `$(`$s4 -join ', ')" }
+if (`$s4 -notcontains "Update-MicrosoftStoreApp 'bad;calc'") { throw "Missing metachar-quoted app: `$(`$s4 -join ', ')" }
+
+`$s5 = Invoke-Predict 'Update-MicrosoftStoreApp Sp > out.txt'
+if (`$s5.Count -ne 0) { throw "Redirection must fail closed, got: `$(`$s5 -join ', ')" }
+'OK'
+"@
+        $out = & $script:pwshExe -NoProfile -NonInteractive -Command $probe 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($out -join [Environment]::NewLine)
+        ($out | Select-Object -Last 1) | Should -BeExactly 'OK'
+    }
+
+    It 'preserves caller-owned predictor registration, cleans up module-owned registration, avoids OnIdle, and fails closed when DLL is absent' -Skip:(-not $IsWindows) {
+        $escapedManifest = $script:stagedManifest.Replace("'", "''")
+        $escapedDll = $script:stagedDll.Replace("'", "''")
+        $guid = 'c3e7a914-6d28-4f1b-9a52-8e4c1b70d3f9'
+
+        $bundledProbe = @"
+`$ErrorActionPreference = 'Stop'
+Import-Module '$escapedManifest' -Force
+if ((Get-EventSubscriber | Where-Object SourceIdentifier -EQ 'PowerShell.OnIdle').Count -ne 0) { throw 'Unexpected OnIdle subscriber' }
+`$ids = @((Get-PSSubsystem -Kind CommandPredictor).Implementations.Id | Where-Object { `$_ } | ForEach-Object { `$_.ToString() })
+if (`$ids -notcontains '$guid') { throw 'Predictor not registered on import' }
+Remove-Module Shmuelie.MicrosoftStore -Force
+`$idsAfter = @((Get-PSSubsystem -Kind CommandPredictor).Implementations.Id | Where-Object { `$_ } | ForEach-Object { `$_.ToString() })
+if (`$idsAfter -contains '$guid') { throw 'Predictor still registered after Remove-Module' }
+'OK'
+"@
+        $out1 = & $script:pwshExe -NoProfile -NonInteractive -Command $bundledProbe 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($out1 -join [Environment]::NewLine)
+        ($out1 | Select-Object -Last 1) | Should -BeExactly 'OK'
+
+        $preloadedProbe = @"
+`$ErrorActionPreference = 'Stop'
+Import-Module '$escapedDll' -Force
+Import-Module '$escapedManifest' -Force
+Remove-Module Shmuelie.MicrosoftStore -Force
+`$idsAfter = @((Get-PSSubsystem -Kind CommandPredictor).Implementations.Id | Where-Object { `$_ } | ForEach-Object { `$_.ToString() })
+if (`$idsAfter -notcontains '$guid') { throw 'Caller-owned predictor was wrongly unregistered' }
+'OK'
+"@
+        $out2 = & $script:pwshExe -NoProfile -NonInteractive -Command $preloadedProbe 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($out2 -join [Environment]::NewLine)
+        ($out2 | Select-Object -Last 1) | Should -BeExactly 'OK'
+
+        $sourceManifest = (Join-Path $script:repoRoot 'modules' 'Shmuelie.MicrosoftStore' 'Shmuelie.MicrosoftStore.psd1').Replace("'", "''")
+        $absentProbe = @"
+`$ErrorActionPreference = 'Stop'
+Import-Module '$sourceManifest' -Force
+`$ids = @((Get-PSSubsystem -Kind CommandPredictor).Implementations.Id | Where-Object { `$_ } | ForEach-Object { `$_.ToString() })
+if (`$ids -contains '$guid') { throw 'Predictor should not register when DLL is absent' }
+Remove-Module Shmuelie.MicrosoftStore -Force
+'OK'
+"@
+        $out3 = & $script:pwshExe -NoProfile -NonInteractive -Command $absentProbe 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($out3 -join [Environment]::NewLine)
+        ($out3 | Select-Object -Last 1) | Should -BeExactly 'OK'
+    }
+}
