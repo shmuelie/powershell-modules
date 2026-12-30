@@ -16,9 +16,11 @@ Describe 'Shmuelie.GitHub module contract' {
         $mod | Should -Not -BeNullOrEmpty
         $mod.ExportedAliases.Keys | Should -BeNullOrEmpty
         $mod.ExportedFunctions.Keys | Should -Contain 'Get-GitHubAccount'
+        $mod.ExportedFunctions.Keys | Should -Contain 'Get-GitHubFork'
+        $mod.ExportedFunctions.Keys | Should -Contain 'Sync-GitHubFork'
         $mod.ExportedFunctions.Keys | Should -Contain 'Merge-GitHubPullRequest'
         $mod.ExportedFunctions.Keys | Should -Contain 'Start-GitHubWorkflow'
-        $mod.ExportedFunctions.Count | Should -Be 23
+        $mod.ExportedFunctions.Count | Should -Be 25
     }
 
     It 'imports cleanly without invoking gh when PATH is empty' {
@@ -27,7 +29,7 @@ Describe 'Shmuelie.GitHub module contract' {
         $escaped = $manifest.Replace("'", "''")
         $out = & $pwsh -NoProfile -NonInteractive -Command "`$env:PATH = ''; Import-Module '$escaped' -Force; (Get-Module Shmuelie.GitHub).ExportedFunctions.Count" 2>&1
         $LASTEXITCODE | Should -Be 0
-        [int](($out | Select-Object -Last 1).ToString().Trim()) | Should -Be 23
+        [int](($out | Select-Object -Last 1).ToString().Trim()) | Should -Be 25
     }
 }
 
@@ -408,5 +410,291 @@ Describe 'Pull request, release, and Actions cmdlets' {
         $rerun = $runs[0] | Restart-GitHubWorkflowRun -FailedOnly -Confirm:$false
         $rerun.Requested | Should -BeTrue
         $rerun.FailedOnly | Should -BeTrue
+    }
+}
+
+Describe 'Fork discovery and strict fast-forward upstream sync' {
+    It 'paginates GraphQL fork discovery, supports -Owner, and filters by -Repository and -Exclude' {
+        $script:gqlCalls = [System.Collections.Generic.List[string[]]]::new()
+        Mock -ModuleName Shmuelie.GitHub Invoke-GitHubCli {
+            if ($Arguments[0] -eq 'auth' -and $Arguments[1] -eq 'status') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"hosts":{"github.com":[{"login":"alice","active":true,"state":"success"}]}}' }
+            }
+            $script:gqlCalls.Add($Arguments)
+            if ($Arguments -contains 'cursor=CUR1') {
+                $page2 = @{
+                    data = @{
+                        viewer = @{
+                            login = 'alice'
+                            repositories = @{
+                                pageInfo = @{ hasNextPage = $false; endCursor = 'CUR2' }
+                                nodes = @(
+                                    @{
+                                        name = 'skip-me'; nameWithOwner = 'alice/skip-me'; isArchived = $false; isDisabled = $false; isPrivate = $true
+                                        defaultBranchRef = @{ name = 'main'; target = @{ oid = 'bbbb1111' } }
+                                        parent = @{ nameWithOwner = 'upstream/skip-me'; isArchived = $false; defaultBranchRef = @{ name = 'main'; target = @{ oid = 'bbbb2222' } } }
+                                    },
+                                    @{
+                                        name = 'tool-cli'; nameWithOwner = 'alice/tool-cli'; isArchived = $false; isDisabled = $false; isPrivate = $false
+                                        defaultBranchRef = @{ name = 'master'; target = @{ oid = 'cccc1111' } }
+                                        parent = @{ nameWithOwner = 'upstream/tool-cli'; isArchived = $true; defaultBranchRef = @{ name = 'main'; target = @{ oid = 'cccc2222' } } }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                } | ConvertTo-Json -Depth 12 -Compress
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = $page2 }
+            }
+            $page1 = @{
+                data = @{
+                    viewer = @{
+                        login = 'alice'
+                        repositories = @{
+                            pageInfo = @{ hasNextPage = $true; endCursor = 'CUR1' }
+                            nodes = @(
+                                @{
+                                    name = 'tool-web'; nameWithOwner = 'alice/tool-web'; isArchived = $false; isDisabled = $false; isPrivate = $true
+                                    defaultBranchRef = @{ name = 'main'; target = @{ oid = 'aaaa1111' } }
+                                    parent = @{ nameWithOwner = 'upstream/tool-web'; isArchived = $false; defaultBranchRef = @{ name = 'main'; target = @{ oid = 'aaaa1111' } } }
+                                }
+                            )
+                        }
+                    }
+                }
+            } | ConvertTo-Json -Depth 12 -Compress
+            return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = $page1 }
+        }
+
+        $forks = @(Get-GitHubFork -Name 'tool-*', 'alice/skip-me' -Exclude 'skip-*')
+        $script:gqlCalls.Count | Should -Be 2
+        $forks | Should -HaveCount 2
+        $forks[0].PSTypeNames | Should -Contain 'Shmuelie.GitHub.ForkInfo'
+        $forks[0].Repository | Should -BeExactly 'alice/tool-web'
+        $forks[0].UpToDate | Should -BeTrue
+        $forks[0].IsPrivate | Should -BeTrue
+        $forks[1].Repository | Should -BeExactly 'alice/tool-cli'
+        $forks[1].BranchMismatch | Should -BeTrue
+        $forks[1].ParentArchived | Should -BeTrue
+        $forks[1].UpToDate | Should -BeFalse
+
+        # Owner mode queries repositoryOwner instead of viewer
+        $script:ownerQuery = $null
+        Mock -ModuleName Shmuelie.GitHub Invoke-GitHubCli {
+            if ($Arguments[0] -eq 'auth' -and $Arguments[1] -eq 'status') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"hosts":{"github.com":[{"login":"alice","active":true,"state":"success"}]}}' }
+            }
+            $script:ownerQuery = $Arguments -join ' '
+            return [PSCustomObject]@{
+                ExitCode = 0; StdErr = ''
+                StdOut = '{"data":{"repositoryOwner":{"login":"my-org","repositories":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}'
+            }
+        }
+        $null = @(Get-GitHubFork -Owner 'my-org')
+        $script:ownerQuery | Should -Match 'repositoryOwner\(login:\s*\$owner\)'
+        $script:ownerQuery | Should -Match 'owner=my-org'
+    }
+
+    It 'classifies UpToDate, Updated (including archived parent), Ahead, Diverged, BranchMismatch, Archived, NoParent, Empty, and WhatIf' {
+        $script:compareCalls = [System.Collections.Generic.List[string]]::new()
+        $script:patchCalls = [System.Collections.Generic.List[string[]]]::new()
+
+        $forkInputs = @(
+            [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/uptodate'; Name = 'uptodate'; Parent = 'up/uptodate'; Branch = 'main'; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $false; IsPrivate = $false; ParentArchived = $false; Commit = '1111111'; ParentCommit = '1111111'; BranchMismatch = $false; UpToDate = $true },
+            [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/behind'; Name = 'behind'; Parent = 'up/behind'; Branch = 'main'; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $false; IsPrivate = $false; ParentArchived = $true; Commit = '2222222'; ParentCommit = '3333333'; BranchMismatch = $false; UpToDate = $false },
+            [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/ahead'; Name = 'ahead'; Parent = 'up/ahead'; Branch = 'main'; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $false; IsPrivate = $false; ParentArchived = $false; Commit = '4444444'; ParentCommit = '5555555'; BranchMismatch = $false; UpToDate = $false },
+            [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/diverged'; Name = 'diverged'; Parent = 'up/diverged'; Branch = 'main'; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $false; IsPrivate = $false; ParentArchived = $false; Commit = '6666666'; ParentCommit = '7777777'; BranchMismatch = $false; UpToDate = $false },
+            [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/mismatch'; Name = 'mismatch'; Parent = 'up/mismatch'; Branch = 'master'; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $false; IsPrivate = $false; ParentArchived = $false; Commit = '8888888'; ParentCommit = '9999999'; BranchMismatch = $true; UpToDate = $false },
+            [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/archived'; Name = 'archived'; Parent = 'up/archived'; Branch = 'main'; ParentBranch = 'main'; IsArchived = $true; IsDisabled = $false; IsPrivate = $false; ParentArchived = $false; Commit = 'aaaa111'; ParentCommit = 'aaaa222'; BranchMismatch = $false; UpToDate = $false },
+            [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/disabled'; Name = 'disabled'; Parent = 'up/disabled'; Branch = 'main'; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $true; IsPrivate = $false; ParentArchived = $false; Commit = 'bbbb111'; ParentCommit = 'bbbb222'; BranchMismatch = $false; UpToDate = $false },
+            [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/noparent'; Name = 'noparent'; Parent = $null; Branch = 'main'; ParentBranch = $null; IsArchived = $false; IsDisabled = $false; IsPrivate = $false; ParentArchived = $false; Commit = 'cccc111'; ParentCommit = $null; BranchMismatch = $false; UpToDate = $false },
+            [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/empty'; Name = 'empty'; Parent = 'up/empty'; Branch = $null; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $false; IsPrivate = $false; ParentArchived = $false; Commit = $null; ParentCommit = 'dddd111'; BranchMismatch = $false; UpToDate = $false }
+        )
+
+        Mock -ModuleName Shmuelie.GitHub Invoke-GitHubCli {
+            if ($Arguments -contains 'PATCH') {
+                $script:patchCalls.Add($Arguments)
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"ref":"refs/heads/main"}' }
+            }
+            $endpoint = $Arguments[1]
+            $script:compareCalls.Add($endpoint)
+            if ($endpoint -like 'repos/alice/behind/compare/*') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"status":"ahead","ahead_by":3,"behind_by":0,"commits":[{"sha":"3333333"}]}' }
+            }
+            if ($endpoint -like 'repos/alice/ahead/compare/*') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"status":"behind","ahead_by":0,"behind_by":2,"commits":[]}' }
+            }
+            if ($endpoint -like 'repos/alice/diverged/compare/*') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"status":"diverged","ahead_by":4,"behind_by":1,"commits":[{"sha":"7777777"}]}' }
+            }
+            throw "Unexpected endpoint: $endpoint"
+        }
+
+        # -WhatIf runs read-only compare and makes zero PATCH calls
+        $preview = @($forkInputs | Sync-GitHubFork -WhatIf)
+        $script:patchCalls.Count | Should -Be 0
+        ($preview | Where-Object Repository -EQ 'alice/behind').Status | Should -BeExactly 'WhatIf'
+        ($preview | Where-Object Repository -EQ 'alice/behind').BehindBy | Should -Be 3
+        ($preview | Where-Object Repository -EQ 'alice/uptodate').Status | Should -BeExactly 'UpToDate'
+        # UpToDate fork incurred zero compare calls
+        ($script:compareCalls | Where-Object { $_ -like '*uptodate*' }).Count | Should -Be 0
+
+        # Real sync with -ChangedOnly suppresses UpToDate and fast-forwards alice/behind with force=false
+        $script:compareCalls.Clear()
+        $script:patchCalls.Clear()
+        $results = @($forkInputs | Sync-GitHubFork -ChangedOnly -Confirm:$false)
+        ($results | Where-Object Repository -EQ 'alice/uptodate').Count | Should -Be 0
+        $byRepo = @{}
+        foreach ($r in $results) { $byRepo[$r.Repository] = $r }
+
+        $byRepo['alice/behind'].PSTypeNames | Should -Contain 'Shmuelie.GitHub.ForkSyncResult'
+        $byRepo['alice/behind'].Status | Should -BeExactly 'Updated'
+        $byRepo['alice/behind'].BehindBy | Should -Be 3
+        $byRepo['alice/behind'].AheadBy | Should -Be 0
+        $byRepo['alice/behind'].PreviousCommit | Should -BeExactly '2222222'
+        $byRepo['alice/behind'].NewCommit | Should -BeExactly '3333333'
+        $byRepo['alice/behind'].ParentArchived | Should -BeTrue
+
+        $byRepo['alice/ahead'].Status | Should -BeExactly 'Ahead'
+        $byRepo['alice/ahead'].AheadBy | Should -Be 2
+        $byRepo['alice/ahead'].BehindBy | Should -Be 0
+
+        $byRepo['alice/diverged'].Status | Should -BeExactly 'Diverged'
+        $byRepo['alice/diverged'].AheadBy | Should -Be 1
+        $byRepo['alice/diverged'].BehindBy | Should -Be 4
+
+        $byRepo['alice/mismatch'].Status | Should -BeExactly 'BranchMismatch'
+        $byRepo['alice/archived'].Status | Should -BeExactly 'Archived'
+        $byRepo['alice/disabled'].Status | Should -BeExactly 'Archived'
+        $byRepo['alice/noparent'].Status | Should -BeExactly 'NoParent'
+        $byRepo['alice/empty'].Status | Should -BeExactly 'Empty'
+
+        $script:patchCalls.Count | Should -Be 1
+        $script:patchCalls[0] | Should -Contain 'repos/alice/behind/git/refs/heads/main'
+        $script:patchCalls[0] | Should -Contain 'sha=3333333'
+        $script:patchCalls[0] | Should -Contain 'force=false'
+    }
+
+    It 'URL-encodes slash branch names on -Branch override and classifies BranchNotFound cleanly' {
+        $script:branchEndpoints = [System.Collections.Generic.List[string]]::new()
+        $forkOk = [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/app'; Name = 'app'; Parent = 'up/app'; Branch = 'main'; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $false; IsPrivate = $false; ParentArchived = $false; Commit = '111'; ParentCommit = '111'; BranchMismatch = $false; UpToDate = $true }
+        $forkMissing = [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/missing'; Name = 'missing'; Parent = 'up/missing'; Branch = 'main'; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $false; IsPrivate = $false; ParentArchived = $false; Commit = '111'; ParentCommit = '111'; BranchMismatch = $false; UpToDate = $true }
+
+        Mock -ModuleName Shmuelie.GitHub Invoke-GitHubCli {
+            if ($Arguments -contains 'PATCH') {
+                $script:branchEndpoints.Add("PATCH:$($Arguments[3])")
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{}' }
+            }
+            $ep = $Arguments[1]
+            $script:branchEndpoints.Add("GET:$ep")
+            if ($ep -eq 'repos/alice/app/git/ref/heads/release%2Fv2') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"object":{"sha":"oldsha"}}' }
+            }
+            if ($ep -eq 'repos/up/app/git/ref/heads/release%2Fv2') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"object":{"sha":"newsha"}}' }
+            }
+            if ($ep -eq 'repos/alice/app/compare/release%2Fv2...up:release%2Fv2') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"status":"ahead","ahead_by":1,"behind_by":0,"commits":[{"sha":"newsha"}]}' }
+            }
+            if ($ep -eq 'repos/alice/missing/git/ref/heads/release%2Fv2') {
+                throw 'GitHub CLI (gh) failed (exit code 1). HTTP 404: Not Found'
+            }
+            throw "Unexpected endpoint: $ep"
+        }
+
+        $res = @($forkOk, $forkMissing | Sync-GitHubFork -Branch 'release/v2' -Confirm:$false)
+        $res | Should -HaveCount 2
+        $res[0].Status | Should -BeExactly 'Updated'
+        $res[0].Branch | Should -BeExactly 'release/v2'
+        $res[1].Status | Should -BeExactly 'BranchNotFound'
+        $script:branchEndpoints | Should -Contain 'GET:repos/alice/app/compare/release%2Fv2...up:release%2Fv2'
+        $script:branchEndpoints | Should -Contain 'PATCH:repos/alice/app/git/refs/heads/release%2Fv2'
+    }
+
+    It 'supports -AllAccounts with active account first, scoped GH_TOKEN restoration, and no gh auth switch' {
+        $hadToken = Test-Path 'Env:GH_TOKEN'
+        $origToken = if ($hadToken) { $env:GH_TOKEN } else { $null }
+        $script:accountOrder = [System.Collections.Generic.List[string]]::new()
+        $script:observedTokens = [System.Collections.Generic.List[string]]::new()
+        $script:calledSwitch = $false
+
+        Mock -ModuleName Shmuelie.GitHub Resolve-GitHubCli { 'gh.exe' }
+        Mock -ModuleName Shmuelie.GitHub Invoke-GitHubProcess {
+            if ($Arguments[0] -eq 'auth' -and $Arguments[1] -eq 'switch') {
+                $script:calledSwitch = $true
+                throw 'Must never invoke gh auth switch'
+            }
+            if ($Arguments[0] -eq 'auth' -and $Arguments[1] -eq 'status') {
+                $hosts = '{"hosts":{"github.com":[{"login":"zebra","active":false,"state":"success"},{"login":"alpha","active":true,"state":"success"},{"login":"broken","active":false,"state":"error"}]}}'
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = $hosts }
+            }
+            if ($Arguments[0] -eq 'auth' -and $Arguments[1] -eq 'token') {
+                $userIdx = [Array]::IndexOf($Arguments, '--user')
+                $user = $Arguments[$userIdx + 1]
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = "gho_token_for_$user`n" }
+            }
+            $script:observedTokens.Add($env:GH_TOKEN)
+            $login = if ($env:GH_TOKEN -eq 'gho_token_for_alpha') { 'alpha' } else { 'zebra' }
+            $script:accountOrder.Add($login)
+            $gql = @{
+                data = @{
+                    viewer = @{
+                        login = $login
+                        repositories = @{
+                            pageInfo = @{ hasNextPage = $false; endCursor = $null }
+                            nodes = @(
+                                @{
+                                    name = 'repo'; nameWithOwner = "$login/repo"; isArchived = $false; isDisabled = $false; isPrivate = $false
+                                    defaultBranchRef = @{ name = 'main'; target = @{ oid = 'same111' } }
+                                    parent = @{ nameWithOwner = 'up/repo'; isArchived = $false; defaultBranchRef = @{ name = 'main'; target = @{ oid = 'same111' } } }
+                                }
+                            )
+                        }
+                    }
+                }
+            } | ConvertTo-Json -Depth 12 -Compress
+            return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = $gql }
+        }
+
+        try {
+            $env:GH_TOKEN = 'caller-token'
+            $res = @(Sync-GitHubFork -AllAccounts)
+            $script:calledSwitch | Should -BeFalse
+            $script:accountOrder | Should -Be @('alpha', 'zebra')
+            $script:observedTokens | Should -Be @('gho_token_for_alpha', 'gho_token_for_zebra')
+            $env:GH_TOKEN | Should -BeExactly 'caller-token'
+            $res | Should -HaveCount 2
+            $res[0].Account | Should -BeExactly 'alpha'
+            $res[1].Account | Should -BeExactly 'zebra'
+        } finally {
+            if ($hadToken) { $env:GH_TOKEN = $origToken } else { Remove-Item 'Env:GH_TOKEN' -ErrorAction SilentlyContinue }
+        }
+    }
+
+    It 'emits structured Failed result and non-terminating error without aborting remaining forks' {
+        $f1 = [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/workflow-blocked'; Name = 'workflow-blocked'; Parent = 'up/wf'; Branch = 'main'; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $false; IsPrivate = $false; ParentArchived = $false; Commit = 'aaa'; ParentCommit = 'bbb'; BranchMismatch = $false; UpToDate = $false }
+        $f2 = [PSCustomObject]@{ PSTypeName = 'Shmuelie.GitHub.ForkInfo'; Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/succeeds'; Name = 'succeeds'; Parent = 'up/ok'; Branch = 'main'; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $false; IsPrivate = $false; ParentArchived = $false; Commit = 'ccc'; ParentCommit = 'ddd'; BranchMismatch = $false; UpToDate = $false }
+
+        Mock -ModuleName Shmuelie.GitHub Invoke-GitHubCli {
+            if ($Arguments -contains 'PATCH') {
+                if ($Arguments -contains 'repos/alice/workflow-blocked/git/refs/heads/main') {
+                    throw 'GitHub CLI (gh) failed (exit code 1). HTTP 422: refusing to allow an OAuth App to create or update workflow without workflow scope'
+                }
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{}' }
+            }
+            if ($Arguments[1] -like 'repos/alice/workflow-blocked/compare/*') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"status":"ahead","ahead_by":1,"behind_by":0,"commits":[{"sha":"bbb"}]}' }
+            }
+            return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"status":"ahead","ahead_by":2,"behind_by":0,"commits":[{"sha":"ddd"}]}' }
+        }
+
+        $capturedErrors = @()
+        $res = @($f1, $f2 | Sync-GitHubFork -Confirm:$false -ErrorVariable capturedErrors -ErrorAction SilentlyContinue)
+        $res | Should -HaveCount 2
+        $res[0].Status | Should -BeExactly 'Failed'
+        $res[0].Message | Should -Match 'workflow'
+        @($capturedErrors | Where-Object { $_.FullyQualifiedErrorId -like 'GitHubForkSyncFailed*' }) | Should -HaveCount 1
+        $res[1].Status | Should -BeExactly 'Updated'
+        $res[1].NewCommit | Should -BeExactly 'ddd'
     }
 }

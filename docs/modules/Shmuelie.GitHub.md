@@ -22,8 +22,9 @@ Import-Module Shmuelie.GitHub
 ## Overview
 
 Provides typed, pipeline-friendly cmdlets for authenticated `gh` accounts,
-repositories, issues, labels, milestones, pull requests, status checks,
-releases, and GitHub Actions workflows and runs.
+repositories, fork discovery and strict fast-forward upstream sync, issues,
+labels, milestones, pull requests, status checks, releases, and GitHub Actions
+workflows and runs.
 
 Importing `Shmuelie.GitHub` performs no `gh` process execution or network calls.
 Per-command `-Account` selection resolves an ephemeral token via `gh auth token`

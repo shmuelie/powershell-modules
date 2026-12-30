@@ -7,6 +7,14 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- `Get-GitHubFork` and `Sync-GitHubFork` cmdlets for cursor-paginated GraphQL
+  fork discovery and atomic strict fast-forward upstream synchronization
+  (`PATCH /repos/{owner}/{repo}/git/refs/heads/{branch}` with `force: false`),
+  including custom table views, `-Branch` overrides with `/` URL encoding,
+  `-Account` / `-AllAccounts` ephemeral `GH_TOKEN` scoping, `-ChangedOnly`,
+  `-WhatIf`/`-Confirm`, and explicit status classifications (`UpToDate`,
+  `Updated`, `Ahead`, `Diverged`, `BranchMismatch`, `BranchNotFound`,
+  `Archived`, `NoParent`, `Empty`, `WhatIf`, `Skipped`, `Failed`). (#551)
 - Initial `Shmuelie.GitHub` cross-platform module wrapping GitHub CLI (`gh`)
   workflows for accounts (`Get-GitHubAccount`, `Switch-GitHubAccount`),
   repositories (`Get-GitHubRepository`), issues/labels/milestones

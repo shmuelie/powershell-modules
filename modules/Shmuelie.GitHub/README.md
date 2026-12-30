@@ -17,7 +17,7 @@ Import-Module Shmuelie.GitHub
 | Area | Commands |
 |---|---|
 | Accounts | `Get-GitHubAccount`, `Switch-GitHubAccount` |
-| Repositories | `Get-GitHubRepository` |
+| Repositories & forks | `Get-GitHubRepository`, `Get-GitHubFork`, `Sync-GitHubFork` |
 | Issues, labels & milestones | `Get-GitHubIssue`, `New-GitHubIssue`, `Set-GitHubIssue`, `Close-GitHubIssue`, `Get-GitHubLabel`, `Set-GitHubLabel`, `Get-GitHubMilestone` |
 | Pull requests | `Get-GitHubPullRequest`, `New-GitHubPullRequest`, `Set-GitHubPullRequest`, `Get-GitHubPullRequestCheck`, `Merge-GitHubPullRequest`, `Close-GitHubPullRequest` |
 | Releases | `Get-GitHubRelease`, `New-GitHubRelease`, `Remove-GitHubRelease` |
@@ -43,6 +43,7 @@ Import-Module Shmuelie.GitHub
 ```powershell
 Get-GitHubAccount -Hostname github.com
 Get-GitHubRepository -Owner octocat -Limit 20
+Get-GitHubFork -AllAccounts | Sync-GitHubFork -ChangedOnly -WhatIf
 Get-GitHubIssue -Repository octocat/Hello-World -State open -Label bug
 Get-GitHubPullRequest -Number 12 -Repository octocat/Hello-World | Get-GitHubPullRequestCheck
 New-GitHubRelease -Repository octocat/Hello-World -Tag v1.0.0 -GenerateNotes -VerifyTag -WhatIf
