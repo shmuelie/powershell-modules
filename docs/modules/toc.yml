@@ -46,6 +46,11 @@
   items:
     - name: Cmdlet Reference
       href: Shmuelie.GitHub/toc.yml
+- name: Shmuelie.MicrosoftStore
+  href: Shmuelie.MicrosoftStore.md
+  items:
+    - name: Cmdlet Reference
+      href: Shmuelie.MicrosoftStore/toc.yml
 - name: Shmuelie.Node
   href: Shmuelie.Node.md
   items:
