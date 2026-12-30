@@ -104,6 +104,64 @@
       </TableControl>
     </View>
     <View>
+      <Name>Shmuelie.GitHub.ForkInfo.Table</Name>
+      <ViewSelectedBy>
+        <TypeName>Shmuelie.GitHub.ForkInfo</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Account</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Repository</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Parent</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Branch</Label></TableColumnHeader>
+          <TableColumnHeader><Label>UpToDate</Label></TableColumnHeader>
+          <TableColumnHeader><Label>IsArchived</Label></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>Account</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Repository</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Parent</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Branch</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>UpToDate</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>IsArchived</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>Shmuelie.GitHub.ForkSyncResult.Table</Name>
+      <ViewSelectedBy>
+        <TypeName>Shmuelie.GitHub.ForkSyncResult</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Account</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Repository</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Branch</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Status</Label></TableColumnHeader>
+          <TableColumnHeader><Label>AheadBy</Label></TableColumnHeader>
+          <TableColumnHeader><Label>BehindBy</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Message</Label></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>Account</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Repository</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Branch</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Status</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>AheadBy</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>BehindBy</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Message</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
       <Name>Shmuelie.GitHub.WorkflowRun.Table</Name>
       <ViewSelectedBy>
         <TypeName>Shmuelie.GitHub.WorkflowRun</TypeName>

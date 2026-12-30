@@ -11,6 +11,8 @@ Export-ModuleMember -Function @(
     'Get-GitHubAccount',
     'Switch-GitHubAccount',
     'Get-GitHubRepository',
+    'Get-GitHubFork',
+    'Sync-GitHubFork',
     'Get-GitHubIssue',
     'New-GitHubIssue',
     'Set-GitHubIssue',
