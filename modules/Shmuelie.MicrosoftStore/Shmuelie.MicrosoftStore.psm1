@@ -18,5 +18,9 @@ Export-ModuleMember -Function @(
     'Find-MicrosoftStoreProtocolApp',
     'Get-MicrosoftStorePublisherProduct',
     'Get-MicrosoftStoreAppCategory',
-    'Get-MicrosoftStoreGameCategory'
+    'Get-MicrosoftStoreGameCategory',
+    'Get-MicrosoftStoreInstalledApp',
+    'Install-MicrosoftStoreApp',
+    'Update-MicrosoftStoreApp',
+    'Get-MicrosoftStoreUpdate'
 )

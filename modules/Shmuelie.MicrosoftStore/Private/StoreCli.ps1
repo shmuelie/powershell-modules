@@ -209,7 +209,7 @@ function ConvertFrom-MicrosoftStoreJsonLines {
     [CmdletBinding()]
     param(
         [AllowEmptyString()][string]$Output,
-        [string]$ExpectedType = 'item'
+        [string[]]$ExpectedType = @('item')
     )
 
     if ([string]::IsNullOrWhiteSpace($Output)) {
@@ -238,7 +238,7 @@ function ConvertFrom-MicrosoftStoreJsonLines {
             }
             throw [System.InvalidOperationException]::new("Microsoft Store CLI reported an error: $errMsg")
         }
-        if ($envelopeType -ieq $ExpectedType -and $null -ne $envelope.data) {
+        if ($ExpectedType -icontains $envelopeType -and $null -ne $envelope.data) {
             $records.Add($envelope.data)
         }
     }
