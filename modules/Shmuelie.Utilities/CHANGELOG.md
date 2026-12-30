@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-29
+
 ### Added
 - `Compare-PackageVersion` to compare dot-separated non-negative numeric package version strings of arbitrary segment length (including 5+ segment versions) with zero right-padding and fail-closed validation. (#541)
 

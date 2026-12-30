@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-29
+
 ### Added
 - Parameter argument completers (`-Category`, `-ListingType`, `-Product`,
   `-Filter`), Windows-only native `store` / `store.exe` CLI tab completion, and

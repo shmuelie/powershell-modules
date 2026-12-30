@@ -15,7 +15,7 @@ and `Set()`, exported via `DscResourcesToExport`.
 > [Migrated Resources](#migrated-resources) below for the full replacement
 > mapping.
 
-**Version:** 0.5.3
+**Version:** 0.6.0
 
 ## Install
 
