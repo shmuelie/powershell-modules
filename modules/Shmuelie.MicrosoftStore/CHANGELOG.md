@@ -7,6 +7,12 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- Parameter argument completers (`-Category`, `-ListingType`, `-Product`,
+  `-Filter`), Windows-only native `store` / `store.exe` CLI tab completion, and
+  bundled compiled PSReadLine command predictor (`MicrosoftStorePredictor.dll`,
+  subsystem GUID `c3e7a914-6d28-4f1b-9a52-8e4c1b70d3f9`) with safe PowerShell
+  literal quoting, lazy local caching, clean registration/unregistration, and
+  DocFX reference docs. (#549)
 - Typed wrappers for `installed`, `install`, `update`, and `updates`:
   `Get-MicrosoftStoreInstalledApp`, `Install-MicrosoftStoreApp`,
   `Update-MicrosoftStoreApp`, and `Get-MicrosoftStoreUpdate`. Includes pipeline

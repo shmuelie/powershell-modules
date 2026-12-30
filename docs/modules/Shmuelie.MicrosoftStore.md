@@ -56,8 +56,13 @@ separate, per-app confirmed operation. `-WhatIf` and declined `-Confirm`
 prevent installation/update CLI execution; read-only commands earlier in a
 pipeline still run. `-WhatIf` also suppresses a single-app `-CheckOnly` query.
 
-Operations return `Shmuelie.MicrosoftStore.InstalledApp`,
-`Shmuelie.MicrosoftStore.InstallResult`, and `Shmuelie.MicrosoftStore.Update`
-objects. CLI data fields retain their values and use initial-uppercase property
-names; use `Format-List *` for all fields. Metadata, progress, and completion
+Operation results have the `Shmuelie.MicrosoftStore.InstalledApp`,
+`Shmuelie.MicrosoftStore.InstallResult`, or `Shmuelie.MicrosoftStore.Update`
+type name. CLI data fields are preserved with initial-uppercase property names;
+use `Format-List *` for all fields. Metadata, progress, and completion
 envelopes are excluded from app output.
+
+## Additional Reference
+
+- [Command Predictor (`MicrosoftStorePredictor`)](Shmuelie.MicrosoftStore-predictors.md)
+- [Argument Completers (`store.exe` CLI and parameters)](Shmuelie.MicrosoftStore-completers.md)

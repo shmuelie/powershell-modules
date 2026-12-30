@@ -33,6 +33,11 @@ Import-Module Shmuelie.MicrosoftStore
 - **Explicit changes:** Installation and updates honor `-WhatIf` and `-Confirm`.
   `Get-MicrosoftStoreUpdate` only reports updates; pipe results to
   `Update-MicrosoftStoreApp` to apply them with per-app confirmation.
+- **Interactive completion & PSReadLine prediction:** Registers parameter
+  completers (`-Category`, `-ListingType`, `-Product`, `-Filter`), Windows-only
+  native `store` / `store.exe` CLI tab completion, and a bundled compiled
+  PSReadLine predictor (`bin/MicrosoftStorePredictor.dll`) with safe literal
+  quoting, lazy local caching, and clean lifecycle ownership.
 - **Input safety & zero aliases:** Arguments are validated and passed via
   `ProcessStartInfo.ArgumentList` (native `.exe` only, no shell interpolation),
   and `AliasesToExport` is empty.

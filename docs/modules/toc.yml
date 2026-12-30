@@ -55,6 +55,10 @@
   items:
     - name: Cmdlet Reference
       href: Shmuelie.MicrosoftStore/toc.yml
+    - name: Command Predictor
+      href: Shmuelie.MicrosoftStore-predictors.md
+    - name: Argument Completers
+      href: Shmuelie.MicrosoftStore-completers.md
 - name: Shmuelie.Node
   href: Shmuelie.Node.md
   items:
