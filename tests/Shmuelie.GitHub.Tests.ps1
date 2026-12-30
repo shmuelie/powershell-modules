@@ -698,3 +698,180 @@ Describe 'Fork discovery and strict fast-forward upstream sync' {
         $res[1].NewCommit | Should -BeExactly 'ddd'
     }
 }
+
+Describe 'Argument completers and native gh completion' {
+    BeforeEach {
+        InModuleScope Shmuelie.GitHub { Clear-GitHubCompleterCache }
+    }
+
+    It 'completes authenticated accounts, hostnames, labels, workflows, and branches with safe literal quoting' {
+        Mock -ModuleName Shmuelie.GitHub Invoke-GitHubCli {
+            if ($Arguments[0] -eq 'auth' -and $Arguments[1] -eq 'status') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"hosts":{"github.com":[{"login":"alice","active":true,"state":"success"},{"login":"bob","active":false,"state":"success"}],"ghe.example.com":[{"login":"corp","active":true,"state":"success"}]}}' }
+            }
+            if ($Arguments[0] -eq 'label' -and $Arguments[1] -eq 'list') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '[{"name":"bug","description":"Bug report"},{"name":"good first issue","description":"Starter task"}]' }
+            }
+            if ($Arguments[0] -eq 'workflow' -and $Arguments[1] -eq 'list') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '[{"id":1,"name":"CI","path":".github/workflows/ci.yml","state":"active"}]' }
+            }
+            if ($Arguments[0] -eq 'api' -and $Arguments[1] -eq 'repos/octo/demo/branches') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = "main`nfeat/safe-branch`n" }
+            }
+            throw "Unexpected gh args: $($Arguments -join ' ')"
+        }
+
+        $accts = @(InModuleScope Shmuelie.GitHub { Get-GitHubAccountCompletion -WordToComplete 'a' -BoundParameters @{ Hostname = 'github.com' } })
+        $accts | Should -HaveCount 1
+        $accts[0].CompletionText | Should -BeExactly 'alice'
+
+        $hosts = @(InModuleScope Shmuelie.GitHub { Get-GitHubHostnameCompletion -WordToComplete 'g' })
+        $hosts.CompletionText | Should -Contain 'github.com'
+        $hosts.CompletionText | Should -Contain 'ghe.example.com'
+
+        $labels = @(InModuleScope Shmuelie.GitHub { Get-GitHubLabelCompletion -WordToComplete '' -BoundParameters @{ Repository = 'octo/demo' } })
+        $labels | Should -HaveCount 2
+        ($labels | Where-Object ListItemText -EQ 'bug').CompletionText | Should -BeExactly 'bug'
+        ($labels | Where-Object ListItemText -EQ 'good first issue').CompletionText | Should -BeExactly "'good first issue'"
+
+        $wfs = @(InModuleScope Shmuelie.GitHub { Get-GitHubWorkflowCompletion -WordToComplete 'c' -BoundParameters @{ Repository = 'octo/demo' } })
+        $wfs | Should -HaveCount 1
+        $wfs[0].CompletionText | Should -BeExactly 'ci.yml'
+
+        $branches = @(InModuleScope Shmuelie.GitHub { Get-GitHubBranchCompletion -WordToComplete 'feat' -BoundParameters @{ Repository = 'octo/demo' } })
+        $branches | Should -HaveCount 1
+        $branches[0].CompletionText | Should -BeExactly 'feat/safe-branch'
+    }
+
+    It 'completes native gh commands via __complete with quoting and fails closed when gh is missing' {
+        Mock -ModuleName Shmuelie.GitHub Resolve-GitHubCli { 'gh.exe' }
+        Mock -ModuleName Shmuelie.GitHub Invoke-GitHubProcess {
+            return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = "pr`tManage pull requests`nproject name`tHas space`n:4`n" }
+        }
+
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput('gh p', [ref]$null, [ref]$null).EndBlock.Statements[0].PipelineElements[0]
+        $items = @(InModuleScope Shmuelie.GitHub -Parameters @{ Ast = $ast } {
+            param($Ast)
+            Get-GitHubNativeCompletion -WordToComplete 'p' -CommandAst $Ast -CursorPosition 4
+        })
+        $items | Should -HaveCount 2
+        $items[0].CompletionText | Should -BeExactly 'pr'
+        $items[1].CompletionText | Should -BeExactly "'project name'"
+
+        # Missing gh fails closed to static top-level fallback without throwing
+        Mock -ModuleName Shmuelie.GitHub Resolve-GitHubCli { throw 'not found' }
+        $fallback = @(InModuleScope Shmuelie.GitHub -Parameters @{ Ast = $ast } {
+            param($Ast)
+            Get-GitHubNativeCompletion -WordToComplete 'p' -CommandAst $Ast -CursorPosition 4
+        })
+        $fallback.CompletionText | Should -Contain 'pr'
+        $fallback | Should -Not -BeNullOrEmpty
+    }
+
+    It 'fails closed on parameter completion errors without throwing' {
+        Mock -ModuleName Shmuelie.GitHub Invoke-GitHubCli { throw 'simulated failure' }
+        { InModuleScope Shmuelie.GitHub { Get-GitHubAccountCompletion -WordToComplete '' } } | Should -Not -Throw
+        $res = @(InModuleScope Shmuelie.GitHub { Get-GitHubAccountCompletion -WordToComplete '' })
+        $res | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'GitHubPredictor literal arguments and lifecycle ownership' {
+    BeforeAll {
+        $script:repoRoot = Split-Path (Split-Path $PSCommandPath -Parent) -Parent
+        $script:predictorStage = Join-Path $TestDrive 'gh-predictor-stage'
+        $script:stagedGitHub = & (Join-Path $script:repoRoot 'build' 'Build-Module.ps1') -Module Shmuelie.GitHub -OutputPath $script:predictorStage
+        $script:stagedManifest = Join-Path $script:stagedGitHub.FullName 'Shmuelie.GitHub.psd1'
+        $script:stagedDll = Join-Path $script:stagedGitHub.FullName 'bin' 'GitHubPredictor.dll'
+        $script:pwshExe = (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    }
+
+    It 'predicts native gh subcommands/actions, cmdlet slots, quotes unsafe literals, and fails closed on redirections' {
+        $escapedDll = $script:stagedDll.Replace("'", "''")
+        $probe = @"
+`$ErrorActionPreference = 'Stop'
+Import-Module '$escapedDll' -Force
+`$predictor = [GitHubPredictor.GitHubCommandPredictor]::new()
+`$predictor.SetCachedMetadataForTesting(@('alice', "o'brien", 'bad;calc'), @('github.com', 'ghe.example.com'), @('main', 'feat/a b'))
+`$client = [System.Management.Automation.Subsystem.Prediction.PredictionClient]::new('Test', [System.Management.Automation.Subsystem.Prediction.PredictionClientKind]::Terminal)
+
+function Invoke-Predict([string]`$line) {
+    `$ctx = [System.Management.Automation.Subsystem.Prediction.PredictionContext]::Create(`$line)
+    `$pkg = `$predictor.GetSuggestion(`$client, `$ctx, [System.Threading.CancellationToken]::None)
+    if (`$null -eq `$pkg.SuggestionEntries) { return @() }
+    return @(`$pkg.SuggestionEntries | ForEach-Object { `$_.SuggestionText })
+}
+
+`$s1 = Invoke-Predict 'gh pr c'
+if (`$s1 -notcontains 'gh pr checkout' -or `$s1 -notcontains 'gh pr checks') { throw "Unexpected native actions: `$(`$s1 -join ', ')" }
+
+`$s2 = Invoke-Predict 'Sync-GitHubFork -Account '
+if (`$s2 -notcontains 'Sync-GitHubFork -Account alice') { throw "Missing bare account: `$(`$s2 -join ', ')" }
+if (`$s2 -notcontains "Sync-GitHubFork -Account 'o''brien'") { throw "Missing single-quote escaped account: `$(`$s2 -join ', ')" }
+if (`$s2 -notcontains "Sync-GitHubFork -Account 'bad;calc'") { throw "Missing metachar-quoted account: `$(`$s2 -join ', ')" }
+
+`$s3 = Invoke-Predict 'Sync-GitHubFork -Branch feat'
+if (`$s3 -notcontains "Sync-GitHubFork -Branch 'feat/a b'") { throw "Missing quoted branch: `$(`$s3 -join ', ')" }
+
+`$s4 = Invoke-Predict 'gh auth switch --hostname ghe'
+if (`$s4 -notcontains 'gh auth switch --hostname ghe.example.com') { throw "Missing native hostname: `$(`$s4 -join ', ')" }
+
+`$s5 = Invoke-Predict 'Sync-GitHubFork -Account a > out.txt'
+if (`$s5.Count -ne 0) { throw "Redirection must fail closed, got: `$(`$s5 -join ', ')" }
+'OK'
+"@
+        $out = & $script:pwshExe -NoProfile -NonInteractive -Command $probe 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($out -join [Environment]::NewLine)
+        ($out | Select-Object -Last 1) | Should -BeExactly 'OK'
+    }
+
+    It 'preserves caller-owned predictor registration, cleans up module-owned registration, avoids OnIdle, and fails closed when DLL is absent' {
+        $escapedManifest = $script:stagedManifest.Replace("'", "''")
+        $escapedDll = $script:stagedDll.Replace("'", "''")
+        $guid = '4b8c7d2e-91a3-4f6c-b5e0-2d9f8a1c6e43'
+
+        # Bundled mode: registers on import, unregisters on remove, no OnIdle subscribers
+        $bundledProbe = @"
+`$ErrorActionPreference = 'Stop'
+Import-Module '$escapedManifest' -Force
+if ((Get-EventSubscriber | Where-Object SourceIdentifier -EQ 'PowerShell.OnIdle').Count -ne 0) { throw 'Unexpected OnIdle subscriber' }
+`$ids = @((Get-PSSubsystem -Kind CommandPredictor).Implementations.Id | Where-Object { `$_ } | ForEach-Object { `$_.ToString() })
+if (`$ids -notcontains '$guid') { throw 'Predictor not registered on import' }
+Remove-Module Shmuelie.GitHub -Force
+`$idsAfter = @((Get-PSSubsystem -Kind CommandPredictor).Implementations.Id | Where-Object { `$_ } | ForEach-Object { `$_.ToString() })
+if (`$idsAfter -contains '$guid') { throw 'Predictor still registered after Remove-Module' }
+'OK'
+"@
+        $out1 = & $script:pwshExe -NoProfile -NonInteractive -Command $bundledProbe 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($out1 -join [Environment]::NewLine)
+        ($out1 | Select-Object -Last 1) | Should -BeExactly 'OK'
+
+        # Preloaded caller-owned mode: Remove-Module Shmuelie.GitHub preserves caller's predictor
+        $preloadedProbe = @"
+`$ErrorActionPreference = 'Stop'
+Import-Module '$escapedDll' -Force
+Import-Module '$escapedManifest' -Force
+Remove-Module Shmuelie.GitHub -Force
+`$idsAfter = @((Get-PSSubsystem -Kind CommandPredictor).Implementations.Id | Where-Object { `$_ } | ForEach-Object { `$_.ToString() })
+if (`$idsAfter -notcontains '$guid') { throw 'Caller-owned predictor was wrongly unregistered' }
+'OK'
+"@
+        $out2 = & $script:pwshExe -NoProfile -NonInteractive -Command $preloadedProbe 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($out2 -join [Environment]::NewLine)
+        ($out2 | Select-Object -Last 1) | Should -BeExactly 'OK'
+
+        # Source import (absent bin/GitHubPredictor.dll) fails closed cleanly
+        $sourceManifest = (Join-Path $script:repoRoot 'modules' 'Shmuelie.GitHub' 'Shmuelie.GitHub.psd1').Replace("'", "''")
+        $absentProbe = @"
+`$ErrorActionPreference = 'Stop'
+Import-Module '$sourceManifest' -Force
+`$ids = @((Get-PSSubsystem -Kind CommandPredictor).Implementations.Id | Where-Object { `$_ } | ForEach-Object { `$_.ToString() })
+if (`$ids -contains '$guid') { throw 'Predictor should not register when DLL is absent' }
+Remove-Module Shmuelie.GitHub -Force
+'OK'
+"@
+        $out3 = & $script:pwshExe -NoProfile -NonInteractive -Command $absentProbe 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($out3 -join [Environment]::NewLine)
+        ($out3 | Select-Object -Last 1) | Should -BeExactly 'OK'
+    }
+}
