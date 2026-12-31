@@ -11,6 +11,7 @@ public sealed class AppInstallerTestRuntime : ICommandRuntime
     public bool Approve = true;
     public int PromptCount;
     public readonly List<object> Output = new List<object>();
+    public readonly List<ErrorRecord> Errors = new List<ErrorRecord>();
     public readonly List<string> Targets = new List<string>();
     public PSHost Host => throw new NotSupportedException();
     public PSTransactionContext CurrentPSTransaction => throw new NotSupportedException();
@@ -39,7 +40,7 @@ public sealed class AppInstallerTestRuntime : ICommandRuntime
     public bool ShouldContinue(string query, string caption) => throw new NotSupportedException();
     public bool ShouldContinue(string query, string caption, ref bool yesToAll, ref bool noToAll) => throw new NotSupportedException();
     public void ThrowTerminatingError(ErrorRecord error) => throw error.Exception;
-    public void WriteError(ErrorRecord error) => throw error.Exception;
+    public void WriteError(ErrorRecord error) => Errors.Add(error);
     public void WriteDebug(string text) => throw new NotSupportedException();
     public void WriteVerbose(string text) => throw new NotSupportedException();
     public void WriteWarning(string text) => throw new NotSupportedException();

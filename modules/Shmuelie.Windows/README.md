@@ -16,7 +16,7 @@ Import-Module Shmuelie.Windows
 
 | Area | Commands |
 |---|---|
-| App Installer | `Get-AppInstallerApp`, `Update-AppInstallerApp` (compiled, Windows-only; non-forcing updates with explicit in-use errors; opt-in `-PassThru` request outcomes) |
+| App Installer | `Get-AppInstallerApp`, `Update-AppInstallerApp` (compiled, Windows-only; non-forcing updates with explicit in-use errors; supports `ByName` and explicit `ByUri` requests; opt-in `-PassThru` per-item status output) |
 | Inventory | `Get-InstalledApplications` (compiled binary cmdlet) |
 | Services | `Get-ServiceProcess` (compiled binary cmdlet) |
 | Virtual drives | `Get-SubstDrive`, `New-SubstDrive`, `Remove-SubstDrive` (compiled binary cmdlets) |
@@ -170,7 +170,7 @@ combination. The App Installer-specific route is selected before submission,
 not used as a fallback after failure.
 
 `Update-AppInstallerApp` still emits nothing by default. Opt in to typed
-request-completion output when an orchestrator needs evidence:
+per-item request output when an orchestrator needs evidence:
 
 ```powershell
 Get-AppInstallerApp | Update-AppInstallerApp -PassThru
@@ -185,15 +185,17 @@ fail pipeline binding retain their PowerShell errors; with the default error
 policy, other valid input records still select only their matching apps.
 
 Each `Shmuelie.Windows.AppInstallerUpdateRequestResult` has `Name`,
-`PackageFullName`, `PackageFamilyName`, `AppInstallerUri`,
-`Operation = UpdateCheck`, and `RequestCompleted = true`. It is emitted only
-after the App Installer service operation completes without an error.
-It does **not** assert installation success, an upgraded running application,
-an installed-version change, or that registration was deferred, and contains
-no resulting version. The same request-only meaning applies to
-`Update-AllPackages -Provider AppInstaller`: its `Updated` status retains the
-explicit installation/version-change disclaimer. Earlier completed results remain
-visible if a later request fails; failures retain the command's existing error behavior.
+`PackageFullName`, `PackageFamilyName`, `AppInstallerUri` (and alias `Uri`),
+`Operation = UpdateCheck`, `Status`, `RequestCompleted`, and `Error`.
+Completed requests emit `Status = Completed`, `RequestCompleted = true`, and
+`Error = $null`; failed requests emit `Status = Failed`,
+`RequestCompleted = false`, and the failure message in `Error` while writing a
+non-terminating error record. These objects do **not** assert installation
+success, an upgraded running application, an installed-version change, or that
+registration was deferred, and include no resulting version. The same
+request-only meaning applies to `Update-AllPackages -Provider AppInstaller`:
+its `Updated` status retains the explicit installation/version-change disclaimer.
+Earlier completed results remain visible if a later request fails.
 
 Unmatched/disappeared registrations, missing URIs, `-WhatIf`, and declined
 confirmation emit no completion result. `-WhatIf` still performs read-only
@@ -205,6 +207,13 @@ one exact registration, pipe only its `PackageFullName` property:
 
 ```powershell
 Get-AppInstallerApp | Select-Object PackageFullName | Update-AppInstallerApp -PassThru -WhatIf
+```
+
+For explicit URI-driven updates (without package discovery), use the `ByUri`
+parameter set:
+
+```powershell
+'https://example.com/app.appinstaller' | Update-AppInstallerApp -PassThru
 ```
 
 ## Requirements

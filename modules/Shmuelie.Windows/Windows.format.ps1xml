@@ -59,6 +59,34 @@
       </TableControl>
     </View>
 
+    <!-- AppInstallerUpdateRequestResult: Update-AppInstallerApp -PassThru -->
+    <View>
+      <Name>AppInstallerUpdateRequestResult</Name>
+      <ViewSelectedBy>
+        <TypeName>Shmuelie.Windows.AppInstallerUpdateRequestResult</TypeName>
+        <TypeName>Shmuelie.Windows.Cmdlets.AppInstallerUpdateRequestResult</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Name</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Status</Label><Width>10</Width></TableColumnHeader>
+          <TableColumnHeader><Label>RequestCompleted</Label><Width>16</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>AppInstallerUri</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Error</Label></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>Name</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Status</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>RequestCompleted</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>AppInstallerUri</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Error</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
 
   </ViewDefinitions>
 </Configuration>

@@ -6,6 +6,18 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- `Update-AppInstallerApp` now supports a `ByUri` parameter set with explicit
+  `-Uri` updates (pipeline by value/property name) and optional display `-Name`,
+  without requiring package discovery.
+
+### Changed
+- `Update-AppInstallerApp -PassThru` now emits structured per-item results with
+  `Status`, `RequestCompleted`, `Error`, and `Uri` (alias of
+  `AppInstallerUri`) while keeping existing identity fields and operation name.
+- Batch updates now isolate per-item failures as non-terminating errors so
+  remaining requests continue (unless the caller opts into stopping behavior).
+
 ## [0.4.1] - 2026-12-27
 
 ### Added

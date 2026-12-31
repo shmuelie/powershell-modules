@@ -17,6 +17,7 @@ $compile = @{
         Join-Path $source 'AppInstallerService.cs'
         Join-Path $source 'AppInstallerApplication.cs'
         Join-Path $source 'AppInstallerHelpers.cs'
+        Join-Path $source 'AppInstallerUriPipelineInputAttribute.cs'
         Join-Path $source 'AppInstallerCommandBase.cs'
         Join-Path $source 'AppInstallerUpdateRequestResult.cs'
         Join-Path $source 'UpdateAppInstallerAppCommand.cs'
@@ -86,31 +87,44 @@ foreach ($case in $cases) {
         $caught = $_.Exception
         while ($caught.InnerException) { $caught = $caught.InnerException }
     }
-    if ($case.Failure) {
-        if (-not [object]::ReferenceEquals($caught, [AppInstallerDeploymentFixture]::Failure)) {
-            throw "$($case.Name): did not preserve the original failure: $caught"
-        }
-    }
-    elseif ($caught) { throw $caught }
-    $expectedOutput = [int]($case.PassThru -and -not $case.Failure)
+    if ($caught) { throw $caught }
+    $expectedErrors = [int][bool]$case.Failure
+    $expectedOutput = if (-not $case.PassThru) { 0 } elseif ($case.Failure) { 1 } else { 1 }
     $expectedAwait = [int]($case.Failure -ne 'Submission')
     if ($runtime.Output.Count -ne $expectedOutput -or $runtime.PromptCount -ne 1 -or
         [AppInstallerDeploymentFixture]::Requests.Count -ne 1 -or
         [AppInstallerDeploymentFixture]::ManagerCount -ne 1 -or
         [AppInstallerDeploymentFixture]::OptionsCount -ne 0 -or
         [AppInstallerDeploymentFixture]::AwaitCount -ne $expectedAwait -or
+        $runtime.Errors.Count -ne $expectedErrors -or
         [AppInstallerDeploymentFixture]::RegistrationReads -ne 0) {
         throw "$($case.Name): wrong request count, option construction, await, confirmation, or output."
     }
+    if ($case.Failure -and ($runtime.Errors[0].Exception.Message -notlike '*Synthetic*failure*')) {
+        throw "$($case.Name): the original deployment failure message was not preserved."
+    }
     foreach ($output in $runtime.Output) {
         if ($output.PSTypeNames[0] -cne 'Shmuelie.Windows.AppInstallerUpdateRequestResult' -or
-            $output.Operation -cne 'UpdateCheck' -or $output.RequestCompleted -ne $true -or
+            $output.Operation -cne 'UpdateCheck' -or
             $output.PackageFullName -cne 'Example.App_1.2.3.4_x64__publisher' -or
             $output.PackageFamilyName -cne 'Example.App_publisher' -or $output.Name -cne 'Example.App' -or
             $output.AppInstallerUri -cne [AppInstallerDeploymentFixture]::OriginalUri -or
+            $output.Uri -cne [AppInstallerDeploymentFixture]::OriginalUri -or
             (@($output.PSObject.Properties.Name | Sort-Object) -join ',') -cne
-                'AppInstallerUri,Name,Operation,PackageFamilyName,PackageFullName,RequestCompleted') {
+                'AppInstallerUri,Error,Name,Operation,PackageFamilyName,PackageFullName,RequestCompleted,Status,Uri') {
             throw "$($case.Name): incorrect identity or non-request-only output."
+        }
+        if ($case.Failure) {
+            if ($output.Status -cne 'Failed' -or $output.RequestCompleted -ne $false -or
+                [string]::IsNullOrWhiteSpace($output.Error)) {
+                throw "$($case.Name): failed request output did not carry structured failure fields."
+            }
+        }
+        else {
+            if ($output.Status -cne 'Completed' -or $output.RequestCompleted -ne $true -or
+                -not [string]::IsNullOrEmpty($output.Error)) {
+                throw "$($case.Name): completed request output had incorrect status fields."
+            }
         }
     }
     $results.Add([pscustomobject]@{ Name = $case.Name; Passed = $true })
