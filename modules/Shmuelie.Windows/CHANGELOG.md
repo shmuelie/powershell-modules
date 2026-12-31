@@ -6,6 +6,20 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- Added named WPR profile alias management commands:
+  `Get-WindowsPerformanceRecorderProfile`,
+  `Register-WindowsPerformanceRecorderProfile`, and
+  `Unregister-WindowsPerformanceRecorderProfile`. Aliases are stored in a
+  user-editable JSON file (`SHMUELIE_WPR_PROFILES_PATH` override supported for
+  deterministic tests and custom locations).
+
+### Changed
+- `Start-WindowsPerformanceRecorder -PerformanceProfile` now resolves
+  registered alias names to `.wprp` paths, validates missing alias target files
+  with explicit errors, and exposes alias-name tab completion while preserving
+  existing built-in profile name and direct-path behavior.
+
 ## [0.4.1] - 2026-12-27
 
 ### Added

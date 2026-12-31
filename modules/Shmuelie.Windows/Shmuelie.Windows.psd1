@@ -10,6 +10,9 @@
     CompatiblePSEditions = @('Core')
     FunctionsToExport    = @(
         'Get-WindowsTerminalSettings', 'Get-WindowsTerminalProfile',
+        'Get-WindowsPerformanceRecorderProfile',
+        'Register-WindowsPerformanceRecorderProfile',
+        'Unregister-WindowsPerformanceRecorderProfile',
         'Start-WindowsPerformanceRecorder', 'Stop-WindowsPerformanceRecorder'
     )
     CmdletsToExport      = @('Get-AppInstallerApp', 'Get-InstalledApplications', 'Get-ServiceProcess', 'Get-SubstDrive', 'New-SubstDrive', 'Remove-SubstDrive', 'Update-AppInstallerApp')
