@@ -67,9 +67,10 @@
       <maml:para>On every supported Windows build (19041 and later), submits the original .appinstaller URI to Windows.Management.Deployment.PackageManager.AddPackageByAppInstallerFileAsync with AddPackageByAppInstallerOptions.None. Windows processes the original App Installer source, update settings and dependencies; the command does not replace the source or rewrite dependency URIs.</maml:para>
       <maml:para>This operation does not request deferred registration. In-use errors remain explicit; applications are not implicitly force-closed or restarted, and registration at the next activation is not promised. No force-shutdown option is enabled.</maml:para>
       <maml:para>This corrects the 0.2.2 route, where AddPackageByUriAsync with DeferRegistrationWhenPackagesAreInUse enabled can reject an App Installer URI synchronously with 0x80070057 (The parameter is incorrect). The App Installer-specific operation is selected before submitting the request. Failed requests are not retried through another route or with destructive options.</maml:para>
-      <maml:para>Waits for request completion and propagates asynchronous failures and ExtendedErrorCode. Emits nothing by default. With PassThru, emits only completed update-check requests, preserving the selected pre-request identity and AppInstallerUri. Completion does not establish installation, an upgraded running application, a version change or deferred registration.</maml:para>
+      <maml:para>Waits for request completion and propagates asynchronous failures and ExtendedErrorCode. Emits nothing by default. With PassThru, emits structured request results: Status, RequestCompleted, Error, Uri/AppInstallerUri, and any selected identity values. Completion does not establish installation, an upgraded running application, a version change or deferred registration.</maml:para>
       <maml:para>Selection is exact and case-insensitive. A standalone invocation without Name selects all discovered App Installer applications; an empty pipeline selects nothing. Supplied identities must not be null, empty or whitespace. When piping a complete application object, Name takes precedence over its aliases. Pipe only PackageFullName to select one exact registration.</maml:para>
-      <maml:para>WhatIf may enumerate applications but never submits a deployment request, stages or registers packages. Declined confirmation also submits no request. Unmatched, skipped and failed requests emit no completion result. Windows only; requires build 19041 or later.</maml:para>
+      <maml:para>The ByUri parameter set accepts absolute App Installer URIs by value or property name and skips package discovery. URIs must be absolute and use http, https, file, or UNC. Optional Name values in ByUri are display-only labels for ShouldProcess targets and PassThru output.</maml:para>
+      <maml:para>Per-item request failures are written as non-terminating errors. With PassThru, failed items emit Status=Failed, RequestCompleted=False, and Error with the original message while other selected items continue. WhatIf may enumerate applications but never submits a deployment request, stages or registers packages. Declined confirmation also submits no request. Windows only; requires build 19041 or later.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -88,21 +89,51 @@
           <maml:name>Confirm</maml:name>
         </command:parameter>
       </command:syntaxItem>
+      <command:syntaxItem>
+        <command:name>Update-AppInstallerApp</command:name>
+        <command:parameter required="true" globbing="false" pipelineInput="true (ByValue, ByPropertyName)" position="named">
+          <maml:name>Uri</maml:name>
+          <command:parameterValue required="true" variableLength="true">String[]</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="true (ByPropertyName)" position="named">
+          <maml:name>Name</maml:name>
+          <command:parameterValue required="true" variableLength="true">String[]</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>PassThru</maml:name>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>WhatIf</maml:name>
+        </command:parameter>
+        <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
+          <maml:name>Confirm</maml:name>
+        </command:parameter>
+      </command:syntaxItem>
     </command:syntax>
     <command:parameters>
       <command:parameter required="false" globbing="false" pipelineInput="true (ByPropertyName)" position="0" aliases="PackageName,PackageFullName,PackageFamilyName">
         <maml:name>Name</maml:name>
         <maml:description>
-          <maml:para>Exact package name, full name or family name. Accepts property-name pipeline input, with PackageName, PackageFullName and PackageFamilyName aliases. Empty pipelines select nothing.</maml:para>
+          <maml:para>ByName: exact package name, full name or family name. Accepts property-name pipeline input, with PackageName, PackageFullName and PackageFamilyName aliases. Empty pipelines select nothing.</maml:para>
+          <maml:para>ByUri: optional display label used for ShouldProcess target text and PassThru output. Supply one value for one URI, one value for all URIs, or one value per URI.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">String[]</command:parameterValue>
         <dev:type><maml:name>System.String[]</maml:name></dev:type>
         <dev:defaultValue>All discovered applications for standalone calls only</dev:defaultValue>
       </command:parameter>
+      <command:parameter required="true" globbing="false" pipelineInput="true (ByValue, ByPropertyName)" position="named">
+        <maml:name>Uri</maml:name>
+        <maml:description>
+          <maml:para>ByUri only. Absolute App Installer URI(s) to submit directly, without package discovery. Accepts pipeline input by value and by property name. Supported schemes are http, https, file, and UNC.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="true">String[]</command:parameterValue>
+        <dev:type><maml:name>System.String[]</maml:name></dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
       <command:parameter required="false" globbing="false" pipelineInput="false" position="named">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Emits a request-only result after successful completion: Name, PackageFullName, PackageFamilyName, AppInstallerUri, Operation=UpdateCheck and RequestCompleted=true. No installed version or deferred-status claim is made.</maml:para>
+          <maml:para>Emits a request-only result per processed item. Completed requests emit Status=Completed and RequestCompleted=true. Failed requests emit Status=Failed, RequestCompleted=false, and Error with the failure message. Results include both AppInstallerUri and Uri aliases.</maml:para>
         </maml:description>
         <dev:type><maml:name>System.Management.Automation.SwitchParameter</maml:name></dev:type>
         <dev:defaultValue>False</dev:defaultValue>
@@ -123,13 +154,13 @@
     <command:inputTypes>
       <command:inputType>
         <dev:type><maml:name>System.Object</maml:name></dev:type>
-        <maml:description><maml:para>Objects with a Name, PackageName, PackageFullName or PackageFamilyName property.</maml:para></maml:description>
+        <maml:description><maml:para>Objects with Name/PackageName/PackageFullName/PackageFamilyName for ByName, or Uri for ByUri. String pipeline input binds to ByUri and is validated as an absolute URI.</maml:para></maml:description>
       </command:inputType>
     </command:inputTypes>
     <command:returnValues>
       <command:returnValue>
         <dev:type><maml:name>Shmuelie.Windows.AppInstallerUpdateRequestResult</maml:name></dev:type>
-        <maml:description><maml:para>Only with PassThru. Request completion is not proof of installation, version change or deferred registration. Without PassThru, no output is emitted.</maml:para></maml:description>
+        <maml:description><maml:para>Only with PassThru. Includes Name, PackageFullName, PackageFamilyName, AppInstallerUri, Uri, Operation, Status, RequestCompleted, and Error. Request completion is not proof of installation, version change or deferred registration. Without PassThru, no output is emitted.</maml:para></maml:description>
       </command:returnValue>
     </command:returnValues>
     <command:examples>
@@ -142,6 +173,11 @@
         <maml:title>Example 2: Request a non-forcing update</maml:title>
         <dev:code>Update-AppInstallerApp -Name Example.App -PassThru</dev:code>
         <dev:remarks><maml:para>Uses the non-forcing App Installer-specific operation on every supported build. In-use errors remain explicit; no deferred registration is requested. Output reports request completion only, not when a new version takes effect.</maml:para></dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>Example 3: Submit explicit URIs and continue after failures</maml:title>
+        <dev:code>@('Example.One','https://example.com/two.appinstaller') | Update-AppInstallerApp -PassThru</dev:code>
+        <dev:remarks><maml:para>The first value fails URI validation and is reported as Status=Failed. The second URI is still submitted and emits Status=Completed.</maml:para></dev:remarks>
       </command:example>
     </command:examples>
     <command:relatedLinks>

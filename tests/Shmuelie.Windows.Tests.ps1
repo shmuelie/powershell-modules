@@ -1010,6 +1010,16 @@ Describe 'Update-AppInstallerApp' -Skip:(-not $IsWindows) {
         $nameParam.Aliases | Should -Contain 'PackageFamilyName'
         $nameParam.Attributes.ValueFromPipelineByPropertyName | Should -Contain $true
     }
+
+    It 'supports an explicit ByUri parameter set with pipeline-by-value URI input' {
+        $command = Get-Command Update-AppInstallerApp
+        $command.DefaultParameterSet | Should -BeExactly 'ByName'
+        $uriParam = $command.Parameters['Uri']
+        $uriParam.Attributes.ValueFromPipeline | Should -Contain $true
+        $uriParam.Attributes.ValueFromPipelineByPropertyName | Should -Contain $true
+        $uriParam.ParameterSets.Keys | Should -Contain 'ByUri'
+        $uriParam.ParameterSets.Keys | Should -Not -Contain 'ByName'
+    }
 }
 
 Describe 'AppInstaller compiled selection binding (hermetic)' -Skip:(-not $IsWindows) {
@@ -1107,6 +1117,10 @@ Describe 'AppInstaller compiled request results (hermetic)' -Skip:(-not $IsWindo
             foreach ($alias in 'PackageName', 'PackageFullName', 'PackageFamilyName') {
                 $parameter.Aliases | Should -Contain $alias
             }
+            $uriParameter = (Get-Command 'Shmuelie.Windows\Update-AppInstallerApp' -ListImported).Parameters.Uri
+            $uriParameter.Attributes.ValueFromPipeline | Should -Contain $true
+            $uriParameter.Attributes.ValueFromPipelineByPropertyName | Should -Contain $true
+            $uriParameter.Aliases | Should -Not -Contain 'AppInstallerUri'
         }
 
         It 'matches <Field> and emits completion only after the synthetic service returns' -ForEach @(
@@ -1125,7 +1139,10 @@ Describe 'AppInstaller compiled request results (hermetic)' -Skip:(-not $IsWindo
             $result.PackageFullName | Should -BeExactly $script:AppInstallerApps[0].PackageFullName
             $result.PackageFamilyName | Should -BeExactly $script:AppInstallerApps[0].PackageFamilyName
             $result.AppInstallerUri | Should -BeExactly 'https://example.com/app.appinstaller'
+            $result.Uri | Should -BeExactly 'https://example.com/app.appinstaller'
             $result.Operation | Should -BeExactly UpdateCheck
+            $result.Status | Should -BeExactly Completed
+            $result.Error | Should -BeNullOrEmpty
             $result.RequestCompleted | Should -BeTrue
             $result.PSObject.Properties.Name | Should -Not -Contain ResultingVersion
             $result.PSObject.Properties.Name | Should -Not -Contain Updated
@@ -1161,6 +1178,7 @@ Describe 'AppInstaller compiled request results (hermetic)' -Skip:(-not $IsWindo
             Invoke-AppInstallerTestPhase EndProcessing
             $script:AppInstallerRuntime.PromptCount | Should -Be 1
             $script:AppInstallerRequests | Should -HaveCount 0
+            $script:AppInstallerRuntime.Errors | Should -HaveCount 0
             $script:AppInstallerRuntime.Output | Should -HaveCount 0
         }
 
@@ -1170,6 +1188,7 @@ Describe 'AppInstaller compiled request results (hermetic)' -Skip:(-not $IsWindo
             Invoke-AppInstallerTestPhase EndProcessing
             $script:AppInstallerRuntime.PromptCount | Should -Be 0
             $script:AppInstallerRequests | Should -HaveCount 0
+            $script:AppInstallerRuntime.Errors | Should -HaveCount 0
             $script:AppInstallerRuntime.Output | Should -HaveCount 0
         }
 
@@ -1180,15 +1199,20 @@ Describe 'AppInstaller compiled request results (hermetic)' -Skip:(-not $IsWindo
             Invoke-AppInstallerTestPhase EndProcessing
             $script:AppInstallerRuntime.PromptCount | Should -Be 0
             $script:AppInstallerRequests | Should -HaveCount 0
+            $script:AppInstallerRuntime.Errors | Should -HaveCount 0
             $script:AppInstallerRuntime.Output | Should -HaveCount 0
         }
 
-        It 'propagates service failures without emitting a completion result' {
+        It 'reports service failures without terminating and emits failed completion output' {
             $script:AppInstallerFailure = $true
             Invoke-AppInstallerTestPhase ProcessRecord
-            { Invoke-AppInstallerTestPhase EndProcessing } | Should -Throw '*Synthetic AppInstaller service failure*'
+            Invoke-AppInstallerTestPhase EndProcessing
             $script:AppInstallerRequests | Should -HaveCount 1
-            $script:AppInstallerRuntime.Output | Should -HaveCount 0
+            $script:AppInstallerRuntime.Errors | Should -HaveCount 1
+            $script:AppInstallerRuntime.Errors[0].FullyQualifiedErrorId | Should -BeExactly 'AppInstallerUpdateFailed'
+            $script:AppInstallerRuntime.Output | Should -HaveCount 1
+            $script:AppInstallerRuntime.Output[0].Status | Should -BeExactly Failed
+            $script:AppInstallerRuntime.Output[0].RequestCompleted | Should -BeFalse
         }
 
         It 'retains earlier completed requests when a later request fails' {
@@ -1199,10 +1223,13 @@ Describe 'AppInstaller compiled request results (hermetic)' -Skip:(-not $IsWindo
             $script:AppInstallerFailure = $true
             $script:AppInstallerFailureAfter = 1
             Invoke-AppInstallerTestPhase ProcessRecord
-            { Invoke-AppInstallerTestPhase EndProcessing } | Should -Throw '*Synthetic AppInstaller service failure*'
+            Invoke-AppInstallerTestPhase EndProcessing
             $script:AppInstallerRequests | Should -HaveCount 2
-            $script:AppInstallerRuntime.Output | Should -HaveCount 1
+            $script:AppInstallerRuntime.Errors | Should -HaveCount 1
+            $script:AppInstallerRuntime.Output | Should -HaveCount 2
             $script:AppInstallerRuntime.Output[0].Name | Should -BeExactly 'Example.App'
+            $script:AppInstallerRuntime.Output[0].Status | Should -BeExactly Completed
+            $script:AppInstallerRuntime.Output[1].Status | Should -BeExactly Failed
         }
 }
 
