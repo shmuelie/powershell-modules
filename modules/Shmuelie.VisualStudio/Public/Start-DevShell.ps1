@@ -28,6 +28,7 @@ function Start-DevShell {
     .PARAMETER Arch
         Target architecture to pass to the child session through VSDEV_ARCH.
         Defaults to amd64.
+        Alias: Architecture.
 
     .PARAMETER Channel
         Installation channel to select: Release (default) or Preview.
@@ -35,6 +36,17 @@ function Start-DevShell {
     .PARAMETER HostArch
         Host architecture to pass to the child session through VSDEV_HOSTARCH.
         Defaults to amd64.
+        Alias: HostArchitecture.
+
+    .PARAMETER WorkingDirectory
+        Filesystem directory for the nested shell. Defaults to the caller's
+        current location and must resolve to an existing filesystem directory.
+
+    .PARAMETER ArgumentList
+        Additional pwsh arguments to pass to the nested shell. Startup switches
+        are passed before Start-DevShell's internal -EncodedCommand bootstrap.
+        When -Command/-c or -File/-f is provided, Start-DevShell executes that
+        command or script after Visual Studio initialization.
 
     .EXAMPLE
         Start-DevShell
@@ -51,6 +63,15 @@ function Start-DevShell {
     .EXAMPLE
         Start-DevShell 2026 -Channel Preview
         Starts a nested shell using VS 2026 Preview.
+    .EXAMPLE
+        Start-DevShell -Architecture arm64 -HostArchitecture amd64
+        Uses parameter aliases while launching a nested shell.
+    .EXAMPLE
+        Start-DevShell -WorkingDirectory 'D:\src\repo' -ArgumentList '-NoProfile'
+        Starts in the requested filesystem directory and forwards startup flags.
+    .EXAMPLE
+        Start-DevShell 2026 -ArgumentList @('-Command', 'Get-Command msbuild')
+        Initializes Visual Studio first, then runs the command in the child shell.
     #>
     [CmdletBinding(SupportsShouldProcess, HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.VisualStudio/Start-DevShell.html')]
     param(
@@ -64,14 +85,21 @@ function Start-DevShell {
         })]
         [int]$Version,
 
+        [Alias('Architecture')]
         [ValidateSet('x86', 'amd64', 'arm', 'arm64')]
         [string]$Arch = 'amd64',
 
+        [Alias('HostArchitecture')]
         [ValidateSet('x86', 'amd64', 'arm64')]
         [string]$HostArch = 'amd64',
 
         [ValidateSet('Release', 'Preview')]
-        [string]$Channel = 'Release'
+        [string]$Channel = 'Release',
+
+        [string]$WorkingDirectory,
+
+        [AllowNull()]
+        [string[]]$ArgumentList
     )
 
     Assert-WindowsOnly -CommandName $MyInvocation.MyCommand.Name
@@ -88,18 +116,15 @@ function Start-DevShell {
         throw "Visual Studio $selectedVersion is not available in the $Channel channel. Available versions: $($installedVersions -join ', ')."
     }
 
-    $location = Get-Location
-    if ($location.Provider.Name -ne 'FileSystem') {
-        throw 'Start-DevShell requires a filesystem working directory.'
-    }
-    $target = "Visual Studio $selectedVersion $Channel ($Arch, host $HostArch) in $($location.Path)"
+    $workingDirectoryPath = Resolve-VsDevShellWorkingDirectory -Path $WorkingDirectory -PathProvided:$PSBoundParameters.ContainsKey('WorkingDirectory')
+    $target = "Visual Studio $selectedVersion $Channel ($Arch, host $HostArch) in $workingDirectoryPath"
     if ($PSCmdlet.ShouldProcess($target, 'Start nested developer shell')) {
         $environment = Get-VsCleanChildEnvironment
         $environment['VSDEV_VERSION'] = [string]$selectedVersion
         $environment['VSDEV_CHANNEL'] = $Channel
         $environment['VSDEV_ARCH'] = $Arch
         $environment['VSDEV_HOSTARCH'] = $HostArch
-        $arguments = Get-VsDevShellArguments -Installation $installation -Architecture $Arch -HostArchitecture $HostArch -WorkingDirectory $location.Path
-        Invoke-DevShellProcess -Environment $environment -ArgumentList $arguments -WorkingDirectory $location.Path
+        $arguments = Get-VsDevShellArguments -Installation $installation -Architecture $Arch -HostArchitecture $HostArch -WorkingDirectory $workingDirectoryPath -ArgumentList $ArgumentList
+        Invoke-DevShellProcess -Environment $environment -ArgumentList $arguments -WorkingDirectory $workingDirectoryPath
     }
 }

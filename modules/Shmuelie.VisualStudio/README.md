@@ -84,6 +84,8 @@ unsafely to the batch initializer. Normal spaces and parentheses are supported.
 Start-DevShell 2022
 Start-DevShell -Version 2026 -Arch arm64 -HostArch amd64
 Start-DevShell 2026 -Channel Preview
+Start-DevShell -Architecture arm64 -HostArchitecture amd64 -WorkingDirectory D:\src\repo
+Start-DevShell 2022 -ArgumentList @('-NoProfile', '-Command', 'Get-Command msbuild')
 ```
 
 `Start-DevShell` starts `pwsh` in the current window and waits for it to exit.
@@ -92,6 +94,13 @@ variables; the parent environment is not modified. Normal PowerShell profiles ru
 first. A post-profile bootstrap imports this module from the same installation,
 restores the caller's filesystem directory, and initializes the exact selected
 Visual Studio installation before interactive use.
+
+`-Architecture`/`-HostArchitecture` alias `-Arch`/`-HostArch`. `-WorkingDirectory`
+must resolve to an existing filesystem directory and defaults to the caller's
+current filesystem location. `-ArgumentList` appends startup switches before the
+internal bootstrap and supports `-Command`/`-File` execution after Visual Studio
+initialization. `-NoExit` remains the default for interactive launches and is
+only kept for `-Command`/`-File` when explicitly passed in `-ArgumentList`.
 
 Custom profile initialization is optional. To migrate a profile that previously
 imported PSVSEnv, remove that import and call the replacement commands instead.
