@@ -308,13 +308,18 @@ function Resolve-PSResourceRepository {
 
         [string]$Repository = 'PSGallery',
 
-        [switch]$Override
+        [switch]$Override,
+
+        [switch]$FailOnLookupError,
+
+        [System.Management.Automation.PSCmdlet]$Cmdlet
     )
 
     if ($Override) { return $Repository }
     if ($Resource.Repository) { return [string]$Resource.Repository }
 
     if ($Resource.RepositorySourceLocation) {
+        $lookupException = $null
         try {
             $source = ([string]$Resource.RepositorySourceLocation).TrimEnd('/')
             $match = Get-PSResourceRepository -ErrorAction Stop |
@@ -323,10 +328,26 @@ function Resolve-PSResourceRepository {
             if ($match) { return [string]$match.Name }
         }
         catch {
+            $lookupException = $_.Exception
             Write-Verbose "Could not resolve repository source '$($Resource.RepositorySourceLocation)': $_"
         }
 
-        Write-Warning "Could not resolve recorded repository source '$($Resource.RepositorySourceLocation)' for '$($Resource.Name)'; skipping instead of falling back to '$Repository'."
+        $message = "Could not resolve recorded repository source '$($Resource.RepositorySourceLocation)' for '$($Resource.Name)'; skipping instead of falling back to '$Repository'."
+        if ($FailOnLookupError -and $Cmdlet) {
+            if ($null -eq $lookupException) {
+                $lookupException = [System.Management.Automation.ItemNotFoundException]::new($message)
+            }
+            $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                $lookupException,
+                'PSResourceRepositoryResolveFailed',
+                [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                $Resource.Name
+            )
+            $Cmdlet.WriteError($errorRecord)
+        }
+        else {
+            Write-Warning $message
+        }
         return $null
     }
 
