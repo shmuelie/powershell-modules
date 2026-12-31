@@ -141,18 +141,33 @@ function Get-GitHubForkGraphQLItems {
         [string]$Owner,
         [string]$Account,
         [switch]$UseExplicitToken,
+        [string]$Branch,
         [string]$Hostname = 'github.com'
     )
 
     if (-not [string]::IsNullOrWhiteSpace($Owner)) {
         Assert-GitHubOwner -Owner $Owner
     }
+    if (-not [string]::IsNullOrWhiteSpace($Branch)) {
+        Assert-GitHubRefName -RefName $Branch -ParameterName 'Branch'
+    }
     Assert-GitHubHostname -Hostname $Hostname
 
-    $query = if ([string]::IsNullOrWhiteSpace($Owner)) {
-        'query($cursor: String) { viewer { login repositories(first: 100, isFork: true, after: $cursor, ownerAffiliations: [OWNER]) { pageInfo { hasNextPage endCursor } nodes { name nameWithOwner isArchived isDisabled isPrivate defaultBranchRef { name target { oid } } parent { nameWithOwner isArchived defaultBranchRef { name target { oid } } } } } } }'
+    $hasBranchOverride = -not [string]::IsNullOrWhiteSpace($Branch)
+    $qualifiedBranchRefName = if ($hasBranchOverride) { "refs/heads/$Branch" } else { $null }
+
+    $query = if ($hasBranchOverride) {
+        if ([string]::IsNullOrWhiteSpace($Owner)) {
+            'query($cursor: String, $refName: String!) { viewer { login repositories(first: 100, isFork: true, after: $cursor, ownerAffiliations: [OWNER]) { pageInfo { hasNextPage endCursor } nodes { name nameWithOwner isArchived isDisabled isPrivate ref(qualifiedName: $refName) { name target { oid } } parent { nameWithOwner isArchived ref(qualifiedName: $refName) { name target { oid } } } } } } }'
+        } else {
+            'query($owner: String!, $cursor: String, $refName: String!) { repositoryOwner(login: $owner) { login repositories(first: 100, isFork: true, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { name nameWithOwner isArchived isDisabled isPrivate ref(qualifiedName: $refName) { name target { oid } } parent { nameWithOwner isArchived ref(qualifiedName: $refName) { name target { oid } } } } } } }'
+        }
     } else {
-        'query($owner: String!, $cursor: String) { repositoryOwner(login: $owner) { login repositories(first: 100, isFork: true, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { name nameWithOwner isArchived isDisabled isPrivate defaultBranchRef { name target { oid } } parent { nameWithOwner isArchived defaultBranchRef { name target { oid } } } } } } }'
+        if ([string]::IsNullOrWhiteSpace($Owner)) {
+            'query($cursor: String) { viewer { login repositories(first: 100, isFork: true, after: $cursor, ownerAffiliations: [OWNER]) { pageInfo { hasNextPage endCursor } nodes { name nameWithOwner isArchived isDisabled isPrivate defaultBranchRef { name target { oid } } parent { nameWithOwner isArchived defaultBranchRef { name target { oid } } } } } } }'
+        } else {
+            'query($owner: String!, $cursor: String) { repositoryOwner(login: $owner) { login repositories(first: 100, isFork: true, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { name nameWithOwner isArchived isDisabled isPrivate defaultBranchRef { name target { oid } } parent { nameWithOwner isArchived defaultBranchRef { name target { oid } } } } } } }'
+        }
     }
 
     $cursor = $null
@@ -167,6 +182,10 @@ function Get-GitHubForkGraphQLItems {
         if (-not [string]::IsNullOrWhiteSpace($Owner)) {
             $cliArgs.Add('-f')
             $cliArgs.Add("owner=$Owner")
+        }
+        if ($hasBranchOverride) {
+            $cliArgs.Add('-f')
+            $cliArgs.Add("refName=$qualifiedBranchRefName")
         }
         if (-not [string]::IsNullOrWhiteSpace($cursor)) {
             $cliArgs.Add('-f')
@@ -205,12 +224,18 @@ function Get-GitHubForkGraphQLItems {
 
         foreach ($node in @($container.repositories.nodes)) {
             if ($null -eq $node) { continue }
-            $forkBranch = if ($node.defaultBranchRef) { [string]$node.defaultBranchRef.name } else { $null }
-            $forkOid = if ($node.defaultBranchRef -and $node.defaultBranchRef.target) { [string]$node.defaultBranchRef.target.oid } else { $null }
+            $forkRef = if ($hasBranchOverride) { $node.ref } else { $node.defaultBranchRef }
+            $parentRef = if ($node.parent) {
+                if ($hasBranchOverride) { $node.parent.ref } else { $node.parent.defaultBranchRef }
+            } else {
+                $null
+            }
+            $forkBranch = if ($forkRef -and -not [string]::IsNullOrWhiteSpace([string]$forkRef.name)) { [string]$forkRef.name } else { $null }
+            $forkOid = if ($forkRef -and $forkRef.target) { [string]$forkRef.target.oid } else { $null }
             $parentName = if ($node.parent) { [string]$node.parent.nameWithOwner } else { $null }
             $parentArchived = [bool]($null -ne $node.parent -and $node.parent.isArchived)
-            $parentBranch = if ($node.parent -and $node.parent.defaultBranchRef) { [string]$node.parent.defaultBranchRef.name } else { $null }
-            $parentOid = if ($node.parent -and $node.parent.defaultBranchRef -and $node.parent.defaultBranchRef.target) { [string]$node.parent.defaultBranchRef.target.oid } else { $null }
+            $parentBranch = if ($parentRef -and -not [string]::IsNullOrWhiteSpace([string]$parentRef.name)) { [string]$parentRef.name } else { $null }
+            $parentOid = if ($parentRef -and $parentRef.target) { [string]$parentRef.target.oid } else { $null }
 
             $branchMismatch = [bool](-not [string]::IsNullOrWhiteSpace($forkBranch) -and -not [string]::IsNullOrWhiteSpace($parentBranch) -and ($forkBranch -cne $parentBranch))
             $upToDate = [bool](-not $branchMismatch -and -not [string]::IsNullOrWhiteSpace($forkOid) -and -not [string]::IsNullOrWhiteSpace($parentOid) -and ($forkOid -ceq $parentOid))
