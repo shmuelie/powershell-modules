@@ -9,7 +9,7 @@ function Sync-GitHubFork {
     fast-forwards eligible behind-only branches via `PATCH /repos/{owner}/{repo}/git/refs/heads/{branch}`
     with `force: false`. Never performs hard resets or merge commits.
     .PARAMETER Fork
-    A `Shmuelie.GitHub.ForkInfo` object piped from `Get-GitHubFork`.
+    One or more `Shmuelie.GitHub.ForkInfo` objects from `Get-GitHubFork`. Also available as `-InputObject`.
     .PARAMETER Repository
     Optional wildcard pattern(s) matching bare repository name or `owner/repo`.
     .PARAMETER Exclude
@@ -39,8 +39,11 @@ function Sync-GitHubFork {
     [OutputType('Shmuelie.GitHub.ForkSyncResult')]
     param(
         [Parameter(Mandatory, ValueFromPipeline, ParameterSetName = 'FromFork')]
+        [AllowNull()]
+        [AllowEmptyCollection()]
         [PSTypeName('Shmuelie.GitHub.ForkInfo')]
-        [PSObject]$Fork,
+        [Alias('InputObject')]
+        [PSObject[]]$Fork,
 
         [Parameter(Position = 0, ValueFromPipeline, ParameterSetName = 'Discover')]
         [Parameter(Position = 0, ParameterSetName = 'AllAccounts')]
@@ -85,8 +88,10 @@ function Sync-GitHubFork {
 
     process {
         if ($PSCmdlet.ParameterSetName -eq 'FromFork') {
-            if ($null -ne $Fork) {
-                $collectedForks.Add($Fork)
+            foreach ($item in $Fork) {
+                if ($null -ne $item) {
+                    $collectedForks.Add($item)
+                }
             }
             return
         }

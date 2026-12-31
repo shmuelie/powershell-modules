@@ -6,6 +6,9 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- Added `-Left` and `-Right` parameter aliases to `Compare-PackageVersion` for `-ReferenceVersion` and `-DifferenceVersion`. (#572)
+
 ## [0.11.0] - 2026-12-29
 
 ### Added

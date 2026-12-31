@@ -17,6 +17,8 @@ function Get-GitHubFork {
     One or more authenticated GitHub CLI account logins to query using process-scoped ephemeral tokens.
     .PARAMETER AllAccounts
     Query all authenticated GitHub CLI accounts on `-Hostname` (active account first). Mutually exclusive with `-Owner` and `-Account`.
+    .PARAMETER Branch
+    Optional specific branch name to compare between each fork and its upstream parent (defaults to each repository's default branch).
     .PARAMETER Hostname
     Target GitHub hostname (default: `github.com`).
     .EXAMPLE
@@ -46,12 +48,17 @@ function Get-GitHubFork {
         [Parameter(Mandatory, ParameterSetName = 'AllAccounts')]
         [switch]$AllAccounts,
 
+        [string]$Branch,
+
         [string]$Hostname = 'github.com'
     )
 
     Assert-GitHubHostname -Hostname $Hostname
     if (-not [string]::IsNullOrWhiteSpace($Owner)) {
         Assert-GitHubOwner -Owner $Owner
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Branch)) {
+        Assert-GitHubRefName -RefName $Branch -ParameterName 'Branch'
     }
     if ($null -ne $Repository) {
         foreach ($pattern in $Repository) {
@@ -70,6 +77,7 @@ function Get-GitHubFork {
             -Owner $Owner `
             -Account $target.Login `
             -UseExplicitToken:([bool]$target.UseExplicitToken) `
+            -Branch $Branch `
             -Hostname $Hostname
 
         foreach ($fork in $forks) {
