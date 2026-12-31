@@ -169,6 +169,233 @@ Describe 'Windows-only guards' {
     }
 }
 
+Describe 'WPR profile alias management' {
+    BeforeEach {
+        $script:SavedWprProfilesPath = [Environment]::GetEnvironmentVariable('SHMUELIE_WPR_PROFILES_PATH')
+        $script:WprProfilesPath = Join-Path $TestDrive ("wpr-profiles-{0}.json" -f ([guid]::NewGuid().ToString('N')))
+        [Environment]::SetEnvironmentVariable('SHMUELIE_WPR_PROFILES_PATH', $script:WprProfilesPath)
+    }
+
+    AfterEach {
+        [Environment]::SetEnvironmentVariable('SHMUELIE_WPR_PROFILES_PATH', $script:SavedWprProfilesPath)
+    }
+
+    It 'returns nothing when the alias config does not exist' {
+        @(Get-WindowsPerformanceRecorderProfile) | Should -BeNullOrEmpty
+    }
+
+    It 'registers aliases and returns typed objects from Get-WindowsPerformanceRecorderProfile' {
+        $profilePath = Join-Path $TestDrive 'profiles\TeamCpu.wprp'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Path $profilePath -Parent) -Force
+        Set-Content -LiteralPath $profilePath -Value '<WPRProfile />'
+
+        $registered = Register-WindowsPerformanceRecorderProfile -Name TeamCpu -Path $profilePath -Confirm:$false
+        $registered.PSTypeNames[0] | Should -BeExactly 'Shmuelie.Windows.WprProfileAlias'
+        $registered.Name | Should -BeExactly 'TeamCpu'
+        $registered.Path | Should -BeExactly $profilePath
+        $registered.Exists | Should -BeTrue
+
+        Test-Path -LiteralPath $script:WprProfilesPath -PathType Leaf | Should -BeTrue
+        $savedMap = Get-Content -LiteralPath $script:WprProfilesPath -Raw | ConvertFrom-Json -AsHashtable
+        $savedMap.TeamCpu | Should -BeExactly $profilePath
+
+        $fetched = @(Get-WindowsPerformanceRecorderProfile)
+        $fetched | Should -HaveCount 1
+        $fetched[0].PSTypeNames[0] | Should -BeExactly 'Shmuelie.Windows.WprProfileAlias'
+        $fetched[0].Exists | Should -BeTrue
+    }
+
+    It 'supports wildcard Name filters and reports missing alias targets' {
+        $alphaPath = Join-Path $TestDrive 'profiles\Alpha.wprp'
+        $betaPath = Join-Path $TestDrive 'profiles\Beta.wprp'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Path $alphaPath -Parent) -Force
+        Set-Content -LiteralPath $alphaPath -Value '<WPRProfile />'
+        Set-Content -LiteralPath $betaPath -Value '<WPRProfile />'
+
+        Register-WindowsPerformanceRecorderProfile -Name Alpha -Path $alphaPath -Confirm:$false | Out-Null
+        Register-WindowsPerformanceRecorderProfile -Name Beta -Path $betaPath -Confirm:$false | Out-Null
+        Remove-Item -LiteralPath $betaPath -Force
+
+        @(Get-WindowsPerformanceRecorderProfile -Name 'A*').Name | Should -Be @('Alpha')
+        $beta = @(Get-WindowsPerformanceRecorderProfile -Name 'B*')
+        $beta | Should -HaveCount 1
+        $beta[0].Exists | Should -BeFalse
+    }
+
+    It 'requires valid alias names and existing .wprp paths' {
+        $validPath = Join-Path $TestDrive 'profiles\Valid.wprp'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Path $validPath -Parent) -Force
+        Set-Content -LiteralPath $validPath -Value '<WPRProfile />'
+
+        { Register-WindowsPerformanceRecorderProfile -Name 'Bad/Name' -Path $validPath -Confirm:$false } |
+            Should -Throw '*cannot contain path separators*'
+
+        $txtPath = Join-Path $TestDrive 'profiles\WrongExtension.txt'
+        Set-Content -LiteralPath $txtPath -Value 'text'
+        { Register-WindowsPerformanceRecorderProfile -Name WrongExtension -Path $txtPath -Confirm:$false } |
+            Should -Throw '*.wprp extension*'
+
+        $missingPath = Join-Path $TestDrive 'profiles\Missing.wprp'
+        { Register-WindowsPerformanceRecorderProfile -Name MissingPath -Path $missingPath -Confirm:$false } |
+            Should -Throw '*does not exist as a file*'
+    }
+
+    It 'supports -WhatIf and -Force when registering aliases' {
+        $firstPath = Join-Path $TestDrive 'profiles\Profile1.wprp'
+        $secondPath = Join-Path $TestDrive 'profiles\Profile2.wprp'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Path $firstPath -Parent) -Force
+        Set-Content -LiteralPath $firstPath -Value '<WPRProfile />'
+        Set-Content -LiteralPath $secondPath -Value '<WPRProfile />'
+
+        Register-WindowsPerformanceRecorderProfile -Name TeamProfile -Path $firstPath -WhatIf
+        Test-Path -LiteralPath $script:WprProfilesPath -PathType Leaf | Should -BeFalse
+
+        Register-WindowsPerformanceRecorderProfile -Name TeamProfile -Path $firstPath -Confirm:$false | Out-Null
+        { Register-WindowsPerformanceRecorderProfile -Name TeamProfile -Path $secondPath -Confirm:$false } |
+            Should -Throw '*already exists*'
+        Register-WindowsPerformanceRecorderProfile -Name TeamProfile -Path $secondPath -Force -Confirm:$false | Out-Null
+
+        @(Get-WindowsPerformanceRecorderProfile -Name TeamProfile).Path | Should -Be @($secondPath)
+    }
+
+    It 'supports pipeline removal and reports missing aliases' {
+        $profilePath = Join-Path $TestDrive 'profiles\RemoveMe.wprp'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Path $profilePath -Parent) -Force
+        Set-Content -LiteralPath $profilePath -Value '<WPRProfile />'
+
+        Register-WindowsPerformanceRecorderProfile -Name RemoveMe -Path $profilePath -Confirm:$false | Out-Null
+        Register-WindowsPerformanceRecorderProfile -Name KeepMe -Path $profilePath -Force -Confirm:$false | Out-Null
+
+        Get-WindowsPerformanceRecorderProfile -Name Remove* | Unregister-WindowsPerformanceRecorderProfile -Confirm:$false
+        @(Get-WindowsPerformanceRecorderProfile).Name | Should -Be @('KeepMe')
+
+        { Unregister-WindowsPerformanceRecorderProfile -Name MissingAlias -Confirm:$false -ErrorAction Stop } |
+            Should -Throw '*No WPR profile alias named ''MissingAlias'' exists.*'
+    }
+
+    It 'does not remove aliases under -WhatIf' {
+        $profilePath = Join-Path $TestDrive 'profiles\WhatIfRemove.wprp'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Path $profilePath -Parent) -Force
+        Set-Content -LiteralPath $profilePath -Value '<WPRProfile />'
+
+        Register-WindowsPerformanceRecorderProfile -Name WhatIfRemove -Path $profilePath -Confirm:$false | Out-Null
+        Unregister-WindowsPerformanceRecorderProfile -Name WhatIfRemove -WhatIf
+        @(Get-WindowsPerformanceRecorderProfile -Name WhatIfRemove) | Should -HaveCount 1
+    }
+}
+
+Describe 'Start-WindowsPerformanceRecorder alias resolution' {
+    BeforeEach {
+        $script:SavedWprProfilesPath = [Environment]::GetEnvironmentVariable('SHMUELIE_WPR_PROFILES_PATH')
+        $script:WprProfilesPath = Join-Path $TestDrive ("wpr-start-profiles-{0}.json" -f ([guid]::NewGuid().ToString('N')))
+        [Environment]::SetEnvironmentVariable('SHMUELIE_WPR_PROFILES_PATH', $script:WprProfilesPath)
+
+        Mock -ModuleName Shmuelie.Windows Test-IsWindowsPlatform { $true }
+        Mock -ModuleName Shmuelie.Windows Invoke-WprNative { 'ok' }
+    }
+
+    AfterEach {
+        [Environment]::SetEnvironmentVariable('SHMUELIE_WPR_PROFILES_PATH', $script:SavedWprProfilesPath)
+    }
+
+    It 'resolves a registered alias to its .wprp path before invoking WPR' {
+        $profilePath = Join-Path $TestDrive 'profiles\AliasTarget.wprp'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Path $profilePath -Parent) -Force
+        Set-Content -LiteralPath $profilePath -Value '<WPRProfile />'
+        Register-WindowsPerformanceRecorderProfile -Name AliasCpu -Path $profilePath -Confirm:$false | Out-Null
+
+        $result = @(Start-WindowsPerformanceRecorder -PerformanceProfile AliasCpu -Confirm:$false)
+        $result | Should -Be @('ok')
+        Should -Invoke -ModuleName Shmuelie.Windows Invoke-WprNative -Times 1 -ParameterFilter {
+            $Operation -ceq 'start' -and
+            $Arguments.Count -eq 3 -and
+            $Arguments[0] -ceq 'wpr' -and
+            $Arguments[1] -ceq '-start' -and
+            $Arguments[2] -ceq $profilePath
+        }
+    }
+
+    It 'keeps direct built-in and .wprp path values unchanged' {
+        $profilePath = Join-Path $TestDrive 'profiles\DirectTarget.wprp'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Path $profilePath -Parent) -Force
+        Set-Content -LiteralPath $profilePath -Value '<WPRProfile />'
+        Register-WindowsPerformanceRecorderProfile -Name AliasCpu -Path $profilePath -Confirm:$false | Out-Null
+
+        Start-WindowsPerformanceRecorder -PerformanceProfile GeneralProfile -Confirm:$false | Out-Null
+        Start-WindowsPerformanceRecorder -Profile $profilePath -FileMode -Confirm:$false | Out-Null
+
+        Should -Invoke -ModuleName Shmuelie.Windows Invoke-WprNative -Times 1 -ParameterFilter {
+            $Arguments.Count -eq 3 -and $Arguments[2] -ceq 'GeneralProfile'
+        }
+        Should -Invoke -ModuleName Shmuelie.Windows Invoke-WprNative -Times 1 -ParameterFilter {
+            $Arguments.Count -eq 4 -and
+            $Arguments[2] -ceq $profilePath -and
+            $Arguments[3] -ceq '-filemode'
+        }
+    }
+
+    It 'fails clearly when an alias points to a missing file' {
+        $missingPath = Join-Path $TestDrive 'profiles\MissingAliasTarget.wprp'
+        Set-Content -LiteralPath $script:WprProfilesPath -Value (@{ MissingAlias = $missingPath } | ConvertTo-Json) -Encoding UTF8
+
+        { Start-WindowsPerformanceRecorder -PerformanceProfile MissingAlias -Confirm:$false -ErrorAction Stop } |
+            Should -Throw '*Registered WPR profile alias ''MissingAlias'' points to a missing file*'
+
+        Should -Invoke -ModuleName Shmuelie.Windows Invoke-WprNative -Times 0
+    }
+
+    It 'fails clearly for unknown aliases once aliases are configured' {
+        $profilePath = Join-Path $TestDrive 'profiles\KnownAlias.wprp'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Path $profilePath -Parent) -Force
+        Set-Content -LiteralPath $profilePath -Value '<WPRProfile />'
+        Register-WindowsPerformanceRecorderProfile -Name KnownAlias -Path $profilePath -Confirm:$false | Out-Null
+
+        { Start-WindowsPerformanceRecorder -PerformanceProfile UnknownAlias -Confirm:$false -ErrorAction Stop } |
+            Should -Throw '*Unknown WPR profile alias ''UnknownAlias''*'
+
+        Should -Invoke -ModuleName Shmuelie.Windows Invoke-WprNative -Times 0
+    }
+}
+
+Describe 'WPR profile alias argument completion' {
+    BeforeEach {
+        $script:SavedWprProfilesPath = [Environment]::GetEnvironmentVariable('SHMUELIE_WPR_PROFILES_PATH')
+        $script:WprProfilesPath = Join-Path $TestDrive ("wpr-completion-profiles-{0}.json" -f ([guid]::NewGuid().ToString('N')))
+        [Environment]::SetEnvironmentVariable('SHMUELIE_WPR_PROFILES_PATH', $script:WprProfilesPath)
+
+        $profilePath = Join-Path $TestDrive 'profiles\CompletionProfile.wprp'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Path $profilePath -Parent) -Force
+        Set-Content -LiteralPath $profilePath -Value '<WPRProfile />'
+        Register-WindowsPerformanceRecorderProfile -Name TeamAlpha -Path $profilePath -Confirm:$false | Out-Null
+        Register-WindowsPerformanceRecorderProfile -Name 'Team Beta' -Path $profilePath -Force -Confirm:$false | Out-Null
+    }
+
+    AfterEach {
+        [Environment]::SetEnvironmentVariable('SHMUELIE_WPR_PROFILES_PATH', $script:SavedWprProfilesPath)
+    }
+
+    It 'suggests registered aliases for Start/Get/Unregister profile parameters' {
+        $startLine = 'Start-WindowsPerformanceRecorder -PerformanceProfile Team'
+        $startMatches = @([System.Management.Automation.CommandCompletion]::CompleteInput($startLine, $startLine.Length, $null).CompletionMatches |
+            Where-Object ResultType -EQ ParameterValue)
+        $startMatches.ListItemText | Should -Contain 'TeamAlpha'
+        $startMatches.ListItemText | Should -Contain 'Team Beta'
+        ($startMatches | Where-Object ListItemText -EQ 'Team Beta').CompletionText | Should -BeExactly "'Team Beta'"
+
+        $getLine = 'Get-WindowsPerformanceRecorderProfile -Name Team'
+        $getMatches = @([System.Management.Automation.CommandCompletion]::CompleteInput($getLine, $getLine.Length, $null).CompletionMatches |
+            Where-Object ResultType -EQ ParameterValue)
+        $getMatches.ListItemText | Should -Contain 'TeamAlpha'
+        $getMatches.ListItemText | Should -Contain 'Team Beta'
+
+        $unregisterLine = 'Unregister-WindowsPerformanceRecorderProfile -Name Team'
+        $unregisterMatches = @([System.Management.Automation.CommandCompletion]::CompleteInput($unregisterLine, $unregisterLine.Length, $null).CompletionMatches |
+            Where-Object ResultType -EQ ParameterValue)
+        $unregisterMatches.ListItemText | Should -Contain 'TeamAlpha'
+        $unregisterMatches.ListItemText | Should -Contain 'Team Beta'
+    }
+}
+
 Describe 'WPR native errors (hermetic)' -Skip:(-not $IsWindows) {
     It 'propagates native failures without invoking sudo or WPR' {
         $fixture = Join-Path $PSScriptRoot 'fixtures' 'Test-WprErrors.ps1'

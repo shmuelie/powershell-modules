@@ -27,6 +27,10 @@ Import-Module Shmuelie.Windows
 - `Get-AppInstallerApp` and `Update-AppInstallerApp` provide existing
   AppInstaller-managed application discovery and update-check requests.
 - `Get-WindowsTerminalSettings` and `Get-WindowsTerminalProfile` inspect Windows Terminal configuration.
+- `Get-WindowsPerformanceRecorderProfile`,
+  `Register-WindowsPerformanceRecorderProfile`, and
+  `Unregister-WindowsPerformanceRecorderProfile` manage named `.wprp` profile
+  aliases in user JSON configuration (`SHMUELIE_WPR_PROFILES_PATH` override supported).
 - Bundled `WindowsTerminalPredictor.dll` adds a `WindowsTerminal` PSReadLine
   predictor for fuzzy `Get-WindowsTerminalProfile -Name` suggestions, with
   optional fragment profile discovery when `-IncludeFragments` is present.
@@ -36,6 +40,8 @@ Import-Module Shmuelie.Windows
   `certutil`, and `dism` using read-only local Windows metadata without
   subscribing to `PowerShell.OnIdle`.
 - `Start-WindowsPerformanceRecorder` and `Stop-WindowsPerformanceRecorder` wrap WPR tracing.
+- `Start-WindowsPerformanceRecorder -PerformanceProfile` resolves registered
+  alias names to `.wprp` paths before invoking WPR.
 
 ## Interactive Capabilities Reference
 

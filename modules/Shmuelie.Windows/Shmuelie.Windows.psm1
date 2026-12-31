@@ -54,6 +54,9 @@ $ExecutionContext.SessionState.Module.OnRemove = {
 $exportParams = @{
     Function = @(
         'Get-WindowsTerminalSettings', 'Get-WindowsTerminalProfile',
+        'Get-WindowsPerformanceRecorderProfile',
+        'Register-WindowsPerformanceRecorderProfile',
+        'Unregister-WindowsPerformanceRecorderProfile',
         'Start-WindowsPerformanceRecorder', 'Stop-WindowsPerformanceRecorder'
     )
 }

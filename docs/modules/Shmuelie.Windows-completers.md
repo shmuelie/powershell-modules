@@ -1,11 +1,31 @@
----
 title: Shmuelie.Windows Argument Completers
-description: Native Windows CLI tab completion reference for 13 built-in Windows command-line tools in Shmuelie.Windows.
+description: Parameter and native CLI argument completers in Shmuelie.Windows.
 ---
 
 # Shmuelie.Windows Argument Completers
 
-On Windows, `Shmuelie.Windows` registers native CLI tab completers (`Register-ArgumentCompleter -Native`) for 13 built-in Windows command-line tools backed by `WindowsCliPredictor.dll`.
+`Shmuelie.Windows` provides both PowerShell parameter completers and native CLI
+tab completers.
+
+## WPR profile alias parameter completers
+
+Registered WPR profile aliases are completed for these parameters:
+
+| Command | Parameter | Behavior |
+|---|---|---|
+| `Start-WindowsPerformanceRecorder` | `-PerformanceProfile` (`-Profile`) | Suggests registered alias names from the JSON alias store. |
+| `Get-WindowsPerformanceRecorderProfile` | `-Name` | Suggests registered alias names while still supporting wildcard filters. |
+| `Unregister-WindowsPerformanceRecorderProfile` | `-Name` | Suggests registered alias names for remove operations. |
+
+Alias-completion suggestions are sourced from the same alias store used by
+`Start-WindowsPerformanceRecorder`: `SHMUELIE_WPR_PROFILES_PATH` when set, else
+`%LOCALAPPDATA%\Shmuelie.Windows\wpr-profiles.json` on Windows, with
+`$XDG_CONFIG_HOME/Shmuelie.Windows/wpr-profiles.json` or
+`$HOME/.config/Shmuelie.Windows/wpr-profiles.json` fallback.
+
+## Native Windows CLI completers (13 commands)
+
+On Windows, `Shmuelie.Windows` also registers native CLI tab completers (`Register-ArgumentCompleter -Native`) for 13 built-in Windows command-line tools backed by `WindowsCliPredictor.dll`.
 
 **Module:** [Shmuelie.Windows](Shmuelie.Windows.md) · **Platform:** Windows only (PowerShell 7.4+) · **Source:** [`modules/Shmuelie.Windows/Private/NativeCliTabCompletion.ps1`](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Windows/Private/NativeCliTabCompletion.ps1)
 
