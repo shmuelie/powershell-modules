@@ -8,6 +8,7 @@ Versions change only when a release is cut; unreleased work stays under
 
 ### Added
 - Added `-Left` and `-Right` parameter aliases to `Compare-PackageVersion` for `-ReferenceVersion` and `-DifferenceVersion`. (#572)
+- `Update-InstalledPSResource` now supports opt-in `-ExpandedProgress` for detailed per-module progress, `-FailOnLookupError` for non-terminating lookup errors (`-ErrorAction Stop` compatible), and `-Prune` to safely remove older unlocked side-by-side version directories via rename-before-delete while preserving direct layouts and the newest installed version. (#570)
 
 ## [0.11.0] - 2026-12-29
 
