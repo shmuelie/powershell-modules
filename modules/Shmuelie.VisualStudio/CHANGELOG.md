@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
 ### Added
 - `Start-DevShell` now accepts `-Architecture`/`-HostArchitecture` aliases,
   `-WorkingDirectory`, and `-ArgumentList` for startup flags and post-initialization

@@ -9,7 +9,7 @@ description: Windows-only PowerShell utilities for installed applications, AppIn
 Windows-only developer utilities for installed applications, Windows Terminal,
 Windows Performance Recorder, and service host processes.
 
-**Version:** 0.4.1 ·
+**Version:** 0.5.0 ·
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Windows/README.md) ·
 [CHANGELOG](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.Windows/CHANGELOG.md)
 

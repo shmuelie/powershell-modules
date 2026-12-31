@@ -8,7 +8,7 @@ description: Cross-platform PowerShell wrappers for GitHub CLI (gh) accounts, re
 Cross-platform PowerShell 7.4+ wrappers for common GitHub developer workflows
 backed by the official GitHub CLI (`gh`).
 
-**Version:** 0.1.0 ·
+**Version:** 0.2.0 ·
 [README](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.GitHub/README.md) ·
 [CHANGELOG](https://github.com/shmuelie/powershell-modules/blob/main/modules/Shmuelie.GitHub/CHANGELOG.md)
 

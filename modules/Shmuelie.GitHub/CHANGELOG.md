@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
 ### Changed
 - Added `-Branch` to `Get-GitHubFork` for branch-specific fork/upstream comparison
   using GraphQL `ref(qualifiedName: $refName)` variables, while preserving
