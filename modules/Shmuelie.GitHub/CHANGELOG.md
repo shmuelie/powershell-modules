@@ -6,6 +6,13 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Changed
+- Added `-Branch` to `Get-GitHubFork` for branch-specific fork/upstream comparison
+  using GraphQL `ref(qualifiedName: $refName)` variables, while preserving
+  existing default-branch query behavior when omitted. (#571)
+- Added `-InputObject` as an alias for `Sync-GitHubFork -Fork` and updated
+  pipeline/input binding to accept single objects and arrays consistently. (#571)
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

@@ -146,6 +146,10 @@ Describe 'Argument validation' {
         { Get-GitHubPullRequest -Base $Value } | Should -Throw '*Invalid Git reference*'
     }
 
+    It 'rejects invalid -Branch values for Get-GitHubFork' {
+        { Get-GitHubFork -Branch 'feat..broken' } | Should -Throw '*Invalid Git reference*'
+    }
+
     It 'rejects invalid hex color in Set-GitHubLabel' {
         { Set-GitHubLabel -Name 'bug' -Color 'ZZZZZZ' -Confirm:$false } | Should -Throw '*Invalid hex color*'
     }
@@ -469,6 +473,10 @@ Describe 'Fork discovery and strict fast-forward upstream sync' {
         $forks = @(Get-GitHubFork -Name 'tool-*', 'alice/skip-me' -Exclude 'skip-*')
         $script:gqlCalls.Count | Should -Be 2
         $forks | Should -HaveCount 2
+        $firstDefaultQuery = $script:gqlCalls[0] -join ' '
+        $firstDefaultQuery | Should -Match 'defaultBranchRef'
+        $firstDefaultQuery | Should -Not -Match 'ref\(qualifiedName:\s*\$refName\)'
+        $firstDefaultQuery | Should -Not -Match '\brefName='
         $forks[0].PSTypeNames | Should -Contain 'Shmuelie.GitHub.ForkInfo'
         $forks[0].Repository | Should -BeExactly 'alice/tool-web'
         $forks[0].UpToDate | Should -BeTrue
@@ -493,6 +501,131 @@ Describe 'Fork discovery and strict fast-forward upstream sync' {
         $null = @(Get-GitHubFork -Owner 'my-org')
         $script:ownerQuery | Should -Match 'repositoryOwner\(login:\s*\$owner\)'
         $script:ownerQuery | Should -Match 'owner=my-org'
+    }
+
+    It 'supports Get-GitHubFork -Branch with GraphQL ref variables and branch-specific state' {
+        $script:branchGqlCalls = [System.Collections.Generic.List[string[]]]::new()
+        Mock -ModuleName Shmuelie.GitHub Invoke-GitHubCli {
+            if ($Arguments[0] -eq 'auth' -and $Arguments[1] -eq 'status') {
+                return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = '{"hosts":{"github.com":[{"login":"alice","active":true,"state":"success"}]}}' }
+            }
+            $script:branchGqlCalls.Add($Arguments)
+            $payload = @{
+                data = @{
+                    viewer = @{
+                        login = 'alice'
+                        repositories = @{
+                            pageInfo = @{ hasNextPage = $false; endCursor = $null }
+                            nodes = @(
+                                @{
+                                    name = 'match'; nameWithOwner = 'alice/match'; isArchived = $false; isDisabled = $false; isPrivate = $false
+                                    ref = @{ name = 'release/v2'; target = @{ oid = 'aaaa1111' } }
+                                    parent = @{ nameWithOwner = 'up/match'; isArchived = $false; ref = @{ name = 'release/v2'; target = @{ oid = 'aaaa1111' } } }
+                                },
+                                @{
+                                    name = 'behind'; nameWithOwner = 'alice/behind'; isArchived = $false; isDisabled = $false; isPrivate = $false
+                                    ref = @{ name = 'release/v2'; target = @{ oid = 'bbbb1111' } }
+                                    parent = @{ nameWithOwner = 'up/behind'; isArchived = $true; ref = @{ name = 'release/v2'; target = @{ oid = 'bbbb2222' } } }
+                                },
+                                @{
+                                    name = 'fork-missing'; nameWithOwner = 'alice/fork-missing'; isArchived = $false; isDisabled = $false; isPrivate = $false
+                                    ref = $null
+                                    parent = @{ nameWithOwner = 'up/fork-missing'; isArchived = $false; ref = @{ name = 'release/v2'; target = @{ oid = 'cccc1111' } } }
+                                },
+                                @{
+                                    name = 'parent-missing'; nameWithOwner = 'alice/parent-missing'; isArchived = $false; isDisabled = $false; isPrivate = $false
+                                    ref = @{ name = 'release/v2'; target = @{ oid = 'dddd1111' } }
+                                    parent = @{ nameWithOwner = 'up/parent-missing'; isArchived = $false; ref = $null }
+                                }
+                            )
+                        }
+                    }
+                }
+            } | ConvertTo-Json -Depth 12 -Compress
+            return [PSCustomObject]@{ ExitCode = 0; StdErr = ''; StdOut = $payload }
+        }
+
+        $forks = @(Get-GitHubFork -Branch 'release/v2')
+        $forks | Should -HaveCount 4
+        $branchQuery = $script:branchGqlCalls[0] -join ' '
+        $branchQuery | Should -Match 'query\(\$cursor: String, \$refName: String!\)'
+        $branchQuery | Should -Match 'ref\(qualifiedName: \$refName\)'
+        $branchQuery | Should -Not -Match 'defaultBranchRef'
+        $branchQuery | Should -Match 'refName=refs/heads/release/v2'
+        $branchQuery | Should -Not -Match 'qualifiedName: refs/heads/release/v2'
+
+        $forkMap = @{}
+        foreach ($fork in $forks) {
+            $forkMap[$fork.Repository] = $fork
+            $fork.BranchMismatch | Should -BeFalse
+        }
+
+        $forkMap['alice/match'].Branch | Should -BeExactly 'release/v2'
+        $forkMap['alice/match'].ParentBranch | Should -BeExactly 'release/v2'
+        $forkMap['alice/match'].Commit | Should -BeExactly 'aaaa1111'
+        $forkMap['alice/match'].ParentCommit | Should -BeExactly 'aaaa1111'
+        $forkMap['alice/match'].UpToDate | Should -BeTrue
+
+        $forkMap['alice/behind'].UpToDate | Should -BeFalse
+        $forkMap['alice/behind'].ParentArchived | Should -BeTrue
+        $forkMap['alice/fork-missing'].Branch | Should -BeNullOrEmpty
+        $forkMap['alice/fork-missing'].Commit | Should -BeNullOrEmpty
+        $forkMap['alice/fork-missing'].ParentBranch | Should -BeExactly 'release/v2'
+        $forkMap['alice/fork-missing'].UpToDate | Should -BeFalse
+        $forkMap['alice/parent-missing'].Branch | Should -BeExactly 'release/v2'
+        $forkMap['alice/parent-missing'].ParentBranch | Should -BeNullOrEmpty
+        $forkMap['alice/parent-missing'].ParentCommit | Should -BeNullOrEmpty
+        $forkMap['alice/parent-missing'].UpToDate | Should -BeFalse
+    }
+
+    It 'accepts -InputObject alias on Sync-GitHubFork for single, array, and pipeline input' {
+        $cmd = Get-Command Sync-GitHubFork
+        $cmd.Parameters['Fork'].Aliases | Should -Contain 'InputObject'
+        $cmd.Parameters['Fork'].ParameterType.FullName | Should -BeExactly 'System.Management.Automation.PSObject[]'
+        ($cmd.Parameters['Fork'].Attributes | Where-Object { $_ -is [System.Management.Automation.AllowNullAttribute] }).Count | Should -Be 1
+        ($cmd.Parameters['Fork'].Attributes | Where-Object { $_ -is [System.Management.Automation.AllowEmptyCollectionAttribute] }).Count | Should -Be 1
+
+        $fork1 = [PSCustomObject]@{
+            PSTypeName = 'Shmuelie.GitHub.ForkInfo'
+            Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/one'; Name = 'one'; Parent = 'up/one'
+            Branch = 'main'; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $false; IsPrivate = $false
+            ParentArchived = $false; Commit = '1111111'; ParentCommit = '1111111'; BranchMismatch = $false; UpToDate = $true
+        }
+        $fork2 = [PSCustomObject]@{
+            PSTypeName = 'Shmuelie.GitHub.ForkInfo'
+            Account = 'alice'; Hostname = 'github.com'; Repository = 'alice/two'; Name = 'two'; Parent = 'up/two'
+            Branch = 'main'; ParentBranch = 'main'; IsArchived = $false; IsDisabled = $false; IsPrivate = $false
+            ParentArchived = $false; Commit = '2222222'; ParentCommit = '2222222'; BranchMismatch = $false; UpToDate = $true
+        }
+
+        Mock -ModuleName Shmuelie.GitHub Invoke-GitHubCli {
+            throw 'Invoke-GitHubCli should not be called for UpToDate fork input binding tests.'
+        }
+
+        $single = @(Sync-GitHubFork -InputObject $fork1)
+        $single | Should -HaveCount 1
+        $single[0].Repository | Should -BeExactly 'alice/one'
+        $single[0].Status | Should -BeExactly 'UpToDate'
+
+        $array = @(Sync-GitHubFork -InputObject @($fork1, $fork2))
+        $array | Should -HaveCount 2
+        ($array | ForEach-Object Repository) | Should -Be @('alice/one', 'alice/two')
+
+        $withNull = @(Sync-GitHubFork -InputObject @($null, $fork1))
+        $withNull | Should -HaveCount 1
+        $withNull[0].Repository | Should -BeExactly 'alice/one'
+
+        $empty = @(Sync-GitHubFork -InputObject @())
+        $empty | Should -BeNullOrEmpty
+
+        $pipeline = @(@($fork1, $fork2) | Sync-GitHubFork)
+        $pipeline | Should -HaveCount 2
+        ($pipeline | ForEach-Object Repository) | Should -Be @('alice/one', 'alice/two')
+    }
+
+    It 'rejects invalid non-ForkInfo input objects for -InputObject' {
+        $invalid = [PSCustomObject]@{ Repository = 'alice/notforkinfo' }
+        { Sync-GitHubFork -InputObject $invalid } | Should -Throw
     }
 
     It 'classifies UpToDate, Updated (including archived parent), Ahead, Diverged, BranchMismatch, Archived, NoParent, Empty, and WhatIf' {
