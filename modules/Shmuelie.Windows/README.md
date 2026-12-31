@@ -21,7 +21,8 @@ Import-Module Shmuelie.Windows
 | Services | `Get-ServiceProcess` (compiled binary cmdlet) |
 | Virtual drives | `Get-SubstDrive`, `New-SubstDrive`, `Remove-SubstDrive` (compiled binary cmdlets) |
 | Windows Terminal | `Get-WindowsTerminalSettings`, `Get-WindowsTerminalProfile` (plus bundled `WindowsTerminal` PSReadLine predictor for fuzzy `-Name` suggestions) |
-| Diagnostics | `Start-WindowsPerformanceRecorder`, `Stop-WindowsPerformanceRecorder` |
+| WPR profile aliases | `Get-WindowsPerformanceRecorderProfile`, `Register-WindowsPerformanceRecorderProfile`, `Unregister-WindowsPerformanceRecorderProfile` |
+| Diagnostics | `Start-WindowsPerformanceRecorder`, `Stop-WindowsPerformanceRecorder` (supports registered profile aliases via `-PerformanceProfile`) |
 
 AppInstallManager development is isolated in the repository-local
 [Shmuelie.AppInstall.Experimental module](../../experimental/Shmuelie.AppInstall.Experimental/README.md).

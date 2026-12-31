@@ -1710,6 +1710,203 @@ Describe 'Update-InstalledPSResource' {
         }
     }
 
+    It 'keeps warning-only lookup failures, leaves versions in place, and emits no progress by default' {
+        $modulesPath = Join-Path $TestDrive 'DefaultBehavior'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '1.0.0' -Repository 'MissingRepo'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '2.0.0' -Repository 'MissingRepo'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleB' -Version '1.0.0' -Repository 'RepoB'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleB' -Version '2.0.0' -Repository 'RepoB'
+
+        Mock -ModuleName Shmuelie.Utilities Find-PSResource {
+            if ($Repository -eq 'MissingRepo') { throw 'repository is not registered' }
+            [PSCustomObject]@{ Version = [version]'2.0.0' }
+        }
+        Mock -ModuleName Shmuelie.Utilities Write-Progress {}
+
+        Update-InstalledPSResource -Path $modulesPath -Confirm:$false `
+            -WarningVariable warnings -WarningAction SilentlyContinue
+
+        $warnings | Should -HaveCount 1
+        $warnings[0].Message | Should -Match 'MissingRepo'
+        Test-Path -LiteralPath (Join-Path $modulesPath 'ModuleB' '1.0.0') | Should -BeTrue
+        Should -Invoke -ModuleName Shmuelie.Utilities Write-Progress -Times 0 -Exactly
+    }
+
+    It 'emits per-module expanded progress and closes the progress bar' {
+        $modulesPath = Join-Path $TestDrive 'ExpandedProgress'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '1.0.0' -Repository 'RepoA'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleB' -Version '2.0.0' -Repository 'RepoB'
+        Mock -ModuleName Shmuelie.Utilities Find-PSResource {
+            if ($Name -eq 'ModuleA') { return [PSCustomObject]@{ Version = [version]'2.0.0' } }
+            return [PSCustomObject]@{ Version = [version]'2.0.0' }
+        }
+        Mock -ModuleName Shmuelie.Utilities Write-Progress {}
+
+        Update-InstalledPSResource -Path $modulesPath -ExpandedProgress -Confirm:$false
+
+        Should -Invoke -ModuleName Shmuelie.Utilities Write-Progress -Times 1 -ParameterFilter {
+            $Status -match '^\[1/2\] ModuleA'
+        }
+        Should -Invoke -ModuleName Shmuelie.Utilities Write-Progress -Times 1 -ParameterFilter {
+            $Status -match '^\[2/2\] ModuleB'
+        }
+        Should -Invoke -ModuleName Shmuelie.Utilities Write-Progress -Times 1 -Exactly -ParameterFilter {
+            $Completed
+        }
+    }
+
+    It 'emits non-terminating lookup errors and continues under default error action when requested' {
+        $modulesPath = Join-Path $TestDrive 'LookupErrorsContinue'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '1.0.0' -Repository 'MissingRepo'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleB' -Version '1.0.0' -Repository 'RepoB'
+        Mock -ModuleName Shmuelie.Utilities Find-PSResource {
+            if ($Repository -eq 'MissingRepo') { throw 'repository is not registered' }
+            [PSCustomObject]@{ Version = [version]'2.0.0' }
+        }
+
+        $lookupErrors = @()
+        $threw = $false
+        try {
+            Update-InstalledPSResource -Path $modulesPath -FailOnLookupError -Confirm:$false `
+                -ErrorVariable lookupErrors -ErrorAction Continue
+        }
+        catch {
+            $threw = $true
+        }
+
+        $threw | Should -BeFalse
+        ($lookupErrors | Where-Object FullyQualifiedErrorId -Match '^PSResourceLookupFailed') | Should -HaveCount 1
+        Should -Invoke -ModuleName Shmuelie.Utilities Save-PSResource -Times 1 -ParameterFilter {
+            $Name -eq 'ModuleB' -and $Repository -eq 'RepoB'
+        }
+    }
+
+    It 'supports terminating lookup errors with -ErrorAction Stop when requested' {
+        $modulesPath = Join-Path $TestDrive 'LookupErrorsStop'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '1.0.0' -Repository 'MissingRepo'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleB' -Version '1.0.0' -Repository 'RepoB'
+        Mock -ModuleName Shmuelie.Utilities Find-PSResource {
+            if ($Repository -eq 'MissingRepo') { throw 'repository is not registered' }
+            [PSCustomObject]@{ Version = [version]'2.0.0' }
+        }
+
+        { Update-InstalledPSResource -Path $modulesPath -FailOnLookupError -Confirm:$false -ErrorAction Stop } |
+            Should -Throw
+
+        Should -Invoke -ModuleName Shmuelie.Utilities Save-PSResource -Times 0 -Exactly
+    }
+
+    It 'emits source-resolution lookup errors when -FailOnLookupError is requested' {
+        $modulesPath = Join-Path $TestDrive 'ResolveLookupError'
+        New-TestSaveLayout -Root $modulesPath -Name 'Private.Module' -Version '1.0.0' `
+            -RepositorySourceLocation 'https://unknown.example.test/v3/index.json'
+        Mock -ModuleName Shmuelie.Utilities Get-PSResourceRepository {
+            [PSCustomObject]@{
+                Name = 'PSGallery'
+                Uri  = [uri]'https://www.powershellgallery.com/api/v2'
+            }
+        }
+
+        $lookupErrors = @()
+        Update-InstalledPSResource -Path $modulesPath -FailOnLookupError -Confirm:$false `
+            -ErrorVariable lookupErrors -ErrorAction Continue `
+            -WarningVariable warnings -WarningAction SilentlyContinue
+
+        ($lookupErrors | Where-Object FullyQualifiedErrorId -Match '^PSResourceRepositoryResolveFailed') | Should -HaveCount 1
+        $warnings | Should -BeNullOrEmpty
+        Should -Invoke -ModuleName Shmuelie.Utilities Find-PSResource -Times 0
+    }
+
+    It 'prunes older unlocked version directories while keeping the newest installed version' {
+        $modulesPath = Join-Path $TestDrive 'PruneOlderVersions'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '1.0.0' -Repository 'RepoA'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '2.0.0' -Repository 'RepoA'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleB' -Version '1.0.0' -Repository 'RepoB'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleB' -Version '2.0.0' -Repository 'RepoB'
+        New-Item -ItemType Directory -Path (Join-Path $modulesPath 'ModuleB' 'backup') -Force | Out-Null
+
+        Mock -ModuleName Shmuelie.Utilities Find-PSResource {
+            if ($Name -eq 'ModuleA') { return [PSCustomObject]@{ Version = [version]'3.0.0' } }
+            return [PSCustomObject]@{ Version = [version]'2.0.0' }
+        }
+        Mock -ModuleName Shmuelie.Utilities Save-PSResource {
+            New-TestSaveLayout -Root $Path -Name $Name -Version $Version -Repository $Repository
+        }
+
+        Update-InstalledPSResource -Path $modulesPath -Prune -Confirm:$false
+
+        @(
+            Get-ChildItem -LiteralPath (Join-Path $modulesPath 'ModuleA') -Directory |
+                Select-Object -ExpandProperty Name |
+                Sort-Object
+        ) | Should -Be @('3.0.0')
+        @(
+            Get-ChildItem -LiteralPath (Join-Path $modulesPath 'ModuleB') -Directory |
+                Select-Object -ExpandProperty Name |
+                Sort-Object
+        ) | Should -Be @('2.0.0', 'backup')
+    }
+
+    It 'honors -WhatIf for pruning and keeps all existing versions untouched' {
+        $modulesPath = Join-Path $TestDrive 'PruneWhatIf'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '1.0.0' -Repository 'RepoA'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '2.0.0' -Repository 'RepoA'
+        Mock -ModuleName Shmuelie.Utilities Find-PSResource {
+            [PSCustomObject]@{ Version = [version]'3.0.0' }
+        }
+
+        Update-InstalledPSResource -Path $modulesPath -Prune -WhatIf
+
+        @(
+            Get-ChildItem -LiteralPath (Join-Path $modulesPath 'ModuleA') -Directory |
+                Select-Object -ExpandProperty Name |
+                Sort-Object
+        ) | Should -Be @('1.0.0', '2.0.0')
+    }
+
+    It 'does not prune direct-layout modules even when side-by-side folders exist' {
+        $modulesPath = Join-Path $TestDrive 'DirectLayoutNoPrune'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '2.0.0' -Repository 'RepoA' -Direct
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '1.0.0' -Repository 'RepoA'
+        Mock -ModuleName Shmuelie.Utilities Find-PSResource {
+            [PSCustomObject]@{ Version = [version]'2.0.0' }
+        }
+
+        Update-InstalledPSResource -Path $modulesPath -Prune -Confirm:$false
+
+        Test-Path -LiteralPath (Join-Path $modulesPath 'ModuleA' '1.0.0') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $modulesPath 'ModuleA' 'ModuleA.psd1') | Should -BeTrue
+    }
+
+    It 'keeps locked version directories intact when pruning fails to acquire rename access' {
+        $modulesPath = Join-Path $TestDrive 'PruneLockedVersion'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '1.0.0' -Repository 'RepoA'
+        New-TestSaveLayout -Root $modulesPath -Name 'ModuleA' -Version '2.0.0' -Repository 'RepoA'
+        Mock -ModuleName Shmuelie.Utilities Find-PSResource {
+            [PSCustomObject]@{ Version = [version]'2.0.0' }
+        }
+
+        $lockPath = Join-Path $modulesPath 'ModuleA' '1.0.0' 'lock.bin'
+        Set-Content -LiteralPath $lockPath -Value 'locked'
+        $lockStream = [System.IO.File]::Open(
+            $lockPath,
+            [System.IO.FileMode]::Open,
+            [System.IO.FileAccess]::ReadWrite,
+            [System.IO.FileShare]::None
+        )
+        try {
+            Update-InstalledPSResource -Path $modulesPath -Prune -Confirm:$false `
+                -WarningVariable warnings -WarningAction SilentlyContinue
+        }
+        finally {
+            $lockStream.Dispose()
+        }
+
+        Test-Path -LiteralPath (Join-Path $modulesPath 'ModuleA' '1.0.0') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $modulesPath 'ModuleA' '2.0.0') | Should -BeTrue
+        ($warnings | Where-Object Message -Match 'prune') | Should -Not -BeNullOrEmpty
+    }
+
     It 'is a no-op for a missing path' {
         $modulesPath = Join-Path $TestDrive 'MissingPath'
 

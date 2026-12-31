@@ -7,11 +7,21 @@ Versions change only when a release is cut; unreleased work stays under
 ## [Unreleased]
 
 ### Added
+- Added named WPR profile alias management commands:
+  `Get-WindowsPerformanceRecorderProfile`,
+  `Register-WindowsPerformanceRecorderProfile`, and
+  `Unregister-WindowsPerformanceRecorderProfile`. Aliases are stored in a
+  user-editable JSON file (`SHMUELIE_WPR_PROFILES_PATH` override supported for
+  deterministic tests and custom locations).
 - `Update-AppInstallerApp` now supports a `ByUri` parameter set with explicit
   `-Uri` updates (pipeline by value/property name) and optional display `-Name`,
   without requiring package discovery.
 
 ### Changed
+- `Start-WindowsPerformanceRecorder -PerformanceProfile` now resolves
+  registered alias names to `.wprp` paths, validates missing alias target files
+  with explicit errors, and exposes alias-name tab completion while preserving
+  existing built-in profile name and direct-path behavior.
 - `Update-AppInstallerApp -PassThru` now emits structured per-item results with
   `Status`, `RequestCompleted`, `Error`, and `Uri` (alias of
   `AppInstallerUri`) while keeping existing identity fields and operation name.
