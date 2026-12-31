@@ -1269,6 +1269,105 @@ Describe 'Start-DevShell' {
             }
         }
 
+        It 'accepts -Architecture and -HostArchitecture aliases' {
+            InModuleScope Shmuelie.VisualStudio {
+                $command = Get-Command Start-DevShell
+                $command.Parameters.Arch.Aliases | Should -Contain 'Architecture'
+                $command.Parameters.HostArch.Aliases | Should -Contain 'HostArchitecture'
+                Start-DevShell 2022 -Architecture arm64 -HostArchitecture amd64
+                $script:SeenLaunch.Environment.VSDEV_ARCH | Should -Be 'arm64'
+                $script:SeenLaunch.Environment.VSDEV_HOSTARCH | Should -Be 'amd64'
+            }
+        }
+
+        It 'uses a validated explicit working directory for process launch and bootstrap state' {
+            InModuleScope Shmuelie.VisualStudio {
+                $requested = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'explicit start directory') -Force
+                Start-DevShell -Version 2022 -WorkingDirectory $requested.FullName
+                $script:SeenLaunch.Directory | Should -BeExactly $requested.FullName
+                $bootstrap = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($script:SeenLaunch.Arguments[-1]))
+                $data = [regex]::Match($bootstrap, "FromBase64String\('([^']+)'\)").Groups[1].Value
+                $request = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($data)) | ConvertFrom-Json
+                $request.WorkingDirectory | Should -BeExactly $requested.FullName
+            }
+        }
+
+        It 'rejects invalid explicit working directory inputs before launch' -ForEach @(
+            @{ Case = 'missing'; Value = 'missing devshell directory'; Pattern = '*WorkingDirectory*was not found*' }
+            @{ Case = 'provider'; Value = 'Env:\Path'; Pattern = '*WorkingDirectory*FileSystem directory*' }
+            @{ Case = 'whitespace'; Value = '   '; Pattern = '*WorkingDirectory*empty or whitespace*' }
+        ) {
+            InModuleScope Shmuelie.VisualStudio -Parameters @{ Case = $Case; Value = $Value; Pattern = $Pattern } {
+                param($Case, $Value, $Pattern)
+                $resolvedValue = if ($Case -eq 'missing') { Join-Path $TestDrive $Value } else { $Value }
+                { Start-DevShell -Version 2022 -WorkingDirectory $resolvedValue } | Should -Throw $Pattern
+                Should -Invoke Invoke-DevShellProcess -Times 0
+            }
+        }
+
+        It 'rejects file paths passed as -WorkingDirectory' {
+            InModuleScope Shmuelie.VisualStudio {
+                $filePath = Join-Path $TestDrive 'not a directory.txt'
+                Set-Content -LiteralPath $filePath -Value 'fixture'
+                { Start-DevShell -Version 2022 -WorkingDirectory $filePath } | Should -Throw '*WorkingDirectory*FileSystem directory*'
+                Should -Invoke Invoke-DevShellProcess -Times 0
+            }
+        }
+
+        It 'merges startup arguments without duplicating defaults awkwardly' {
+            InModuleScope Shmuelie.VisualStudio {
+                Start-DevShell -Version 2022 -ArgumentList @('-NoProfile', '-NoLogo')
+                @($script:SeenLaunch.Arguments | Where-Object { $_ -eq '-NoLogo' }).Count | Should -Be 1
+                @($script:SeenLaunch.Arguments | Where-Object { $_ -eq '-NoExit' }).Count | Should -Be 1
+                $script:SeenLaunch.Arguments | Should -Contain '-NoProfile'
+                $script:SeenLaunch.Arguments | Should -Contain '-EncodedCommand'
+            }
+        }
+
+        It 'routes -Command through the bootstrap and omits default -NoExit' {
+            InModuleScope Shmuelie.VisualStudio {
+                Start-DevShell -Version 2022 -ArgumentList @('-NoProfile', '-Command', 'Write-Output "ready"', 'first', 'second')
+                $script:SeenLaunch.Arguments | Should -Contain '-NoProfile'
+                $script:SeenLaunch.Arguments | Should -Not -Contain '-Command'
+                $script:SeenLaunch.Arguments | Should -Not -Contain '-File'
+                $script:SeenLaunch.Arguments | Should -Not -Contain '-NoExit'
+                $bootstrap = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($script:SeenLaunch.Arguments[-1]))
+                $data = [regex]::Match($bootstrap, "FromBase64String\('([^']+)'\)").Groups[1].Value
+                $request = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($data)) | ConvertFrom-Json
+                $request.InvocationMode | Should -Be 'Command'
+                $request.InvocationTarget | Should -BeExactly 'Write-Output "ready"'
+                @($request.InvocationArgs) | Should -Be @('first', 'second')
+                $request.KeepSessionOpen | Should -BeFalse
+            }
+        }
+
+        It 'routes -File through the bootstrap and preserves explicit -NoExit' {
+            InModuleScope Shmuelie.VisualStudio {
+                Start-DevShell -Version 2022 -ArgumentList @('-NoExit', '-File', '.\script.ps1', '-Name', 'value')
+                @($script:SeenLaunch.Arguments | Where-Object { $_ -eq '-NoExit' }).Count | Should -Be 1
+                $script:SeenLaunch.Arguments | Should -Not -Contain '-File'
+                $bootstrap = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($script:SeenLaunch.Arguments[-1]))
+                $data = [regex]::Match($bootstrap, "FromBase64String\('([^']+)'\)").Groups[1].Value
+                $request = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($data)) | ConvertFrom-Json
+                $request.InvocationMode | Should -Be 'File'
+                $request.InvocationTarget | Should -BeExactly '.\script.ps1'
+                @($request.InvocationArgs) | Should -Be @('-Name', 'value')
+                $request.KeepSessionOpen | Should -BeTrue
+            }
+        }
+
+        It 'rejects invalid argument list entries and conflicting encoded-command startup switches' -ForEach @(
+            @{ Case = 'null'; Arguments = @('-NoProfile', $null); Pattern = '*ArgumentList*empty string*' }
+            @{ Case = 'encoded command'; Arguments = @('-EncodedCommand', 'ignored'); Pattern = '*ArgumentList*EncodedCommand*' }
+            @{ Case = 'missing command value'; Arguments = @('-Command'); Pattern = '*ArgumentList*requires a following value*' }
+        ) {
+            InModuleScope Shmuelie.VisualStudio -Parameters @{ Arguments = $Arguments; Pattern = $Pattern } {
+                param($Arguments, $Pattern)
+                { Start-DevShell -Version 2022 -ArgumentList $Arguments } | Should -Throw $Pattern
+                Should -Invoke Invoke-DevShellProcess -Times 0
+            }
+        }
+
         It 'rejects unavailable and empty selections without launching or choosing another version' {
             InModuleScope Shmuelie.VisualStudio {
                 { Start-DevShell 2019 } | Should -Throw '*2019 is not available*2026, 2022*'
@@ -1304,6 +1403,7 @@ Describe 'Start-DevShell' {
         It 'does not launch a child process under WhatIf' {
             InModuleScope Shmuelie.VisualStudio {
                 Start-DevShell -Version 2022 -WhatIf
+                Start-DevShell -Version 2022 -ArgumentList @('-NoProfile', '-Command', 'Get-Date') -WhatIf
                 Should -Invoke Invoke-DevShellProcess -Times 0
                 Should -Invoke Get-VsCleanChildEnvironment -Times 0
                 Should -Invoke Invoke-VsEnvironmentCapture -Times 0
@@ -1507,6 +1607,10 @@ $script:ProfileEvents += 'interactive boundary'
         $request.Architecture | Should -Be 'arm64'
         $request.HostArchitecture | Should -Be 'x86'
         $request.ModuleManifest | Should -BeExactly $script:ModuleManifest
+        $request.InvocationMode | Should -Be 'Interactive'
+        $request.InvocationTarget | Should -BeNullOrEmpty
+        @($request.InvocationArgs) | Should -Be @()
+        $request.KeepSessionOpen | Should -BeTrue
     }
 }
 

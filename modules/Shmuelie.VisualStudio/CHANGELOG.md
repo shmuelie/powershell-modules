@@ -6,6 +6,16 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+### Added
+- `Start-DevShell` now accepts `-Architecture`/`-HostArchitecture` aliases,
+  `-WorkingDirectory`, and `-ArgumentList` for startup flags and post-initialization
+  command or script execution.
+
+### Fixed
+- `Start-DevShell` now validates explicit working directories as existing
+  filesystem directories and reports clear errors for missing paths, file paths,
+  non-filesystem providers, and empty values.
+
 ## [0.4.1] - 2026-12-27
 
 ### Added
