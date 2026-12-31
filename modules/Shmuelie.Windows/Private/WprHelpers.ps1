@@ -118,7 +118,16 @@ function Write-WprProfileAliases {
     }
 
     $json = $ordered | ConvertTo-Json -Depth 8
-    Set-Content -LiteralPath $configPath -Value $json -Encoding UTF8 -ErrorAction Stop
+    $tempPath = Join-Path $configDirectory ([System.IO.Path]::GetRandomFileName() + '.tmp')
+    try {
+        [System.IO.File]::WriteAllText($tempPath, $json, [System.Text.UTF8Encoding]::new($false))
+        [System.IO.File]::Move($tempPath, $configPath, $true)
+    }
+    finally {
+        if ($tempPath -and (Test-Path -LiteralPath $tempPath -PathType Leaf)) {
+            Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 function New-WprProfileAliasObject {
@@ -215,8 +224,6 @@ function Resolve-WprPerformanceProfile {
         [string]$PerformanceProfile
     )
 
-    $aliases = Read-WprProfileAliases
-
     if (Test-WprProfilePathLike -PerformanceProfile $PerformanceProfile) {
         return [PSCustomObject]@{
             ProfileArgument     = $PerformanceProfile
@@ -230,6 +237,8 @@ function Resolve-WprPerformanceProfile {
             ShouldProcessTarget = $PerformanceProfile
         }
     }
+
+    $aliases = Read-WprProfileAliases
 
     if ($aliases.Contains($PerformanceProfile)) {
         $aliasPath = [string]$aliases[$PerformanceProfile]

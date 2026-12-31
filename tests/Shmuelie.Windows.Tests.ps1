@@ -334,6 +334,25 @@ Describe 'Start-WindowsPerformanceRecorder alias resolution' {
         }
     }
 
+    It 'allows built-in names and direct paths when alias config JSON is malformed' {
+        $profilePath = Join-Path $TestDrive 'profiles\MalformedConfigTarget.wprp'
+        $null = New-Item -ItemType Directory -Path (Split-Path -Path $profilePath -Parent) -Force
+        Set-Content -LiteralPath $profilePath -Value '<WPRProfile />'
+        Set-Content -LiteralPath $script:WprProfilesPath -Value '{ malformed json'
+
+        { Start-WindowsPerformanceRecorder -PerformanceProfile GeneralProfile -Confirm:$false } | Should -Not -Throw
+        { Start-WindowsPerformanceRecorder -PerformanceProfile $profilePath -FileMode -Confirm:$false } | Should -Not -Throw
+
+        Should -Invoke -ModuleName Shmuelie.Windows Invoke-WprNative -Times 1 -ParameterFilter {
+            $Arguments.Count -eq 3 -and $Arguments[2] -ceq 'GeneralProfile'
+        }
+        Should -Invoke -ModuleName Shmuelie.Windows Invoke-WprNative -Times 1 -ParameterFilter {
+            $Arguments.Count -eq 4 -and
+            $Arguments[2] -ceq $profilePath -and
+            $Arguments[3] -ceq '-filemode'
+        }
+    }
+
     It 'fails clearly when an alias points to a missing file' {
         $missingPath = Join-Path $TestDrive 'profiles\MissingAliasTarget.wprp'
         Set-Content -LiteralPath $script:WprProfilesPath -Value (@{ MissingAlias = $missingPath } | ConvertTo-Json) -Encoding UTF8
