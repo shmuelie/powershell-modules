@@ -1,6 +1,6 @@
 @{
     RootModule           = 'Shmuelie.GitHub.psm1'
-    ModuleVersion        = '0.1.0'
+    ModuleVersion        = '0.2.0'
     GUID                 = '8d4f2b61-9e14-4c88-a3c7-5b2e91f04a18'
     Author               = 'Shmueli Englard'
     CompanyName          = 'Shmuelie'

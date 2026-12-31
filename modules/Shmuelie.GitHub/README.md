@@ -3,7 +3,7 @@
 Cross-platform PowerShell 7.4+ wrappers for common GitHub developer workflows
 backed by the official GitHub CLI (`gh`).
 
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ## Install
 

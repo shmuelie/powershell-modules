@@ -14,15 +14,15 @@ Each module is self-contained and independently versioned.
 | [Shmuelie.DotNet](Shmuelie.DotNet.md) | User-local .NET SDK installation and tool management | 0.3.1 |
 | [Shmuelie.Dsc](Shmuelie.Dsc.md) | DSC v3 resources for developer setup and `dsc` CLI wrapper cmdlets with native `Write-Progress` | 0.6.0 |
 | [Shmuelie.Git](Shmuelie.Git.md) | Git worktrees, layout, status, completion, and prediction | 0.13.1 |
-| [Shmuelie.GitHub](Shmuelie.GitHub.md) | GitHub CLI (`gh`) accounts, repositories, issues, pull requests, releases, and Actions | 0.1.0 |
+| [Shmuelie.GitHub](Shmuelie.GitHub.md) | GitHub CLI (`gh`) accounts, repositories, issues, pull requests, releases, and Actions | 0.2.0 |
 | [Shmuelie.MicrosoftStore](Shmuelie.MicrosoftStore.md) | Windows-only wrappers for the public Microsoft Store CLI (`store.exe`) | 0.1.0 |
 | [Shmuelie.Node](Shmuelie.Node.md) | Node.js, nvm-windows, npm, and ADO npm credentials | 0.2.1 |
 | [Shmuelie.PackageManagement](Shmuelie.PackageManagement.md) | Package update orchestration; see the module README for provider availability | 0.4.0 |
 | [Shmuelie.Tui](Shmuelie.Tui.md) | Cross-platform zero-dependency VT/ANSI interactive filterable TUI selector | 0.1.0 |
 | [Shmuelie.Tui.Spectre](Shmuelie.Tui.Spectre.md) | Cross-platform `Spectre.Console` rich markup, composable widgets, progress/status/live displays, and prompts | 0.1.0 |
-| [Shmuelie.Utilities](Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points | 0.11.0 |
-| [Shmuelie.VisualStudio](Shmuelie.VisualStudio.md) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells | 0.4.1 |
-| [Shmuelie.Windows](Shmuelie.Windows.md) | Windows-only installed-apps, Terminal, WPR, and service helpers | 0.4.1 |
+| [Shmuelie.Utilities](Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points | 0.12.0 |
+| [Shmuelie.VisualStudio](Shmuelie.VisualStudio.md) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells | 0.5.0 |
+| [Shmuelie.Windows](Shmuelie.Windows.md) | Windows-only installed-apps, Terminal, WPR, and service helpers | 0.5.0 |
 | [Shmuelie.WinRT](Shmuelie.WinRT.md) | Windows-only helpers for safely awaiting and converting WinRT async APIs | 0.2.0 |
 
 ## Import startup cost

@@ -6,6 +6,8 @@ Versions change only when a release is cut; unreleased work stays under
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
 ### Added
 - Added named WPR profile alias management commands:
   `Get-WindowsPerformanceRecorderProfile`,

@@ -18,14 +18,14 @@ install and upgrade each module on its own.
 | Module | Description | Version |
 |---|---|---|
 | [Shmuelie.Git](modules/Shmuelie.Git.md) | Git worktrees, layout, status, completion, and prediction | 0.13.1 |
-| [Shmuelie.GitHub](modules/Shmuelie.GitHub.md) | GitHub CLI (`gh`) accounts, repositories, issues, pull requests, releases, and Actions | 0.1.0 |
+| [Shmuelie.GitHub](modules/Shmuelie.GitHub.md) | GitHub CLI (`gh`) accounts, repositories, issues, pull requests, releases, and Actions | 0.2.0 |
 | [Shmuelie.Copilot](modules/Shmuelie.Copilot.md) | Copilot CLI sessions, plugins, marketplaces, MCP, and launcher | 0.11.0 |
 | [Shmuelie.Node](modules/Shmuelie.Node.md) | Node.js, nvm-windows, npm, and ADO npm credentials | 0.2.1 |
 | [Shmuelie.DotNet](modules/Shmuelie.DotNet.md) | User-local .NET SDK installation and tool management | 0.3.1 |
-| [Shmuelie.Utilities](modules/Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points | 0.11.0 |
-| [Shmuelie.Windows](modules/Shmuelie.Windows.md) | Windows-only installed-apps, Terminal, WPR, and service helpers | 0.4.1 |
+| [Shmuelie.Utilities](modules/Shmuelie.Utilities.md) | Python, VS Code, terminal helpers, and legacy .NET tool entry points | 0.12.0 |
+| [Shmuelie.Windows](modules/Shmuelie.Windows.md) | Windows-only installed-apps, Terminal, WPR, and service helpers | 0.5.0 |
 | [Shmuelie.Dsc](modules/Shmuelie.Dsc.md) | DSC v3 resources for developer setup and `dsc` CLI wrapper cmdlets with native `Write-Progress` | 0.6.0 |
-| [Shmuelie.VisualStudio](modules/Shmuelie.VisualStudio.md) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells | 0.4.1 |
+| [Shmuelie.VisualStudio](modules/Shmuelie.VisualStudio.md) | Visual Studio discovery, current-session initialization, MSBuild resolution, and nested developer shells | 0.5.0 |
 | [Shmuelie.PackageManagement](modules/Shmuelie.PackageManagement.md) | Package update orchestration; see the module README for provider availability | 0.4.0 |
 | [Shmuelie.DevTunnel](modules/Shmuelie.DevTunnel.md) | Microsoft devtunnel CLI accounts, tunnels, hosting, ports, access, and diagnostics | 0.2.1 |
 | [Shmuelie.Tui](modules/Shmuelie.Tui.md) | Cross-platform zero-dependency VT/ANSI interactive filterable TUI selector | 0.1.0 |
