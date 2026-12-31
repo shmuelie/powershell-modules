@@ -39,6 +39,8 @@ function Sync-GitHubFork {
     [OutputType('Shmuelie.GitHub.ForkSyncResult')]
     param(
         [Parameter(Mandatory, ValueFromPipeline, ParameterSetName = 'FromFork')]
+        [AllowNull()]
+        [AllowEmptyCollection()]
         [PSTypeName('Shmuelie.GitHub.ForkInfo')]
         [Alias('InputObject')]
         [PSObject[]]$Fork,

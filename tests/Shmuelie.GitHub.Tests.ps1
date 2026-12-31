@@ -582,6 +582,8 @@ Describe 'Fork discovery and strict fast-forward upstream sync' {
         $cmd = Get-Command Sync-GitHubFork
         $cmd.Parameters['Fork'].Aliases | Should -Contain 'InputObject'
         $cmd.Parameters['Fork'].ParameterType.FullName | Should -BeExactly 'System.Management.Automation.PSObject[]'
+        ($cmd.Parameters['Fork'].Attributes | Where-Object { $_ -is [System.Management.Automation.AllowNullAttribute] }).Count | Should -Be 1
+        ($cmd.Parameters['Fork'].Attributes | Where-Object { $_ -is [System.Management.Automation.AllowEmptyCollectionAttribute] }).Count | Should -Be 1
 
         $fork1 = [PSCustomObject]@{
             PSTypeName = 'Shmuelie.GitHub.ForkInfo'
@@ -609,9 +611,21 @@ Describe 'Fork discovery and strict fast-forward upstream sync' {
         $array | Should -HaveCount 2
         ($array | ForEach-Object Repository) | Should -Be @('alice/one', 'alice/two')
 
+        $withNull = @(Sync-GitHubFork -InputObject @($null, $fork1))
+        $withNull | Should -HaveCount 1
+        $withNull[0].Repository | Should -BeExactly 'alice/one'
+
+        $empty = @(Sync-GitHubFork -InputObject @())
+        $empty | Should -BeNullOrEmpty
+
         $pipeline = @(@($fork1, $fork2) | Sync-GitHubFork)
         $pipeline | Should -HaveCount 2
         ($pipeline | ForEach-Object Repository) | Should -Be @('alice/one', 'alice/two')
+    }
+
+    It 'rejects invalid non-ForkInfo input objects for -InputObject' {
+        $invalid = [PSCustomObject]@{ Repository = 'alice/notforkinfo' }
+        { Sync-GitHubFork -InputObject $invalid } | Should -Throw
     }
 
     It 'classifies UpToDate, Updated (including archived parent), Ahead, Diverged, BranchMismatch, Archived, NoParent, Empty, and WhatIf' {
