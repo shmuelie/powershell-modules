@@ -1614,6 +1614,67 @@ $script:ProfileEvents += 'interactive boundary'
     }
 }
 
+Describe 'Non-interactive bootstrap exit-code semantics' -Skip:(-not $IsWindows) {
+    It 'returns the expected exit code for <Case>' -ForEach @(
+        @{ Case = 'PowerShell Write-Error after stale native zero'; Invocation = @('-Command', 'Write-Error boom'); ExpectedExit = 1 }
+        @{ Case = 'non-zero native command preserved'; Invocation = @('-Command', '& (Join-Path $PSHOME ''pwsh.exe'') -NoLogo -NoProfile -NonInteractive -Command ''exit 23'''); ExpectedExit = 23 }
+        @{ Case = 'explicit command exit preserved'; Invocation = @('-Command', 'exit 29'); ExpectedExit = 29 }
+        @{ Case = 'explicit file exit preserved'; FileContent = 'exit 31'; ExpectedExit = 31 }
+    ) {
+        $root = New-Item -ItemType Directory -Path (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
+        $staged = New-Item -ItemType Directory -Path (Join-Path $root.FullName 'Staged module')
+        $moduleSource = Split-Path $script:ModuleManifest
+        Copy-Item -Path (Join-Path $moduleSource '*.ps*1') -Destination $staged.FullName
+        foreach ($folder in @('Private', 'Public')) {
+            Copy-Item -LiteralPath (Join-Path $moduleSource $folder) -Destination (Join-Path $staged.FullName $folder) -Recurse
+        }
+
+        Add-Content -LiteralPath (Join-Path $staged.FullName 'Shmuelie.VisualStudio.psm1') -Value @'
+function Initialize-VsDeveloperEnvironment {
+    param($Installation, $Architecture, $HostArchitecture)
+    $global:LASTEXITCODE = 0
+}
+'@
+
+        $invocation = if ($null -ne $FileContent) {
+            $fileTarget = Join-Path $root.FullName 'bootstrap target.ps1'
+            Set-Content -LiteralPath $fileTarget -Value $FileContent
+            @('-File', $fileTarget)
+        } else {
+            $Invocation
+        }
+
+        $driver = Join-Path $root.FullName 'bootstrap-exitcode-driver.ps1'
+        Set-Content -LiteralPath $driver -Value @'
+param($Manifest, $Directory, $InvocationJson)
+$ErrorActionPreference = 'Stop'
+$module = Import-Module $Manifest -PassThru -Force -ErrorAction Stop
+$installation = [pscustomobject]@{
+    InstallationPath = 'C:\synthetic fixture'
+    ScriptPath = 'C:\synthetic fixture\Common7\Tools\VsDevCmd.bat'
+    Version = '17.10.1'
+    Year = 2022
+}
+$invocation = @($InvocationJson | ConvertFrom-Json)
+$arguments = & $module {
+    param($installation, $directory, $invocation)
+    Get-VsDevShellArguments -Installation $installation -Architecture amd64 -HostArchitecture amd64 -WorkingDirectory $directory -ArgumentList $invocation
+} $installation $Directory $invocation
+$bootstrap = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($arguments[-1]))
+& ([scriptblock]::Create($bootstrap))
+exit 0
+'@
+
+        $result = Invoke-VsTestChild -Arguments @(
+            '-NoLogo', '-NoProfile', '-NonInteractive', '-File', $driver,
+            (Join-Path $staged.FullName 'Shmuelie.VisualStudio.psd1'), $root.FullName,
+            ($invocation | ConvertTo-Json -Compress)
+        ) -WorkingDirectory $root.FullName
+
+        $result.ExitCode | Should -Be $ExpectedExit -Because ($result.Output + [Environment]::NewLine + $result.Error)
+    }
+}
+
 Describe 'Environment application rollback fault injection' -Skip:(-not $IsWindows) {
     It 'rolls back already-applied entries when a later process environment write fails' {
         $driver = Join-Path $TestDrive 'rollback isolated adapter.ps1'

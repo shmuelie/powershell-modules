@@ -250,6 +250,9 @@ try {
         param($request)
         Initialize-VsDeveloperEnvironment -Installation $request.Installation -Architecture $request.Architecture -HostArchitecture $request.HostArchitecture
     } $request
+    if ($request.InvocationMode -ne 'Interactive') {
+        $global:LASTEXITCODE = $null
+    }
     if ($request.InvocationMode -eq 'Command') {
         & ([scriptblock]::Create([string]$request.InvocationTarget)) @($request.InvocationArgs)
     } elseif ($request.InvocationMode -eq 'File') {
@@ -257,7 +260,11 @@ try {
     }
     if ($request.InvocationMode -ne 'Interactive') {
         $success = $?
-        $exitCode = if ($null -ne $LASTEXITCODE) { [int]$LASTEXITCODE } elseif ($success) { 0 } else { 1 }
+        if (-not $success) {
+            $exitCode = if ($null -ne $global:LASTEXITCODE -and [int]$global:LASTEXITCODE -ne 0) { [int]$global:LASTEXITCODE } else { 1 }
+        } else {
+            $exitCode = if ($null -ne $global:LASTEXITCODE) { [int]$global:LASTEXITCODE } else { 0 }
+        }
         $global:LASTEXITCODE = $exitCode
         if (-not $request.KeepSessionOpen) {
             exit $exitCode
