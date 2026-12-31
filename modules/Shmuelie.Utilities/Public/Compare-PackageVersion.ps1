@@ -26,6 +26,9 @@ function Compare-PackageVersion {
     .EXAMPLE
     Compare-PackageVersion '2.56.1.0.10' '2.56.1.0.2'
     Returns 1.
+    .EXAMPLE
+    Compare-PackageVersion -Left '1.2.0' -Right '1.10.0'
+    Returns -1 using the -Left and -Right parameter aliases.
     .LINK
     https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Compare-PackageVersion.html
     #>
@@ -33,11 +36,13 @@ function Compare-PackageVersion {
     [CmdletBinding(HelpUri = 'https://shmuelie.github.io/powershell-modules/modules/Shmuelie.Utilities/Compare-PackageVersion.html')]
     param(
         [Parameter(Mandatory, Position = 0)]
+        [Alias('Left')]
         [AllowNull()]
         [AllowEmptyString()]
         [string]$ReferenceVersion,
 
         [Parameter(Mandatory, Position = 1)]
+        [Alias('Right')]
         [AllowNull()]
         [AllowEmptyString()]
         [string]$DifferenceVersion

@@ -2415,6 +2415,16 @@ Describe 'Compare-PackageVersion' {
         Compare-PackageVersion '2.56.1.0.1' '2.56.1.0.2' | Should -Be -1
     }
 
+    It 'accepts -Left and -Right parameter aliases' {
+        Compare-PackageVersion -Left '1.2.0' -Right '1.10.0' | Should -Be -1
+        Compare-PackageVersion -Left '2.56.1' -Right '2.56.1.0.0' | Should -Be 0
+        Compare-PackageVersion -Left '2.56.1.0.10' -Right '2.56.1.0.2' | Should -Be 1
+
+        $cmd = Get-Command -Name Compare-PackageVersion
+        $cmd.Parameters['ReferenceVersion'].Aliases | Should -Contain 'Left'
+        $cmd.Parameters['DifferenceVersion'].Aliases | Should -Contain 'Right'
+    }
+
     It 'throws a descriptive error for invalid <ParameterName> (<Case>)' -ForEach @(
         @{ Case = 'empty string'; ParameterName = 'ReferenceVersion'; Left = ''; Right = '1.0' }
         @{ Case = 'whitespace only'; ParameterName = 'ReferenceVersion'; Left = '   '; Right = '1.0' }
